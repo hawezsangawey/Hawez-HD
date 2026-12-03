@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">تیڤی من</string>
+    <string name="all_channels">هەموو چەناڵەکان</string>
+    <string name="other_group">گشتی</string>
+    <string name="refresh">نوێکردنەوە</string>
+    <string name="playlist_link">لینکی لیست</string>
+    <string name="enter_url">لینکی M3U8 بنووسە</string>
+    <string name="save">هەڵگرتن</string>
+    <string name="cancel">پاشگەزبوونەوە</string>
+    <string name="loading">خەریکی خوێندنەوەی لیستە…</string>
+    <string name="loaded">%d چەناڵ هات</string>
+    <string name="load_failed">نەتوانرا لیستەکە بخوێنرێتەوە</string>
+    <string name="stream_error">ئەم ستریمە کار ناکات</string>
+    <string name="default_url"></string>
+</resources>
