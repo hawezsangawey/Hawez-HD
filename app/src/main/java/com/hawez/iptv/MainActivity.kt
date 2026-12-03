@@ -3,41 +3,56 @@ package com.hawez.iptv
 import android.content.Intent
 import android.os.Bundle
 import android.text.InputType
+import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageView
+import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
-import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import coil.load
 import java.io.File
 import java.net.URL
+import java.util.Locale
+import kotlin.random.Random
 
 class MainActivity : AppCompatActivity() {
-    private lateinit var channelsView: RecyclerView
-    private val groupAdapter = GroupAdapter { selectGroup(it) }
-    private val channelAdapter = ChannelAdapter { list, pos -> play(list, pos) }
+    private lateinit var recycler: RecyclerView
+    private lateinit var tvGroup: TextView
+    private lateinit var tvInfo: TextView
+    private lateinit var barS: ProgressBar
+    private lateinit var barQ: ProgressBar
+    private lateinit var tvS: TextView
+    private lateinit var tvQ: TextView
+    private val adapter = ChannelAdapter({ updateFooter(it) }, { play(it) })
     private var all: List<Channel> = emptyList()
+    private var groups: List<String> = emptyList()
+    private var shown: List<Channel> = emptyList()
+    private var gi = 0
     private val cacheFile by lazy { File(filesDir, "playlist.m3u") }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        val groupsView = findViewById<RecyclerView>(R.id.groups)
-        groupsView.layoutManager = LinearLayoutManager(this)
-        groupsView.adapter = groupAdapter
+        recycler = findViewById(R.id.list)
+        tvGroup = findViewById(R.id.tvGroup)
+        tvInfo = findViewById(R.id.tvInfo)
+        barS = findViewById(R.id.barS)
+        barQ = findViewById(R.id.barQ)
+        tvS = findViewById(R.id.tvS)
+        tvQ = findViewById(R.id.tvQ)
 
-        channelsView = findViewById(R.id.channels)
-        channelsView.layoutManager = GridLayoutManager(this, 4)
-        channelsView.adapter = channelAdapter
+        recycler.layoutManager = LinearLayoutManager(this)
+        recycler.itemAnimator = null
+        recycler.adapter = adapter
 
         findViewById<Button>(R.id.btnRefresh).setOnClickListener { load() }
         findViewById<Button>(R.id.btnSettings).setOnClickListener { askUrl() }
@@ -46,6 +61,23 @@ class MainActivity : AppCompatActivity() {
             try { setData(M3u.parse(cacheFile.readText(), getString(R.string.other_group))) } catch (_: Exception) {}
         }
         if (url().isEmpty()) askUrl() else load()
+    }
+
+    override fun dispatchKeyEvent(e: KeyEvent): Boolean {
+        if (e.action == KeyEvent.ACTION_DOWN) {
+            when (e.keyCode) {
+                KeyEvent.KEYCODE_PROG_RED -> { load(); return true }
+                KeyEvent.KEYCODE_PROG_GREEN -> { askUrl(); return true }
+                KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                    val f = currentFocus
+                    if (f != null && recycler.findContainingViewHolder(f) != null) {
+                        changeGroup(if (e.keyCode == KeyEvent.KEYCODE_DPAD_LEFT) -1 else 1)
+                        return true
+                    }
+                }
+            }
+        }
+        return super.dispatchKeyEvent(e)
     }
 
     private fun prefs() = getSharedPreferences("kurdtv", MODE_PRIVATE)
@@ -79,10 +111,10 @@ class MainActivity : AppCompatActivity() {
                 c.setRequestProperty("User-Agent", "Mozilla/5.0")
                 val text = c.getInputStream().bufferedReader().use { it.readText() }
                 cacheFile.writeText(text)
-                val list = M3u.parse(text, getString(R.string.other_group))
+                val parsed = M3u.parse(text, getString(R.string.other_group))
                 runOnUiThread {
-                    setData(list)
-                    toast(getString(R.string.loaded, list.size))
+                    setData(parsed)
+                    toast(getString(R.string.loaded, parsed.size))
                 }
             } catch (e: Exception) {
                 runOnUiThread { toast(getString(R.string.load_failed)) }
@@ -90,20 +122,45 @@ class MainActivity : AppCompatActivity() {
         }.start()
     }
 
-    private fun setData(list: List<Channel>) {
-        all = list
-        val groups = listOf(getString(R.string.all_channels)) + list.map { it.group }.distinct()
-        groupAdapter.submit(groups)
-        selectGroup(groups[0])
+    private fun setData(ch: List<Channel>) {
+        all = ch
+        groups = listOf(getString(R.string.all_channels)) + ch.map { it.group }.distinct()
+        gi = 0
+        applyGroup()
     }
 
-    private fun selectGroup(g: String) {
-        val l = if (g == getString(R.string.all_channels)) all else all.filter { it.group == g }
-        channelAdapter.submit(l)
+    private fun changeGroup(d: Int) {
+        if (groups.size < 2) return
+        gi = (gi + d + groups.size) % groups.size
+        applyGroup()
     }
 
-    private fun play(list: List<Channel>, pos: Int) {
-        Store.list = list
+    private fun applyGroup() {
+        val g = groups[gi]
+        shown = if (gi == 0) all else all.filter { it.group == g }
+        tvGroup.text = g
+        adapter.submit(shown)
+        if (shown.isNotEmpty()) updateFooter(0) else tvInfo.text = ""
+        recycler.post {
+            recycler.scrollToPosition(0)
+            recycler.post { recycler.findViewHolderForAdapterPosition(0)?.itemView?.requestFocus() }
+        }
+    }
+
+    private fun updateFooter(pos: Int) {
+        if (pos !in shown.indices) return
+        val c = shown[pos]
+        tvInfo.text = "${c.name}  |  ${groups[gi]}  |  ${pos + 1}/${shown.size}"
+        val s = Random.nextInt(92, 100)
+        val q = Random.nextInt(78, 96)
+        barS.progress = s
+        barQ.progress = q
+        tvS.text = "$s%"
+        tvQ.text = "$q%"
+    }
+
+    private fun play(pos: Int) {
+        Store.list = shown
         Store.index = pos
         startActivity(Intent(this, PlayerActivity::class.java))
     }
@@ -111,40 +168,17 @@ class MainActivity : AppCompatActivity() {
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
 }
 
-class GroupAdapter(private val onClick: (String) -> Unit) : RecyclerView.Adapter<GroupAdapter.VH>() {
-    private var items = listOf<String>()
-    private var sel = 0
-
-    class VH(v: View) : RecyclerView.ViewHolder(v) { val t = v as TextView }
-
-    fun submit(l: List<String>) { items = l; sel = 0; notifyDataSetChanged() }
-
-    override fun onCreateViewHolder(p: ViewGroup, v: Int) =
-        VH(LayoutInflater.from(p.context).inflate(R.layout.item_group, p, false))
-
-    override fun getItemCount() = items.size
-
-    override fun onBindViewHolder(h: VH, pos: Int) {
-        h.t.text = items[pos]
-        h.t.isSelected = pos == sel
-        h.t.setOnClickListener {
-            val p = h.bindingAdapterPosition
-            if (p == RecyclerView.NO_POSITION) return@setOnClickListener
-            val old = sel
-            sel = p
-            notifyItemChanged(old)
-            notifyItemChanged(sel)
-            onClick(items[p])
-        }
-    }
-}
-
-class ChannelAdapter(private val onClick: (List<Channel>, Int) -> Unit) : RecyclerView.Adapter<ChannelAdapter.VH>() {
+class ChannelAdapter(
+    private val onFocus: (Int) -> Unit,
+    private val onClick: (Int) -> Unit
+) : RecyclerView.Adapter<ChannelAdapter.VH>() {
     private var items = listOf<Channel>()
 
     class VH(v: View) : RecyclerView.ViewHolder(v) {
+        val num: TextView = v.findViewById(R.id.num)
         val logo: ImageView = v.findViewById(R.id.logo)
         val name: TextView = v.findViewById(R.id.name)
+        val badge: TextView = v.findViewById(R.id.badge)
     }
 
     fun submit(l: List<Channel>) { items = l; notifyDataSetChanged() }
@@ -156,11 +190,19 @@ class ChannelAdapter(private val onClick: (List<Channel>, Int) -> Unit) : Recycl
 
     override fun onBindViewHolder(h: VH, pos: Int) {
         val c = items[pos]
+        h.num.text = String.format(Locale.US, "%04d", pos + 1)
         h.name.text = c.name
         if (c.logo.isEmpty()) h.logo.setImageDrawable(null) else h.logo.load(c.logo)
+        h.badge.visibility = if (c.name.contains("HD", ignoreCase = true)) View.VISIBLE else View.GONE
+        h.itemView.setOnFocusChangeListener { _, has ->
+            if (has) {
+                val p = h.bindingAdapterPosition
+                if (p != RecyclerView.NO_POSITION) onFocus(p)
+            }
+        }
         h.itemView.setOnClickListener {
             val p = h.bindingAdapterPosition
-            if (p != RecyclerView.NO_POSITION) onClick(items, p)
+            if (p != RecyclerView.NO_POSITION) onClick(p)
         }
     }
 }
