@@ -41,6 +41,7 @@ abstract class PlayerScreen : AppCompatActivity() {
     private lateinit var radioBox: View
     private lateinit var radioLogo: ImageView
     private lateinit var radioName: TextView
+    private lateinit var radioBg: ImageView
     protected var player: ExoPlayer? = null
     protected var playing: Channel? = null
     private val hideInfo = Runnable {
@@ -66,6 +67,17 @@ abstract class PlayerScreen : AppCompatActivity() {
         radioBox = findViewById(R.id.radioBox)
         radioLogo = findViewById(R.id.radioLogo)
         radioName = findViewById(R.id.radioName)
+
+        // A full-screen picture for radio. It lies over the station's logo and name,
+        // so those are seen only while the picture is missing or still loading.
+        radioBg = ImageView(this)
+        radioBg.scaleType = ImageView.ScaleType.CENTER_CROP
+        radioBg.visibility = View.GONE
+        val box = findViewById<ViewGroup>(R.id.videoBox)
+        box.addView(
+            radioBg, box.indexOfChild(radioBox) + 1,
+            ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        )
 
         val fontId = resources.getIdentifier("my_font", "font", packageName)
         if (fontId != 0) {
@@ -138,8 +150,16 @@ abstract class PlayerScreen : AppCompatActivity() {
             radioBox.visibility = View.VISIBLE
             radioName.text = c.name
             if (c.logo.isEmpty()) radioLogo.setImageDrawable(null) else radioLogo.load(c.logo)
+            val bg = M3u.radioBg
+            if (bg.isEmpty()) {
+                radioBg.visibility = View.GONE
+            } else {
+                radioBg.visibility = View.VISIBLE
+                radioBg.load(bg)
+            }
         } else {
             radioBox.visibility = View.GONE
+            radioBg.visibility = View.GONE
         }
     }
 
