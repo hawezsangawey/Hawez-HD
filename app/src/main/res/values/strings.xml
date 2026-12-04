@@ -18,16 +18,21 @@
     <string name="watermark_text">Hawez HD</string>
     <string name="codes_url">https://raw.githubusercontent.com/hawezsangawey/Hawez-HD/main/codes.json</string>
     <string name="default_url"></string>
-    <string name="packages">پاکێجەکان</string>
-    <string name="edit">دەستکاری</string>
-    <string name="edit_done">تەواو</string>
-    <string name="settings">ڕێکخستن</string>
+    <string name="packages">Category</string>
+    <string name="edit">Edit</string>
+    <string name="edit_done">Done</string>
+    <string name="settings">Settings</string>
+    <string name="radio_tv">Radio&amp;TV</string>
+    <string name="move_up">▲ Up</string>
+    <string name="move_down">▼ Down</string>
+    <string name="clear_selection">Clear</string>
     <string name="mode_radio">ڕادیۆ</string>
     <string name="mode_tv">تیڤی</string>
     <string name="no_radio">هیچ ڕادیۆیەک لە لیستەکەدا نییە</string>
-    <string name="edit_on">دۆخی دەستکاری: OK بگرە و سەرەوە/خوارەوە بیجوڵێنە</string>
+    <string name="edit_on">دۆخی دەستکاری: بە OK کەناڵەکان دیاری بکە، پاشان بە ◀ ▶ بیانجوڵێنە</string>
     <string name="edit_off">ڕیزبەندی هەڵگیرا</string>
-    <string name="edit_hint">OK: هەڵگرتن/دانان  •  سەرەوە/خوارەوە: جوڵاندن  •  Back: تەواو</string>
+    <string name="edit_hint">دیاریکردن: OK  •  سەرەوە ◀  •  خوارەوە ▶</string>
+    <string name="edit_selected">دیاریکراو: %d  •  سەرەوە ◀  •  خوارەوە ▶</string>
     <string name="reset_order">گەڕاندنەوەی ڕیزبەندی کەناڵەکان</string>
     <string name="order_reset">ڕیزبەندی گەڕایەوە</string>
 </resources>
