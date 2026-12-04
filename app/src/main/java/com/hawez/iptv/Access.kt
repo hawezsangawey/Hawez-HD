@@ -5,69 +5,50 @@ import android.media.MediaDrm
 import android.os.Build
 import android.provider.Settings
 import org.json.JSONObject
+import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLEncoder
 import java.security.MessageDigest
-import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
 import java.util.UUID
 
-// "number" is set when this device still has to be activated in codes.json.
+// Thrown when the server refuses the code (wrong, expired, or used on another device).
 class CodeException(message: String, val number: String? = null) : Exception(message)
 
-// Decides whether a code may open the playlist on this device.
+// Asks the Hawez HD server for the channel list. The server checks the code and the device.
 object Access {
     private var device: String? = null
+    private var api = ""
+    private var refused = ""
 
+    // Builds the address that asks the server for the list with this code on this device.
+    fun resolve(ctx: Context, code: String): String {
+        api = ctx.getString(R.string.api_url).trimEnd('/')
+        refused = ctx.getString(R.string.code_invalid)
+        return api + "/list?code=" + URLEncoder.encode(code.trim(), "UTF-8") + "&device=" + deviceKey(ctx)
+    }
+
+    // Downloads a text. When our server refuses the code, its message becomes a CodeException.
     fun fetch(u: String): String {
         val c = URL(u).openConnection()
         c.connectTimeout = 15000
         c.readTimeout = 30000
         c.setRequestProperty("User-Agent", "Mozilla/5.0")
+        if (c is HttpURLConnection && api.isNotEmpty() && u.startsWith(api) && c.responseCode == 403) {
+            val body = try {
+                c.errorStream?.bufferedReader()?.use { it.readText() } ?: ""
+            } catch (_: Exception) { "" }
+            val message = try { JSONObject(body).optString("message", "") } catch (_: Exception) { "" }
+            throw CodeException(if (message.isNotEmpty()) message else refused)
+        }
         return c.getInputStream().bufferedReader().use { it.readText() }
     }
 
-    // Returns the playlist address for this code on this device.
-    fun resolve(ctx: Context, code: String): String {
-        val json = JSONObject(fetch(ctx.getString(R.string.codes_url)))
-        val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
-        val number = number(ctx, code)
-
-        // 1) This device was activated: its number is listed under "devices".
-        val devices = json.optJSONObject("devices")
-        val listed = devices?.keys()?.asSequence()?.firstOrNull { clean(it) == number }
-        if (devices != null && listed != null) {
-            val item = devices.getJSONObject(listed)
-            checkDate(ctx, item, today)
-            val own = item.optString("url", "")
-            return if (own.isNotEmpty()) own else json.getString("url")
-        }
-
-        // 2) An open code that works on every device (the old way).
-        val key = json.keys().asSequence().firstOrNull {
-            it != "devices" && it != "url" && it.equals(code, ignoreCase = true)
-        }
-        val item = (if (key == null) null else json.optJSONObject(key))
-            ?: throw CodeException(ctx.getString(R.string.not_activated), pretty(number))
-        checkDate(ctx, item, today)
-        return item.getString("url")
+    // What the server remembers this device by: 32 letters and digits, not the raw device id.
+    private fun deviceKey(ctx: Context): String {
+        val hash = MessageDigest.getInstance("SHA-256").digest(("hawez-hd|" + deviceId(ctx)).toByteArray(Charsets.UTF_8))
+        return hash.joinToString("") { String.format(Locale.US, "%02x", it) }.substring(0, 32)
     }
-
-    private fun checkDate(ctx: Context, item: JSONObject, today: String) {
-        val exp = item.optString("expires", "")
-        if (exp.isNotEmpty() && today > exp) throw CodeException(ctx.getString(R.string.code_expired))
-    }
-
-    // The activation number of this device for this code: 12 letters and digits.
-    private fun number(ctx: Context, code: String): String {
-        val text = "hawez-hd|" + code.trim().uppercase(Locale.US) + "|" + deviceId(ctx)
-        val hash = MessageDigest.getInstance("SHA-256").digest(text.toByteArray(Charsets.UTF_8))
-        return hash.joinToString("") { String.format(Locale.US, "%02X", it) }.substring(0, 12)
-    }
-
-    private fun clean(s: String) = s.filter { it.isLetterOrDigit() }.uppercase(Locale.US)
-
-    private fun pretty(n: String) = n.chunked(4).joinToString("-")
 
     @Suppress("DEPRECATION")
     private fun deviceId(ctx: Context): String {
