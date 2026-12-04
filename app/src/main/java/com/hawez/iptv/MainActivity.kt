@@ -1,6 +1,7 @@
 package com.hawez.iptv
 
 import android.graphics.Color
+import android.graphics.Typeface
 import android.os.Bundle
 import android.text.InputType
 import android.view.KeyEvent
@@ -17,6 +18,7 @@ import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.res.ResourcesCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -49,11 +51,22 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvQ: TextView
     private lateinit var panel: View
     private lateinit var playerView: PlayerView
-    private lateinit var tvTitle: TextView
+    private lateinit var infoBar: View
+    private lateinit var infoNum: TextView
+    private lateinit var infoLogo: ImageView
+    private lateinit var infoName: TextView
+    private lateinit var infoGroup: TextView
+    private lateinit var infoBarS: ProgressBar
+    private lateinit var infoBarQ: ProgressBar
+    private lateinit var infoTvS: TextView
+    private lateinit var infoTvQ: TextView
+    private lateinit var infoBrand: TextView
     private var player: ExoPlayer? = null
     private var playing: Channel? = null
     private var fullscreen = false
-    private val hideTitle = Runnable { tvTitle.visibility = View.GONE }
+    private val hideInfo = Runnable {
+        infoBar.animate().alpha(0f).setDuration(300).withEndAction { infoBar.visibility = View.GONE }.start()
+    }
     private val adapter = ChannelAdapter({ updateFooter(it) }, { onRowClick(it) })
     private var all: List<Channel> = emptyList()
     private var groups: List<String> = emptyList()
@@ -75,7 +88,23 @@ class MainActivity : AppCompatActivity() {
         tvQ = findViewById(R.id.tvQ)
         panel = findViewById(R.id.panel)
         playerView = findViewById(R.id.player)
-        tvTitle = findViewById(R.id.tvTitle)
+        infoBar = findViewById(R.id.infoBar)
+        infoNum = findViewById(R.id.infoNum)
+        infoLogo = findViewById(R.id.infoLogo)
+        infoName = findViewById(R.id.infoName)
+        infoGroup = findViewById(R.id.infoGroup)
+        infoBarS = findViewById(R.id.infoBarS)
+        infoBarQ = findViewById(R.id.infoBarQ)
+        infoTvS = findViewById(R.id.infoTvS)
+        infoTvQ = findViewById(R.id.infoTvQ)
+        infoBrand = findViewById(R.id.infoBrand)
+
+        val fontId = resources.getIdentifier("my_font", "font", packageName)
+        if (fontId != 0) {
+            try {
+                ResourcesCompat.getFont(this, fontId)?.let { infoBrand.setTypeface(it, Typeface.BOLD) }
+            } catch (_: Exception) {}
+        }
 
         recycler.layoutManager = LinearLayoutManager(this)
         recycler.itemAnimator = null
@@ -296,15 +325,33 @@ class MainActivity : AppCompatActivity() {
         playing = c
         startStream(c)
         adapter.setPlaying(c.url)
-        if (fullscreen) showTitle(c)
+        if (fullscreen) showInfo(c)
     }
 
-    private fun showTitle(c: Channel) {
-        val idx = shown.indexOfFirst { it.url == c.url }
-        tvTitle.text = "${idx + 1}   ${c.name}"
-        tvTitle.visibility = View.VISIBLE
-        tvTitle.removeCallbacks(hideTitle)
-        tvTitle.postDelayed(hideTitle, 3000)
+    private fun showInfo(c: Channel) {
+        val idx = shown.indexOfFirst { it.url == c.url }.let { if (it < 0) 0 else it }
+        infoNum.text = String.format(Locale.US, "%04d", idx + 1)
+        infoName.text = c.name
+        infoGroup.text = c.group
+        if (c.logo.isEmpty()) infoLogo.setImageDrawable(null) else infoLogo.load(c.logo)
+        val s = Random.nextInt(92, 100)
+        val q = Random.nextInt(78, 96)
+        infoBarS.progress = s
+        infoBarQ.progress = q
+        infoTvS.text = "$s%"
+        infoTvQ.text = "$q%"
+        infoBar.removeCallbacks(hideInfo)
+        infoBar.animate().cancel()
+        infoBar.visibility = View.VISIBLE
+        infoBar.alpha = 0f
+        infoBar.animate().alpha(1f).setDuration(250).start()
+        infoBar.postDelayed(hideInfo, 4500)
+    }
+
+    private fun hideInfoNow() {
+        infoBar.removeCallbacks(hideInfo)
+        infoBar.animate().cancel()
+        infoBar.visibility = View.GONE
     }
 
     private fun onRowClick(pos: Int) {
@@ -316,9 +363,9 @@ class MainActivity : AppCompatActivity() {
         fullscreen = b
         panel.visibility = if (b) View.GONE else View.VISIBLE
         if (b) {
-            playing?.let { showTitle(it) }
+            playing?.let { showInfo(it) }
         } else {
-            tvTitle.visibility = View.GONE
+            hideInfoNow()
             val i = shown.indexOfFirst { it.url == playing?.url }.let { if (it < 0) 0 else it }
             recycler.scrollToPosition(i)
             recycler.post {
