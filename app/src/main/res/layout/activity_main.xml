@@ -1,143 +1,270 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/root_container"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#081229"
-    android:keepScreenOn="true">
+    android:background="@drawable/bg_screen"
+    android:layoutDirection="ltr">
 
-    <!-- بەشی لای چەپ: لیستی کەناڵەکان بە شێوازی سەتەلایت بۆ ڕیمۆتی TV -->
+    <ImageView
+        android:layout_width="520dp"
+        android:layout_height="520dp"
+        android:layout_gravity="top|start"
+        android:layout_marginStart="-160dp"
+        android:layout_marginTop="-160dp"
+        android:alpha="0.55"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY"
+        android:src="@drawable/glow"
+        android:tint="#FF2E93" />
+
+    <ImageView
+        android:layout_width="520dp"
+        android:layout_height="520dp"
+        android:layout_gravity="bottom|start"
+        android:layout_marginStart="-100dp"
+        android:layout_marginBottom="-200dp"
+        android:alpha="0.5"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY"
+        android:src="@drawable/glow"
+        android:tint="#19D3FF" />
+
     <LinearLayout
-        android:id="@+id/channel_panel"
-        android:layout_width="420dp"
+        android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:layout_gravity="start"
-        android:background="#0D2259"
-        android:orientation="vertical"
-        android:padding="12dp">
+        android:orientation="horizontal">
 
-        <!-- سەردێڕی لیست -->
         <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingBottom="10dp">
-
-            <TextView
-                android:id="@+id/tv_group_title"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="TV Channels"
-                android:textColor="#FFFFFF"
-                android:textSize="20sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/tv_stream_type"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:background="#1E3A8A"
-                android:paddingHorizontal="8dp"
-                android:paddingVertical="4dp"
-                android:text="HLS / DASH"
-                android:textColor="#E2E8F0"
-                android:textSize="12sp"
-                android:textStyle="bold" />
-        </LinearLayout>
-
-        <!-- لیستی کەناڵەکان -->
-        <ListView
-            android:id="@+id/lv_channels"
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1"
-            android:choiceMode="singleChoice"
-            android:divider="#1D3573"
-            android:dividerHeight="1dp"
-            android:focusable="true"
-            android:focusableInTouchMode="true" />
-
-        <!-- زانیاری خوارەوەی لیست (لە جیاتی S و Q و TP) -->
-        <LinearLayout
-            android:id="@+id/bottom_info_bar"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:background="#08163A"
+            android:id="@+id/panel"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="46"
+            android:layout_marginStart="16dp"
+            android:layout_marginTop="16dp"
+            android:layout_marginEnd="8dp"
+            android:layout_marginBottom="16dp"
+            android:background="@drawable/glass_panel"
             android:orientation="vertical"
-            android:padding="8dp">
+            android:padding="12dp">
 
-            <TextView
-                android:id="@+id/tv_active_channel_info"
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:text="Ready | Select a channel"
-                android:textColor="#93C5FD"
-                android:textSize="13sp" />
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnRefresh"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/glass_row"
+                    android:minWidth="0dp"
+                    android:minHeight="0dp"
+                    android:paddingStart="12dp"
+                    android:paddingTop="6dp"
+                    android:paddingEnd="12dp"
+                    android:paddingBottom="6dp"
+                    android:stateListAnimator="@null"
+                    android:text="@string/refresh"
+                    android:textAllCaps="false"
+                    android:textColor="#FFFFFF"
+                    android:textSize="13sp" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:paddingStart="8dp"
+                    android:text="◀"
+                    android:textColor="#CCFFFFFF"
+                    android:textSize="18sp" />
+
+                <TextView
+                    android:id="@+id/tvGroup"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:textColor="#FFFFFF"
+                    android:textSize="19sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:paddingEnd="8dp"
+                    android:text="▶"
+                    android:textColor="#CCFFFFFF"
+                    android:textSize="18sp" />
+
+                <Button
+                    android:id="@+id/btnSettings"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/glass_row"
+                    android:minWidth="0dp"
+                    android:minHeight="0dp"
+                    android:paddingStart="12dp"
+                    android:paddingTop="6dp"
+                    android:paddingEnd="12dp"
+                    android:paddingBottom="6dp"
+                    android:stateListAnimator="@null"
+                    android:text="@string/playlist_link"
+                    android:textAllCaps="false"
+                    android:textColor="#FFFFFF"
+                    android:textSize="13sp" />
+            </LinearLayout>
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/list"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_marginTop="8dp"
+                android:layout_weight="1" />
 
             <TextView
-                android:id="@+id/tv_hint_controls"
+                android:id="@+id/tvInfo"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="#E6FFFFFF"
+                android:textSize="15sp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="24dp"
+                    android:layout_height="wrap_content"
+                    android:text="S"
+                    android:textColor="#FFFFFF"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+
+                <ProgressBar
+                    android:id="@+id/barS"
+                    style="?android:attr/progressBarStyleHorizontal"
+                    android:layout_width="0dp"
+                    android:layout_height="8dp"
+                    android:layout_weight="1"
+                    android:max="100"
+                    android:maxHeight="8dp"
+                    android:minHeight="8dp"
+                    android:progress="96"
+                    android:progressDrawable="@drawable/bar"
+                    android:progressTint="#FFD400" />
+
+                <TextView
+                    android:id="@+id/tvS"
+                    android:layout_width="52dp"
+                    android:layout_height="wrap_content"
+                    android:gravity="end"
+                    android:text="96%"
+                    android:textColor="#FFFFFF"
+                    android:textSize="15sp" />
+            </LinearLayout>
+
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
-                android:text="D-Pad: Move / OK: Play / Back: Menu"
-                android:textColor="#CBD5E1"
-                android:textSize="12sp" />
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="24dp"
+                    android:layout_height="wrap_content"
+                    android:text="Q"
+                    android:textColor="#FFFFFF"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+
+                <ProgressBar
+                    android:id="@+id/barQ"
+                    style="?android:attr/progressBarStyleHorizontal"
+                    android:layout_width="0dp"
+                    android:layout_height="8dp"
+                    android:layout_weight="1"
+                    android:max="100"
+                    android:maxHeight="8dp"
+                    android:minHeight="8dp"
+                    android:progress="80"
+                    android:progressDrawable="@drawable/bar"
+                    android:progressTint="#2ED47A" />
+
+                <TextView
+                    android:id="@+id/tvQ"
+                    android:layout_width="52dp"
+                    android:layout_height="wrap_content"
+                    android:gravity="end"
+                    android:text="80%"
+                    android:textColor="#FFFFFF"
+                    android:textSize="15sp" />
+            </LinearLayout>
         </LinearLayout>
-    </LinearLayout>
 
-    <!-- بەشی لای ڕاست: شوێنی پلەیەری ڤیدیۆ -->
-    <FrameLayout
-        android:id="@+id/player_container"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:layout_marginStart="420dp"
-        android:background="#000000">
-
-        <!-- لێرەدا PlayerView (Media3 / ExoPlayer) لە کۆدی Kotlin/Java زیاد دەکرێت -->
         <FrameLayout
-            android:id="@+id/video_surface_host"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent" />
+            android:id="@+id/videoBox"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="54"
+            android:background="#000000"
+            android:focusable="false">
 
-        <!-- لۆگۆی بچووک و کەمێک شەفاف لە سووچی سەرەوەی دەستی ڕاست -->
-        <ImageView
-            android:id="@+id/iv_watermark_logo"
-            android:layout_width="76dp"
-            android:layout_height="38dp"
-            android:layout_gravity="top|end"
-            android:layout_marginTop="16dp"
-            android:layout_marginEnd="20dp"
-            android:alpha="0.65"
-            android:contentDescription="Brand Logo"
-            android:scaleType="fitCenter" />
+            <androidx.media3.ui.PlayerView
+                android:id="@+id/player"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                app:resize_mode="fit"
+                app:use_controller="false" />
 
-        <!-- CG لە خوارەوە وەک ڕیکلامێکی کاتی (بە شێوازی سەرەتایی شاراوە تا کاتی دەرکەوتنی) -->
-        <LinearLayout
-            android:id="@+id/cg_banner"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="bottom|start"
-            android:layout_marginStart="24dp"
-            android:layout_marginBottom="24dp"
-            android:background="#CC0F172A"
-            android:orientation="horizontal"
-            android:paddingHorizontal="14dp"
-            android:paddingVertical="8dp"
-            android:visibility="gone">
-
-            <TextView
-                android:id="@+id/tv_cg_text"
+            <ImageView
+                android:id="@+id/watermark"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:textColor="#FFFFFF"
-                android:textSize="15sp"
-                android:textStyle="bold" />
-        </LinearLayout>
-    </FrameLayout>
+                android:layout_gravity="top|end"
+                android:layout_margin="20dp"
+                android:adjustViewBounds="true"
+                android:alpha="0.85"
+                android:importantForAccessibility="no"
+                android:maxWidth="120dp"
+                android:maxHeight="60dp"
+                android:visibility="gone" />
 
+            <TextView
+                android:id="@+id/watermarkText"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="top|end"
+                android:layout_margin="20dp"
+                android:alpha="0.85"
+                android:shadowColor="#99000000"
+                android:shadowRadius="4"
+                android:text="@string/watermark_text"
+                android:textColor="#FFFFFF"
+                android:textSize="20sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/tvTitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="bottom|start"
+                android:layout_margin="28dp"
+                android:background="#99000000"
+                android:padding="12dp"
+                android:textColor="#FFFFFF"
+                android:textSize="22sp"
+                android:visibility="gone" />
+        </FrameLayout>
+    </LinearLayout>
 </FrameLayout>
