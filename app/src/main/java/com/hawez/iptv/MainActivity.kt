@@ -1,28 +1,44 @@
 package com.hawez.iptv
 
-import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
 import android.text.InputType
 import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.ui.PlayerView
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import coil.load
+import org.json.JSONObject
 import java.io.File
 import java.net.URL
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 import kotlin.random.Random
 
+class CodeException(message: String) : Exception(message)
+
+@OptIn(UnstableApi::class)
 class MainActivity : AppCompatActivity() {
     private lateinit var recycler: RecyclerView
     private lateinit var tvGroup: TextView
@@ -31,7 +47,14 @@ class MainActivity : AppCompatActivity() {
     private lateinit var barQ: ProgressBar
     private lateinit var tvS: TextView
     private lateinit var tvQ: TextView
-    private val adapter = ChannelAdapter({ updateFooter(it) }, { play(it) })
+    private lateinit var panel: View
+    private lateinit var playerView: PlayerView
+    private lateinit var tvTitle: TextView
+    private var player: ExoPlayer? = null
+    private var playing: Channel? = null
+    private var fullscreen = false
+    private val hideTitle = Runnable { tvTitle.visibility = View.GONE }
+    private val adapter = ChannelAdapter({ updateFooter(it) }, { onRowClick(it) })
     private var all: List<Channel> = emptyList()
     private var groups: List<String> = emptyList()
     private var shown: List<Channel> = emptyList()
@@ -40,6 +63,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setContentView(R.layout.activity_main)
 
         recycler = findViewById(R.id.list)
@@ -49,30 +73,88 @@ class MainActivity : AppCompatActivity() {
         barQ = findViewById(R.id.barQ)
         tvS = findViewById(R.id.tvS)
         tvQ = findViewById(R.id.tvQ)
+        panel = findViewById(R.id.panel)
+        playerView = findViewById(R.id.player)
+        tvTitle = findViewById(R.id.tvTitle)
 
         recycler.layoutManager = LinearLayoutManager(this)
         recycler.itemAnimator = null
         recycler.adapter = adapter
 
         findViewById<Button>(R.id.btnRefresh).setOnClickListener { load() }
-        findViewById<Button>(R.id.btnSettings).setOnClickListener { askUrl() }
+        findViewById<Button>(R.id.btnSettings).setOnClickListener { askCode() }
+        findViewById<View>(R.id.videoBox).setOnClickListener { setFullscreen(!fullscreen) }
+
+        val wmImage = findViewById<ImageView>(R.id.watermark)
+        val wmText = findViewById<TextView>(R.id.watermarkText)
+        val logoId = resources.getIdentifier("my_logo", "drawable", packageName)
+        if (logoId != 0) {
+            wmImage.setImageResource(logoId)
+            wmImage.visibility = View.VISIBLE
+            wmText.visibility = View.GONE
+        } else {
+            wmImage.visibility = View.GONE
+            wmText.visibility = View.VISIBLE
+        }
+
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (fullscreen) setFullscreen(false) else finish()
+            }
+        })
 
         if (cacheFile.exists()) {
             try { setData(M3u.parse(cacheFile.readText(), getString(R.string.other_group))) } catch (_: Exception) {}
         }
-        if (url().isEmpty()) askUrl() else load()
+        if (hasSource()) load() else askCode()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        val ds = DefaultHttpDataSource.Factory()
+            .setAllowCrossProtocolRedirects(true)
+            .setUserAgent("Mozilla/5.0")
+        val p = ExoPlayer.Builder(this)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(this).setDataSourceFactory(ds))
+            .build()
+        p.addListener(object : Player.Listener {
+            override fun onPlayerError(error: PlaybackException) {
+                toast(getString(R.string.stream_error))
+            }
+        })
+        playerView.player = p
+        player = p
+        val c = playing
+        if (c != null) startStream(c) else autoPlay()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        playerView.player = null
+        player?.release()
+        player = null
     }
 
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {
         if (e.action == KeyEvent.ACTION_DOWN) {
             when (e.keyCode) {
                 KeyEvent.KEYCODE_PROG_RED -> { load(); return true }
-                KeyEvent.KEYCODE_PROG_GREEN -> { askUrl(); return true }
-                KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> {
-                    val f = currentFocus
-                    if (f != null && recycler.findContainingViewHolder(f) != null) {
-                        changeGroup(if (e.keyCode == KeyEvent.KEYCODE_DPAD_LEFT) -1 else 1)
-                        return true
+                KeyEvent.KEYCODE_PROG_GREEN -> { askCode(); return true }
+            }
+            if (fullscreen) {
+                when (e.keyCode) {
+                    KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_CHANNEL_UP -> { step(-1); return true }
+                    KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_CHANNEL_DOWN -> { step(1); return true }
+                    KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> { setFullscreen(false); return true }
+                }
+            } else {
+                when (e.keyCode) {
+                    KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                        val f = currentFocus
+                        if (f != null && recycler.findContainingViewHolder(f) != null) {
+                            changeGroup(if (e.keyCode == KeyEvent.KEYCODE_DPAD_LEFT) -1 else 1)
+                            return true
+                        }
                     }
                 }
             }
@@ -81,40 +163,80 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun prefs() = getSharedPreferences("kurdtv", MODE_PRIVATE)
-    private fun url(): String = prefs().getString("url", getString(R.string.default_url)) ?: ""
 
-    private fun askUrl() {
+    private fun hasSource(): Boolean {
+        val code = prefs().getString("code", "") ?: ""
+        val direct = prefs().getString("url", "") ?: ""
+        return code.isNotEmpty() || direct.isNotEmpty()
+    }
+
+    private fun askCode() {
         val input = EditText(this)
-        input.inputType = InputType.TYPE_TEXT_VARIATION_URI
-        input.setText(url())
-        input.hint = "https://.../list.m3u8"
+        input.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
+        input.setText(prefs().getString("code", "") ?: "")
+        input.hint = "XXXX-XXXX"
         AlertDialog.Builder(this)
-            .setTitle(R.string.enter_url)
+            .setTitle(R.string.enter_code)
             .setView(input)
             .setPositiveButton(R.string.save) { _, _ ->
-                prefs().edit().putString("url", input.text.toString().trim()).apply()
+                val v = input.text.toString().trim()
+                val ed = prefs().edit()
+                if (v.startsWith("http", ignoreCase = true)) {
+                    ed.putString("url", v).putString("code", "")
+                } else {
+                    ed.putString("code", v).putString("url", "")
+                }
+                ed.apply()
                 load()
             }
             .setNegativeButton(R.string.cancel, null)
             .show()
     }
 
+    private fun fetch(u: String): String {
+        val c = URL(u).openConnection()
+        c.connectTimeout = 15000
+        c.readTimeout = 30000
+        c.setRequestProperty("User-Agent", "Mozilla/5.0")
+        return c.getInputStream().bufferedReader().use { it.readText() }
+    }
+
+    private fun resolve(code: String): String {
+        val json = JSONObject(fetch(getString(R.string.codes_url)))
+        val key = json.keys().asSequence().firstOrNull { it.equals(code, ignoreCase = true) }
+            ?: throw CodeException(getString(R.string.code_invalid))
+        val item = json.getJSONObject(key)
+        val exp = item.optString("expires", "")
+        if (exp.isNotEmpty()) {
+            val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+            if (today > exp) throw CodeException(getString(R.string.code_expired))
+        }
+        return item.getString("url")
+    }
+
     private fun load() {
-        val u = url()
-        if (u.isEmpty()) return
+        val code = prefs().getString("code", "") ?: ""
+        val direct = prefs().getString("url", "") ?: ""
+        if (code.isEmpty() && direct.isEmpty()) return
         toast(getString(R.string.loading))
         Thread {
             try {
-                val c = URL(u).openConnection()
-                c.connectTimeout = 15000
-                c.readTimeout = 30000
-                c.setRequestProperty("User-Agent", "Mozilla/5.0")
-                val text = c.getInputStream().bufferedReader().use { it.readText() }
+                val playlistUrl = if (code.isNotEmpty()) resolve(code) else direct
+                val text = fetch(playlistUrl)
                 cacheFile.writeText(text)
                 val parsed = M3u.parse(text, getString(R.string.other_group))
                 runOnUiThread {
                     setData(parsed)
                     toast(getString(R.string.loaded, parsed.size))
+                }
+            } catch (e: CodeException) {
+                runOnUiThread {
+                    cacheFile.delete()
+                    playing = null
+                    player?.stop()
+                    adapter.setPlaying(null)
+                    setData(emptyList())
+                    toast(e.message ?: getString(R.string.code_invalid))
                 }
             } catch (e: Exception) {
                 runOnUiThread { toast(getString(R.string.load_failed)) }
@@ -141,10 +263,68 @@ class MainActivity : AppCompatActivity() {
         tvGroup.text = g
         adapter.submit(shown)
         if (shown.isNotEmpty()) updateFooter(0) else tvInfo.text = ""
-        recycler.post {
-            recycler.scrollToPosition(0)
-            recycler.post { recycler.findViewHolderForAdapterPosition(0)?.itemView?.requestFocus() }
+        autoPlay()
+        if (!fullscreen) {
+            recycler.post {
+                recycler.scrollToPosition(0)
+                recycler.post { recycler.findViewHolderForAdapterPosition(0)?.itemView?.requestFocus() }
+            }
         }
+    }
+
+    private fun autoPlay() {
+        if (playing == null && player != null && shown.isNotEmpty()) playChannel(shown[0])
+    }
+
+    private fun startStream(c: Channel) {
+        player?.apply {
+            setMediaItem(MediaItem.fromUri(c.url))
+            prepare()
+            playWhenReady = true
+        }
+    }
+
+    private fun playChannel(c: Channel) {
+        playing = c
+        startStream(c)
+        adapter.setPlaying(c.url)
+        if (fullscreen) showTitle(c)
+    }
+
+    private fun showTitle(c: Channel) {
+        val idx = shown.indexOfFirst { it.url == c.url }
+        tvTitle.text = "${idx + 1}   ${c.name}"
+        tvTitle.visibility = View.VISIBLE
+        tvTitle.removeCallbacks(hideTitle)
+        tvTitle.postDelayed(hideTitle, 3000)
+    }
+
+    private fun onRowClick(pos: Int) {
+        val c = shown.getOrNull(pos) ?: return
+        if (playing?.url == c.url) setFullscreen(true) else playChannel(c)
+    }
+
+    private fun setFullscreen(b: Boolean) {
+        fullscreen = b
+        panel.visibility = if (b) View.GONE else View.VISIBLE
+        if (b) {
+            playing?.let { showTitle(it) }
+        } else {
+            tvTitle.visibility = View.GONE
+            val i = shown.indexOfFirst { it.url == playing?.url }.let { if (it < 0) 0 else it }
+            recycler.scrollToPosition(i)
+            recycler.post {
+                recycler.post { recycler.findViewHolderForAdapterPosition(i)?.itemView?.requestFocus() }
+            }
+        }
+    }
+
+    private fun step(d: Int) {
+        if (shown.isEmpty()) return
+        val n = shown.size
+        val cur = shown.indexOfFirst { it.url == playing?.url }
+        val next = if (cur < 0) 0 else (cur + d + n) % n
+        playChannel(shown[next])
     }
 
     private fun updateFooter(pos: Int) {
@@ -159,12 +339,6 @@ class MainActivity : AppCompatActivity() {
         tvQ.text = "$q%"
     }
 
-    private fun play(pos: Int) {
-        Store.list = shown
-        Store.index = pos
-        startActivity(Intent(this, PlayerActivity::class.java))
-    }
-
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
 }
 
@@ -173,6 +347,7 @@ class ChannelAdapter(
     private val onClick: (Int) -> Unit
 ) : RecyclerView.Adapter<ChannelAdapter.VH>() {
     private var items = listOf<Channel>()
+    private var playingUrl: String? = null
 
     class VH(v: View) : RecyclerView.ViewHolder(v) {
         val num: TextView = v.findViewById(R.id.num)
@@ -183,6 +358,14 @@ class ChannelAdapter(
 
     fun submit(l: List<Channel>) { items = l; notifyDataSetChanged() }
 
+    fun setPlaying(u: String?) {
+        val old = items.indexOfFirst { it.url == playingUrl }
+        playingUrl = u
+        val new = items.indexOfFirst { it.url == u }
+        if (old >= 0) notifyItemChanged(old)
+        if (new >= 0) notifyItemChanged(new)
+    }
+
     override fun onCreateViewHolder(p: ViewGroup, v: Int) =
         VH(LayoutInflater.from(p.context).inflate(R.layout.item_channel, p, false))
 
@@ -192,8 +375,9 @@ class ChannelAdapter(
         val c = items[pos]
         h.num.text = String.format(Locale.US, "%04d", pos + 1)
         h.name.text = c.name
+        h.name.setTextColor(if (c.url == playingUrl) Color.parseColor("#FFE066") else Color.WHITE)
         if (c.logo.isEmpty()) h.logo.setImageDrawable(null) else h.logo.load(c.logo)
-        h.badge.visibility = if (c.name.contains("HD", ignoreCase = true)) View.VISIBLE else View.GONE
+        h.badge.text = if (c.name.contains("HD", ignoreCase = true)) "\$HD" else "\$"
         h.itemView.setOnFocusChangeListener { _, has ->
             if (has) {
                 val p = h.bindingAdapterPosition
