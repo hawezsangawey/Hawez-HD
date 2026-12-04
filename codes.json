@@ -1,4 +1,9 @@
 {
+  "url": "https://raw.githubusercontent.com/hawezsangawey/HawezHDVIP/refs/heads/main/HawezHDVIP",
+  "devices": {
+    "0000-0000-0001": { "name": "Xom Mobile", "expires": "2027-12-04" },
+    "0000-0000-0002": { "name": "Xom TV ", "expires": "2027-12-04" }
+  },
   "HAWEZ-1234": {
     "url": "https://raw.githubusercontent.com/hawezsangawey/HawezHDVIP/refs/heads/main/HawezHDVIP"
   }
