@@ -11,14 +11,9 @@ import coil.load
 import java.io.File
 import java.util.Locale
 
-// A channel is radio when the list marks it radio="true" (the admin panel does this),
-// or when it sits in a category whose name says radio.
-fun isRadio(c: Channel): Boolean {
-    if (c.radio) return true
-    val g = c.group
-    return g.contains("radio", ignoreCase = true) ||
-        g.contains("ڕادیۆ") || g.contains("رادیو") || g.contains("ڕادیو")
-}
+// Radio is its own playlist: a station is radio only when the list marks it radio="true".
+// The admin panel does that for everything in its radio list. Names and categories never decide.
+fun isRadio(c: Channel): Boolean = c.radio
 
 // The order of the channels chosen in Edit mode (one stream address per line).
 object ChannelOrder {
