@@ -11,10 +11,13 @@ import coil.load
 import java.io.File
 import java.util.Locale
 
+// A channel is radio when the list marks it radio="true" (the admin panel does this),
+// or when it sits in a category whose name says radio.
 fun isRadio(c: Channel): Boolean {
-    val t = c.group + " " + c.name
-    return t.contains("radio", ignoreCase = true) ||
-        t.contains("ڕادیۆ") || t.contains("رادیو") || t.contains("ڕادیو")
+    if (c.radio) return true
+    val g = c.group
+    return g.contains("radio", ignoreCase = true) ||
+        g.contains("ڕادیۆ") || g.contains("رادیو") || g.contains("ڕادیو")
 }
 
 // The order of the channels chosen in Edit mode (one stream address per line).
