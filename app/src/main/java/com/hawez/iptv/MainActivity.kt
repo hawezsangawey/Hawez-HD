@@ -103,6 +103,9 @@ class MainActivity : AppCompatActivity() {
             }
         })
 
+        fullscreen = hasSource()
+        panel.visibility = if (fullscreen) View.GONE else View.VISIBLE
+
         if (cacheFile.exists()) {
             try { setData(M3u.parse(cacheFile.readText(), getString(R.string.other_group))) } catch (_: Exception) {}
         }
@@ -171,6 +174,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun askCode() {
+        if (fullscreen) setFullscreen(false)
         val input = EditText(this)
         input.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
         input.setText(prefs().getString("code", "") ?: "")
@@ -239,7 +243,10 @@ class MainActivity : AppCompatActivity() {
                     toast(e.message ?: getString(R.string.code_invalid))
                 }
             } catch (e: Exception) {
-                runOnUiThread { toast(getString(R.string.load_failed)) }
+                runOnUiThread {
+                    toast(getString(R.string.load_failed))
+                    if (shown.isEmpty() && fullscreen) setFullscreen(false)
+                }
             }
         }.start()
     }
@@ -249,6 +256,7 @@ class MainActivity : AppCompatActivity() {
         groups = listOf(getString(R.string.all_channels)) + ch.map { it.group }.distinct()
         gi = 0
         applyGroup()
+        if (ch.isEmpty() && fullscreen) setFullscreen(false)
     }
 
     private fun changeGroup(d: Int) {
