@@ -128,7 +128,7 @@ class MainActivity : AppCompatActivity() {
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (fullscreen) setFullscreen(false) else finish()
+                if (!fullscreen && playing != null) setFullscreen(true) else finish()
             }
         })
 
