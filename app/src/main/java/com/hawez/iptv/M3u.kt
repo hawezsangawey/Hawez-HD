@@ -5,7 +5,11 @@ data class Channel(
     val url: String,
     val logo: String,
     val group: String,
-    val radio: Boolean = false
+    val radio: Boolean = false,
+    // The owner's own logo drawn over the picture: image link, corner (tl, tr, bl, br) and size (s, m, l).
+    val mark: String = "",
+    val markPos: String = "",
+    val markSize: String = ""
 )
 
 object Store {
@@ -18,6 +22,9 @@ object M3u {
     private val groupRe = Regex("group-title=\"([^\"]*)\"")
     // radio="true" marks a radio station. The admin panel writes it.
     private val radioRe = Regex("radio=\"(true|1)\"", RegexOption.IGNORE_CASE)
+    private val markRe = Regex("hz-mark=\"([^\"]*)\"")
+    private val posRe = Regex("hz-pos=\"([^\"]*)\"")
+    private val sizeRe = Regex("hz-size=\"([^\"]*)\"")
     private const val BG = "#HAWEZ-RADIO-BG:"
 
     // The picture shown behind radio stations. It comes from the list's
@@ -32,6 +39,9 @@ object M3u {
         var logo = ""
         var group = ""
         var radio = false
+        var mark = ""
+        var pos = ""
+        var size = ""
         var bg = ""
         for (raw in text.lineSequence()) {
             val s = raw.trim()
@@ -43,8 +53,11 @@ object M3u {
                 logo = logoRe.find(s)?.groupValues?.get(1) ?: ""
                 group = groupRe.find(s)?.groupValues?.get(1) ?: ""
                 radio = radioRe.containsMatchIn(s)
+                mark = markRe.find(s)?.groupValues?.get(1)?.trim() ?: ""
+                pos = posRe.find(s)?.groupValues?.get(1) ?: ""
+                size = sizeRe.find(s)?.groupValues?.get(1) ?: ""
             } else if (!s.startsWith("#") && name != null) {
-                out.add(Channel(name, s, logo, group.ifEmpty { defaultGroup }, radio))
+                out.add(Channel(name, s, logo, group.ifEmpty { defaultGroup }, radio, mark, pos, size))
                 name = null
             }
         }
