@@ -3,32 +3,202 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/bg_screen"
+    android:background="#000000"
     android:layoutDirection="ltr">
 
-    <ImageView
-        android:layout_width="520dp"
-        android:layout_height="520dp"
-        android:layout_gravity="top|start"
-        android:layout_marginStart="-160dp"
-        android:layout_marginTop="-160dp"
-        android:alpha="0.55"
-        android:importantForAccessibility="no"
-        android:scaleType="fitXY"
-        android:src="@drawable/glow"
-        android:tint="#FF2E93" />
+    <FrameLayout
+        android:id="@+id/videoBox"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#000000"
+        android:focusable="false">
 
-    <ImageView
-        android:layout_width="520dp"
-        android:layout_height="520dp"
-        android:layout_gravity="bottom|start"
-        android:layout_marginStart="-100dp"
-        android:layout_marginBottom="-200dp"
-        android:alpha="0.5"
-        android:importantForAccessibility="no"
-        android:scaleType="fitXY"
-        android:src="@drawable/glow"
-        android:tint="#19D3FF" />
+        <androidx.media3.ui.PlayerView
+            android:id="@+id/player"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            app:resize_mode="fit"
+            app:use_controller="false" />
+
+        <ImageView
+            android:id="@+id/watermark"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top|end"
+            android:layout_margin="20dp"
+            android:adjustViewBounds="true"
+            android:alpha="0.85"
+            android:importantForAccessibility="no"
+            android:maxWidth="120dp"
+            android:maxHeight="60dp"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/watermarkText"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top|end"
+            android:layout_margin="20dp"
+            android:alpha="0.85"
+            android:shadowColor="#99000000"
+            android:shadowRadius="4"
+            android:text="@string/watermark_text"
+            android:textColor="#FFFFFF"
+            android:textSize="20sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
+
+        <LinearLayout
+            android:id="@+id/infoBar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom"
+            android:layout_marginStart="16dp"
+            android:layout_marginEnd="16dp"
+            android:layout_marginBottom="16dp"
+            android:background="@drawable/glass_bar"
+            android:orientation="vertical"
+            android:paddingStart="20dp"
+            android:paddingTop="12dp"
+            android:paddingEnd="20dp"
+            android:paddingBottom="12dp"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/infoNum"
+                    android:layout_width="84dp"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="monospace"
+                    android:textColor="#FFE066"
+                    android:textSize="26sp"
+                    android:textStyle="bold" />
+
+                <ImageView
+                    android:id="@+id/infoLogo"
+                    android:layout_width="72dp"
+                    android:layout_height="44dp"
+                    android:layout_marginEnd="16dp"
+                    android:importantForAccessibility="no"
+                    android:scaleType="fitCenter" />
+
+                <TextView
+                    android:id="@+id/infoName"
+                    android:layout_width="0dp"
+                    android:layout_height="44dp"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:fontFamily="sans-serif-medium"
+                    android:gravity="center_vertical|start"
+                    android:maxLines="1"
+                    android:shadowColor="#99000000"
+                    android:shadowRadius="4"
+                    android:textColor="#FFFFFF"
+                    android:textStyle="bold"
+                    app:autoSizeMaxTextSize="30sp"
+                    app:autoSizeMinTextSize="16sp"
+                    app:autoSizeStepGranularity="1sp"
+                    app:autoSizeTextType="uniform" />
+
+                <View
+                    android:layout_width="1.5dp"
+                    android:layout_height="40dp"
+                    android:layout_marginStart="12dp"
+                    android:layout_marginEnd="16dp"
+                    android:background="#55FFFFFF" />
+
+                <TextView
+                    android:id="@+id/infoBrand"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="serif"
+                    android:shadowColor="#99000000"
+                    android:shadowRadius="4"
+                    android:text="هاوێز سەنگاوی"
+                    android:textColor="#FFE066"
+                    android:textSize="24sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/infoGroup"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:textColor="#CCFFFFFF"
+                    android:textSize="16sp" />
+
+                <TextView
+                    android:layout_width="22dp"
+                    android:layout_height="wrap_content"
+                    android:text="S"
+                    android:textColor="#FFFFFF"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+
+                <ProgressBar
+                    android:id="@+id/infoBarS"
+                    style="?android:attr/progressBarStyleHorizontal"
+                    android:layout_width="130dp"
+                    android:layout_height="8dp"
+                    android:max="100"
+                    android:maxHeight="8dp"
+                    android:minHeight="8dp"
+                    android:progressDrawable="@drawable/bar"
+                    android:progressTint="#FFD400" />
+
+                <TextView
+                    android:id="@+id/infoTvS"
+                    android:layout_width="52dp"
+                    android:layout_height="wrap_content"
+                    android:gravity="end"
+                    android:textColor="#FFFFFF"
+                    android:textSize="16sp" />
+
+                <TextView
+                    android:layout_width="22dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="16dp"
+                    android:text="Q"
+                    android:textColor="#FFFFFF"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+
+                <ProgressBar
+                    android:id="@+id/infoBarQ"
+                    style="?android:attr/progressBarStyleHorizontal"
+                    android:layout_width="130dp"
+                    android:layout_height="8dp"
+                    android:max="100"
+                    android:maxHeight="8dp"
+                    android:minHeight="8dp"
+                    android:progressDrawable="@drawable/bar"
+                    android:progressTint="#2ED47A" />
+
+                <TextView
+                    android:id="@+id/infoTvQ"
+                    android:layout_width="52dp"
+                    android:layout_height="wrap_content"
+                    android:gravity="end"
+                    android:textColor="#FFFFFF"
+                    android:textSize="16sp" />
+            </LinearLayout>
+        </LinearLayout>
+    </FrameLayout>
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -211,209 +381,9 @@
             </LinearLayout>
         </LinearLayout>
 
-        <FrameLayout
-            android:id="@+id/videoBox"
+        <View
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_weight="54"
-            android:background="#000000"
-            android:focusable="false">
-
-            <androidx.media3.ui.PlayerView
-                android:id="@+id/player"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                app:resize_mode="fit"
-                app:use_controller="false" />
-
-            <ImageView
-                android:id="@+id/watermark"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="top|end"
-                android:layout_margin="20dp"
-                android:adjustViewBounds="true"
-                android:alpha="0.85"
-                android:importantForAccessibility="no"
-                android:maxWidth="120dp"
-                android:maxHeight="60dp"
-                android:visibility="gone" />
-
-            <TextView
-                android:id="@+id/watermarkText"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="top|end"
-                android:layout_margin="20dp"
-                android:alpha="0.85"
-                android:shadowColor="#99000000"
-                android:shadowRadius="4"
-                android:text="@string/watermark_text"
-                android:textColor="#FFFFFF"
-                android:textSize="20sp"
-                android:textStyle="bold"
-                android:visibility="gone" />
-
-            <LinearLayout
-                android:id="@+id/infoBar"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_gravity="bottom"
-                android:layout_marginStart="16dp"
-                android:layout_marginEnd="16dp"
-                android:layout_marginBottom="16dp"
-                android:background="@drawable/glass_bar"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:paddingStart="20dp"
-                android:paddingTop="12dp"
-                android:paddingEnd="20dp"
-                android:paddingBottom="12dp"
-                android:visibility="gone">
-
-                <TextView
-                    android:id="@+id/infoNum"
-                    android:layout_width="84dp"
-                    android:layout_height="wrap_content"
-                    android:fontFamily="monospace"
-                    android:textColor="#FFE066"
-                    android:textSize="26sp"
-                    android:textStyle="bold" />
-
-                <ImageView
-                    android:id="@+id/infoLogo"
-                    android:layout_width="76dp"
-                    android:layout_height="48dp"
-                    android:layout_marginEnd="16dp"
-                    android:importantForAccessibility="no"
-                    android:scaleType="fitCenter" />
-
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:orientation="vertical">
-
-                    <TextView
-                        android:id="@+id/infoName"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:ellipsize="end"
-                        android:fontFamily="sans-serif-medium"
-                        android:maxLines="1"
-                        android:shadowColor="#99000000"
-                        android:shadowRadius="4"
-                        android:textColor="#FFFFFF"
-                        android:textSize="26sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:id="@+id/infoGroup"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:ellipsize="end"
-                        android:maxLines="1"
-                        android:textColor="#CCFFFFFF"
-                        android:textSize="15sp" />
-                </LinearLayout>
-
-                <LinearLayout
-                    android:layout_width="250dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="12dp"
-                    android:layout_marginEnd="20dp"
-                    android:orientation="vertical">
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal">
-
-                        <TextView
-                            android:layout_width="22dp"
-                            android:layout_height="wrap_content"
-                            android:text="S"
-                            android:textColor="#FFFFFF"
-                            android:textSize="16sp"
-                            android:textStyle="bold" />
-
-                        <ProgressBar
-                            android:id="@+id/infoBarS"
-                            style="?android:attr/progressBarStyleHorizontal"
-                            android:layout_width="0dp"
-                            android:layout_height="8dp"
-                            android:layout_weight="1"
-                            android:max="100"
-                            android:maxHeight="8dp"
-                            android:minHeight="8dp"
-                            android:progressDrawable="@drawable/bar"
-                            android:progressTint="#FFD400" />
-
-                        <TextView
-                            android:id="@+id/infoTvS"
-                            android:layout_width="52dp"
-                            android:layout_height="wrap_content"
-                            android:gravity="end"
-                            android:textColor="#FFFFFF"
-                            android:textSize="16sp" />
-                    </LinearLayout>
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal">
-
-                        <TextView
-                            android:layout_width="22dp"
-                            android:layout_height="wrap_content"
-                            android:text="Q"
-                            android:textColor="#FFFFFF"
-                            android:textSize="16sp"
-                            android:textStyle="bold" />
-
-                        <ProgressBar
-                            android:id="@+id/infoBarQ"
-                            style="?android:attr/progressBarStyleHorizontal"
-                            android:layout_width="0dp"
-                            android:layout_height="8dp"
-                            android:layout_weight="1"
-                            android:max="100"
-                            android:maxHeight="8dp"
-                            android:minHeight="8dp"
-                            android:progressDrawable="@drawable/bar"
-                            android:progressTint="#2ED47A" />
-
-                        <TextView
-                            android:id="@+id/infoTvQ"
-                            android:layout_width="52dp"
-                            android:layout_height="wrap_content"
-                            android:gravity="end"
-                            android:textColor="#FFFFFF"
-                            android:textSize="16sp" />
-                    </LinearLayout>
-                </LinearLayout>
-
-                <View
-                    android:layout_width="1.5dp"
-                    android:layout_height="48dp"
-                    android:layout_marginEnd="20dp"
-                    android:background="#55FFFFFF" />
-
-                <TextView
-                    android:id="@+id/infoBrand"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:fontFamily="serif"
-                    android:shadowColor="#99000000"
-                    android:shadowRadius="4"
-                    android:text="هاوێز سەنگاوی"
-                    android:textColor="#FFE066"
-                    android:textSize="24sp"
-                    android:textStyle="bold" />
-            </LinearLayout>
-        </FrameLayout>
+            android:layout_weight="54" />
     </LinearLayout>
 </FrameLayout>
