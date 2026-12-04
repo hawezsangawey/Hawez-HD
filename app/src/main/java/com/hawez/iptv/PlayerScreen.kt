@@ -2,7 +2,9 @@ package com.hawez.iptv
 
 import android.content.SharedPreferences
 import android.graphics.Typeface
+import android.util.TypedValue
 import android.view.View
+import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.ProgressBar
 import android.widget.TextView
@@ -74,6 +76,18 @@ abstract class PlayerScreen : AppCompatActivity() {
 
         val wmImage = findViewById<ImageView>(R.id.watermark)
         val wmText = findViewById<TextView>(R.id.watermarkText)
+        // The "Hawez HD" mark: small, light and close to the top edge,
+        // so it stays clear of the channel's own logo.
+        wmText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+        wmText.typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
+        wmText.letterSpacing = 0.14f
+        wmText.alpha = 0.75f
+        (wmText.layoutParams as? ViewGroup.MarginLayoutParams)?.let {
+            val dp = resources.displayMetrics.density
+            it.topMargin = (6 * dp).toInt()
+            it.rightMargin = (14 * dp).toInt()
+            wmText.layoutParams = it
+        }
         val logoId = resources.getIdentifier("my_logo", "drawable", packageName)
         if (logoId != 0) {
             wmImage.setImageResource(logoId)
