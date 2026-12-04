@@ -4,13 +4,17 @@
     <string name="all_channels">هەموو چەناڵەکان</string>
     <string name="other_group">گشتی</string>
     <string name="refresh">نوێکردنەوە</string>
-    <string name="playlist_link">لینکی لیست</string>
-    <string name="enter_url">لینکی M3U8 بنووسە</string>
+    <string name="playlist_link">کۆدی چالاککردن</string>
+    <string name="enter_code">کۆدی چالاککردن بنووسە</string>
     <string name="save">هەڵگرتن</string>
     <string name="cancel">پاشگەزبوونەوە</string>
     <string name="loading">خەریکی خوێندنەوەی لیستە…</string>
     <string name="loaded">%d چەناڵ هات</string>
     <string name="load_failed">نەتوانرا لیستەکە بخوێنرێتەوە</string>
     <string name="stream_error">ئەم ستریمە کار ناکات</string>
+    <string name="code_invalid">کۆدەکە هەڵەیە</string>
+    <string name="code_expired">کۆدەکە بەسەرچووە</string>
+    <string name="watermark_text">Hawez HD</string>
+    <string name="codes_url">https://raw.githubusercontent.com/hawezsangawey/Hawez-HD/main/codes.json</string>
     <string name="default_url"></string>
 </resources>
