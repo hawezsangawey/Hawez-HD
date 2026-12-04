@@ -19,6 +19,7 @@
     <string name="not_activated_msg">ئەم ژمارەیە بنێرە بۆ بەڕێوەبەر:\n\n%s\n\nدوای چالاککردن «نوێکردنەوە» دابگرە.</string>
     <string name="watermark_text">Hawez HD</string>
     <string name="codes_url">https://raw.githubusercontent.com/hawezsangawey/Hawez-HD/main/codes.json</string>
+    <string name="api_url">https://hawez-api.hawezkamaranrashid.workers.dev</string>
     <string name="default_url"></string>
     <string name="packages">Category</string>
     <string name="edit">Edit</string>
