@@ -9,7 +9,6 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
-import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.ProgressBar
@@ -40,6 +39,12 @@ import kotlin.random.Random
 
 class CodeException(message: String) : Exception(message)
 
+fun isRadio(c: Channel): Boolean {
+    val t = c.group + " " + c.name
+    return t.contains("radio", ignoreCase = true) ||
+        t.contains("ڕادیۆ") || t.contains("رادیو") || t.contains("ڕادیو")
+}
+
 @OptIn(UnstableApi::class)
 class MainActivity : AppCompatActivity() {
     private lateinit var recycler: RecyclerView
@@ -61,18 +66,29 @@ class MainActivity : AppCompatActivity() {
     private lateinit var infoTvS: TextView
     private lateinit var infoTvQ: TextView
     private lateinit var infoBrand: TextView
+    private lateinit var radioBox: View
+    private lateinit var radioLogo: ImageView
+    private lateinit var radioName: TextView
+    private lateinit var lblGreen: TextView
+    private lateinit var lblYellow: TextView
     private var player: ExoPlayer? = null
     private var playing: Channel? = null
     private var fullscreen = false
+    private var radioMode = false
+    private var editMode = false
+    private var grabbed: String? = null
     private val hideInfo = Runnable {
         infoBar.animate().alpha(0f).setDuration(300).withEndAction { infoBar.visibility = View.GONE }.start()
     }
     private val adapter = ChannelAdapter({ updateFooter(it) }, { onRowClick(it) })
+    private var original: List<Channel> = emptyList()
+    private var master: List<Channel> = emptyList()
     private var all: List<Channel> = emptyList()
     private var groups: List<String> = emptyList()
     private var shown: List<Channel> = emptyList()
     private var gi = 0
     private val cacheFile by lazy { File(filesDir, "playlist.m3u") }
+    private val orderFile by lazy { File(filesDir, "order.txt") }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -98,6 +114,11 @@ class MainActivity : AppCompatActivity() {
         infoTvS = findViewById(R.id.infoTvS)
         infoTvQ = findViewById(R.id.infoTvQ)
         infoBrand = findViewById(R.id.infoBrand)
+        radioBox = findViewById(R.id.radioBox)
+        radioLogo = findViewById(R.id.radioLogo)
+        radioName = findViewById(R.id.radioName)
+        lblGreen = findViewById(R.id.lblGreen)
+        lblYellow = findViewById(R.id.lblYellow)
 
         val fontId = resources.getIdentifier("my_font", "font", packageName)
         if (fontId != 0) {
@@ -110,8 +131,10 @@ class MainActivity : AppCompatActivity() {
         recycler.itemAnimator = null
         recycler.adapter = adapter
 
-        findViewById<Button>(R.id.btnRefresh).setOnClickListener { load() }
-        findViewById<Button>(R.id.btnSettings).setOnClickListener { askCode() }
+        findViewById<View>(R.id.chipRed).setOnClickListener { showPackages() }
+        findViewById<View>(R.id.chipGreen).setOnClickListener { toggleEdit() }
+        findViewById<View>(R.id.chipYellow).setOnClickListener { toggleRadio() }
+        findViewById<View>(R.id.chipBlue).setOnClickListener { showSettings() }
         findViewById<View>(R.id.videoBox).setOnClickListener { setFullscreen(!fullscreen) }
 
         val wmImage = findViewById<ImageView>(R.id.watermark)
@@ -128,7 +151,9 @@ class MainActivity : AppCompatActivity() {
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (!fullscreen && playing != null) setFullscreen(true) else finish()
+                if (editMode) exitEdit()
+                else if (!fullscreen && playing != null) setFullscreen(true)
+                else finish()
             }
         })
 
@@ -170,14 +195,24 @@ class MainActivity : AppCompatActivity() {
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {
         if (e.action == KeyEvent.ACTION_DOWN) {
             when (e.keyCode) {
-                KeyEvent.KEYCODE_PROG_RED -> { load(); return true }
-                KeyEvent.KEYCODE_PROG_GREEN -> { askCode(); return true }
+                KeyEvent.KEYCODE_PROG_RED -> { showPackages(); return true }
+                KeyEvent.KEYCODE_PROG_GREEN -> { toggleEdit(); return true }
+                KeyEvent.KEYCODE_PROG_YELLOW -> { toggleRadio(); return true }
+                KeyEvent.KEYCODE_PROG_BLUE -> { showSettings(); return true }
             }
             if (fullscreen) {
                 when (e.keyCode) {
                     KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_CHANNEL_UP -> { step(-1); return true }
                     KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_CHANNEL_DOWN -> { step(1); return true }
                     KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> { setFullscreen(false); return true }
+                }
+            } else if (editMode) {
+                if (grabbed != null) {
+                    when (e.keyCode) {
+                        KeyEvent.KEYCODE_DPAD_UP -> { moveGrabbed(-1); return true }
+                        KeyEvent.KEYCODE_DPAD_DOWN -> { moveGrabbed(1); return true }
+                        KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> return true
+                    }
                 }
             } else {
                 when (e.keyCode) {
@@ -224,6 +259,140 @@ class MainActivity : AppCompatActivity() {
             }
             .setNegativeButton(R.string.cancel, null)
             .show()
+    }
+
+    private fun showPackages() {
+        if (groups.isEmpty()) return
+        val labels = groups.mapIndexed { i, g ->
+            val n = if (i == 0) all.size else all.count { it.group == g }
+            "$g  ($n)"
+        }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle(R.string.packages)
+            .setSingleChoiceItems(labels, gi) { d, which ->
+                d.dismiss()
+                if (editMode) exitEdit()
+                setFullscreen(false)
+                gi = which
+                applyGroup()
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun showSettings() {
+        val items = arrayOf(
+            getString(R.string.refresh),
+            getString(R.string.playlist_link),
+            getString(R.string.reset_order)
+        )
+        AlertDialog.Builder(this)
+            .setTitle(R.string.settings)
+            .setItems(items) { _, which ->
+                when (which) {
+                    0 -> load()
+                    1 -> askCode()
+                    2 -> resetOrder()
+                }
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun toggleRadio() {
+        val target = !radioMode
+        if (target && master.none { isRadio(it) }) {
+            toast(getString(R.string.no_radio))
+            return
+        }
+        if (editMode) exitEdit()
+        radioMode = target
+        lblYellow.setText(if (radioMode) R.string.mode_tv else R.string.mode_radio)
+        setFullscreen(false)
+        rebuild()
+        toast(getString(if (radioMode) R.string.mode_radio else R.string.mode_tv))
+    }
+
+    private fun toggleEdit() {
+        if (editMode) {
+            exitEdit()
+            return
+        }
+        if (shown.isEmpty()) return
+        setFullscreen(false)
+        editMode = true
+        setGrabbed(null)
+        updateEditUi()
+        toast(getString(R.string.edit_on))
+    }
+
+    private fun exitEdit() {
+        editMode = false
+        setGrabbed(null)
+        saveOrder()
+        updateEditUi()
+        toast(getString(R.string.edit_off))
+    }
+
+    private fun updateEditUi() {
+        lblGreen.setText(if (editMode) R.string.edit_done else R.string.edit)
+        tvGroup.setTextColor(if (editMode) Color.parseColor("#FFE066") else Color.WHITE)
+        if (editMode) tvInfo.text = getString(R.string.edit_hint)
+        else if (shown.isNotEmpty()) updateFooter(0)
+        else tvInfo.text = ""
+    }
+
+    private fun setGrabbed(u: String?) {
+        grabbed = u
+        adapter.setGrabbed(u)
+    }
+
+    private fun moveGrabbed(d: Int) {
+        val gu = grabbed ?: return
+        val i = shown.indexOfFirst { it.url == gu }
+        val j = i + d
+        if (i < 0 || j < 0 || j >= shown.size) return
+        val a = shown[i]
+        val b = shown[j]
+        val m = master.toMutableList()
+        val ia = m.indexOfFirst { it === a }
+        val ib = m.indexOfFirst { it === b }
+        if (ia < 0 || ib < 0) return
+        m[ia] = b
+        m[ib] = a
+        master = m
+        all = master.filter { isRadio(it) == radioMode }
+        shown = computeShown()
+        adapter.move(shown, i, j)
+        recycler.scrollToPosition(j)
+        recycler.post { recycler.findViewHolderForAdapterPosition(j)?.itemView?.requestFocus() }
+        updateFooter(j)
+    }
+
+    private fun saveOrder() {
+        val snap = master.map { it.url }
+        Thread {
+            try { orderFile.writeText(snap.joinToString("\n")) } catch (_: Exception) {}
+        }.start()
+    }
+
+    private fun applyOrder(list: List<Channel>): List<Channel> {
+        if (!orderFile.exists()) return list
+        return try {
+            val idx = HashMap<String, Int>()
+            orderFile.readLines().forEachIndexed { i, u -> if (!idx.containsKey(u)) idx[u] = i }
+            list.sortedBy { idx[it.url] ?: Int.MAX_VALUE }
+        } catch (e: Exception) {
+            list
+        }
+    }
+
+    private fun resetOrder() {
+        orderFile.delete()
+        if (editMode) exitEdit()
+        master = original
+        rebuild()
+        toast(getString(R.string.order_reset))
     }
 
     private fun fetch(u: String): String {
@@ -281,12 +450,22 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setData(ch: List<Channel>) {
-        all = ch
-        groups = listOf(getString(R.string.all_channels)) + ch.map { it.group }.distinct()
-        gi = 0
-        applyGroup()
+        original = ch
+        master = applyOrder(ch)
+        rebuild()
         if (ch.isEmpty() && fullscreen) setFullscreen(false)
     }
+
+    private fun rebuild() {
+        all = master.filter { isRadio(it) == radioMode }
+        groups = listOf(getString(if (radioMode) R.string.all_radios else R.string.all_channels)) +
+            all.map { it.group }.distinct()
+        gi = 0
+        applyGroup()
+    }
+
+    private fun computeShown(): List<Channel> =
+        if (gi == 0) all else all.filter { it.group == groups[gi] }
 
     private fun changeGroup(d: Int) {
         if (groups.size < 2) return
@@ -295,9 +474,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun applyGroup() {
-        val g = groups[gi]
-        shown = if (gi == 0) all else all.filter { it.group == g }
-        tvGroup.text = g
+        tvGroup.text = groups[gi]
+        shown = computeShown()
         adapter.submit(shown)
         if (shown.isNotEmpty()) updateFooter(0) else tvInfo.text = ""
         autoPlay()
@@ -325,7 +503,18 @@ class MainActivity : AppCompatActivity() {
         playing = c
         startStream(c)
         adapter.setPlaying(c.url)
+        updateRadioBox(c)
         if (fullscreen) showInfo(c)
+    }
+
+    private fun updateRadioBox(c: Channel) {
+        if (isRadio(c)) {
+            radioBox.visibility = View.VISIBLE
+            radioName.text = c.name
+            if (c.logo.isEmpty()) radioLogo.setImageDrawable(null) else radioLogo.load(c.logo)
+        } else {
+            radioBox.visibility = View.GONE
+        }
     }
 
     private fun showInfo(c: Channel) {
@@ -356,6 +545,15 @@ class MainActivity : AppCompatActivity() {
 
     private fun onRowClick(pos: Int) {
         val c = shown.getOrNull(pos) ?: return
+        if (editMode) {
+            if (grabbed == c.url) {
+                setGrabbed(null)
+                saveOrder()
+            } else {
+                setGrabbed(c.url)
+            }
+            return
+        }
         if (playing?.url == c.url) setFullscreen(true) else playChannel(c)
     }
 
@@ -385,7 +583,8 @@ class MainActivity : AppCompatActivity() {
     private fun updateFooter(pos: Int) {
         if (pos !in shown.indices) return
         val c = shown[pos]
-        tvInfo.text = "${c.name}  |  ${groups[gi]}  |  ${pos + 1}/${shown.size}"
+        tvInfo.text = if (editMode) getString(R.string.edit_hint)
+        else "${c.name}  |  ${groups[gi]}  |  ${pos + 1}/${shown.size}"
         val s = Random.nextInt(92, 100)
         val q = Random.nextInt(78, 96)
         barS.progress = s
@@ -403,6 +602,7 @@ class ChannelAdapter(
 ) : RecyclerView.Adapter<ChannelAdapter.VH>() {
     private var items = listOf<Channel>()
     private var playingUrl: String? = null
+    private var grabbedUrl: String? = null
 
     class VH(v: View) : RecyclerView.ViewHolder(v) {
         val num: TextView = v.findViewById(R.id.num)
@@ -413,9 +613,24 @@ class ChannelAdapter(
 
     fun submit(l: List<Channel>) { items = l; notifyDataSetChanged() }
 
+    fun move(l: List<Channel>, from: Int, to: Int) {
+        items = l
+        notifyItemMoved(from, to)
+        notifyItemChanged(from)
+        notifyItemChanged(to)
+    }
+
     fun setPlaying(u: String?) {
         val old = items.indexOfFirst { it.url == playingUrl }
         playingUrl = u
+        val new = items.indexOfFirst { it.url == u }
+        if (old >= 0) notifyItemChanged(old)
+        if (new >= 0) notifyItemChanged(new)
+    }
+
+    fun setGrabbed(u: String?) {
+        val old = items.indexOfFirst { it.url == grabbedUrl }
+        grabbedUrl = u
         val new = items.indexOfFirst { it.url == u }
         if (old >= 0) notifyItemChanged(old)
         if (new >= 0) notifyItemChanged(new)
@@ -428,9 +643,16 @@ class ChannelAdapter(
 
     override fun onBindViewHolder(h: VH, pos: Int) {
         val c = items[pos]
-        h.num.text = String.format(Locale.US, "%04d", pos + 1)
+        val isGrabbed = c.url == grabbedUrl
+        h.num.text = if (isGrabbed) "↕" else String.format(Locale.US, "%04d", pos + 1)
         h.name.text = c.name
-        h.name.setTextColor(if (c.url == playingUrl) Color.parseColor("#FFE066") else Color.WHITE)
+        h.name.setTextColor(
+            when {
+                isGrabbed -> Color.parseColor("#7CFFB2")
+                c.url == playingUrl -> Color.parseColor("#FFE066")
+                else -> Color.WHITE
+            }
+        )
         if (c.logo.isEmpty()) h.logo.setImageDrawable(null) else h.logo.load(c.logo)
         h.badge.text = if (c.name.contains("HD", ignoreCase = true)) "\$HD" else "\$"
         h.itemView.setOnFocusChangeListener { _, has ->
