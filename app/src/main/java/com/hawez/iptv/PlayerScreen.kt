@@ -3,8 +3,10 @@ package com.hawez.iptv
 import android.content.SharedPreferences
 import android.graphics.Typeface
 import android.util.TypedValue
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.ProgressBar
 import android.widget.TextView
@@ -42,6 +44,7 @@ abstract class PlayerScreen : AppCompatActivity() {
     private lateinit var radioLogo: ImageView
     private lateinit var radioName: TextView
     private lateinit var radioBg: ImageView
+    private lateinit var markView: ImageView
     protected var player: ExoPlayer? = null
     protected var playing: Channel? = null
     private val hideInfo = Runnable {
@@ -78,6 +81,12 @@ abstract class PlayerScreen : AppCompatActivity() {
             radioBg, box.indexOfChild(radioBox) + 1,
             ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         )
+
+        // The owner's own logo over the picture, for the channels that have one (set in the admin panel).
+        markView = ImageView(this)
+        markView.adjustViewBounds = true
+        markView.visibility = View.GONE
+        box.addView(markView, box.indexOfChild(radioBg) + 1, FrameLayout.LayoutParams(0, 0))
 
         val fontId = resources.getIdentifier("my_font", "font", packageName)
         if (fontId != 0) {
@@ -146,6 +155,7 @@ abstract class PlayerScreen : AppCompatActivity() {
     }
 
     protected fun updateRadioBox(c: Channel) {
+        showMark(c)
         if (isRadio(c)) {
             radioBox.visibility = View.VISIBLE
             radioName.text = c.name
@@ -161,6 +171,29 @@ abstract class PlayerScreen : AppCompatActivity() {
             radioBox.visibility = View.GONE
             radioBg.visibility = View.GONE
         }
+    }
+
+    // Draws the channel's own logo in its corner, or removes it when the channel has none.
+    private fun showMark(c: Channel) {
+        if (c.mark.isEmpty()) {
+            markView.visibility = View.GONE
+            markView.setImageDrawable(null)
+            return
+        }
+        val dp = resources.displayMetrics.density
+        val width = (when (c.markSize) { "s" -> 56; "l" -> 132; else -> 88 } * dp).toInt()
+        val pos = if (c.markPos.length == 2) c.markPos else "tl"
+        val gravity = (if (pos[0] == 'b') Gravity.BOTTOM else Gravity.TOP) or
+            (if (pos[1] == 'r') Gravity.RIGHT else Gravity.LEFT)
+        val lp = FrameLayout.LayoutParams(width, ViewGroup.LayoutParams.WRAP_CONTENT, gravity)
+        val side = (14 * dp).toInt()
+        // "Hawez HD" is written in the top right corner: a logo there sits just below it.
+        val edge = ((if (pos == "tr") 30 else 12) * dp).toInt()
+        lp.setMargins(side, edge, side, edge)
+        markView.layoutParams = lp
+        markView.maxHeight = width
+        markView.visibility = View.VISIBLE
+        markView.load(c.mark)
     }
 
     // Shows the info bar for a few seconds. "index" is the place of the channel in the list.
