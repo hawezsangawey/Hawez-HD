@@ -15,6 +15,8 @@
     <string name="stream_error">ئەم ستریمە کار ناکات</string>
     <string name="code_invalid">کۆدەکە هەڵەیە</string>
     <string name="code_expired">کۆدەکە بەسەرچووە</string>
+    <string name="not_activated">ئەم ئامێرە چالاک نەکراوە</string>
+    <string name="not_activated_msg">ئەم ژمارەیە بنێرە بۆ بەڕێوەبەر:\n\n%s\n\nدوای چالاککردن «نوێکردنەوە» دابگرە.</string>
     <string name="watermark_text">Hawez HD</string>
     <string name="codes_url">https://raw.githubusercontent.com/hawezsangawey/Hawez-HD/main/codes.json</string>
     <string name="default_url"></string>
