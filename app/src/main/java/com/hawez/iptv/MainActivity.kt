@@ -12,6 +12,22 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import java.io.File
 
+// While a channel fills the screen, which way a key of the remote steps through the list: as on a receiver,
+// Up and CH+ go to the next channel (+1), Down and CH- to the one before (-1). Other keys do not step (0).
+fun zapStep(key: Int): Int = when (key) {
+    KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_CHANNEL_UP -> 1
+    KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_CHANNEL_DOWN -> -1
+    else -> 0
+}
+
+// Where a channel stands in a list (-1 when it is not there): by the very entry when the list holds it,
+// else by its link. A channel may be listed twice, in two groups; the link alone would always find the first.
+fun placeIn(list: List<Channel>, c: Channel?): Int {
+    if (c == null) return -1
+    val i = list.indexOfFirst { it === c }
+    return if (i >= 0) i else list.indexOfFirst { it.url == c.url }
+}
+
 // The channel list side of the screen. The video side is in PlayerScreen.kt.
 class MainActivity : PlayerScreen() {
     private lateinit var recycler: RecyclerView
@@ -119,9 +135,9 @@ class MainActivity : PlayerScreen() {
                 KeyEvent.KEYCODE_PROG_BLUE -> { onBlue(); return true }
             }
             if (fullscreen) {
+                val d = zapStep(e.keyCode)
+                if (d != 0) { step(d); return true }
                 when (e.keyCode) {
-                    KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_CHANNEL_UP -> { step(-1); return true }
-                    KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_CHANNEL_DOWN -> { step(1); return true }
                     KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> { setFullscreen(false); return true }
                 }
             } else if (editMode) {
@@ -390,8 +406,7 @@ class MainActivity : PlayerScreen() {
     }
 
     // The place of a channel in the list on screen (0 when it is not there).
-    private fun placeOf(c: Channel): Int =
-        shown.indexOfFirst { it.url == c.url }.let { if (it < 0) 0 else it }
+    private fun placeOf(c: Channel): Int = placeIn(shown, c).let { if (it < 0) 0 else it }
 
     private fun playChannel(c: Channel) {
         playing = c
@@ -419,7 +434,7 @@ class MainActivity : PlayerScreen() {
             playing?.let { showInfo(it, placeOf(it)) }
         } else {
             hideInfoNow()
-            val i = shown.indexOfFirst { it.url == playing?.url }.let { if (it < 0) 0 else it }
+            val i = placeIn(shown, playing).let { if (it < 0) 0 else it }
             recycler.scrollToPosition(i)
             recycler.post {
                 recycler.post { recycler.findViewHolderForAdapterPosition(i)?.itemView?.requestFocus() }
@@ -430,7 +445,7 @@ class MainActivity : PlayerScreen() {
     private fun step(d: Int) {
         if (shown.isEmpty()) return
         val n = shown.size
-        val cur = shown.indexOfFirst { it.url == playing?.url }
+        val cur = placeIn(shown, playing)
         val next = if (cur < 0) 0 else (cur + d + n) % n
         playChannel(shown[next])
     }
