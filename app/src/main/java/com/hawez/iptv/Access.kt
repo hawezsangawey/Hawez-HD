@@ -21,6 +21,12 @@ object Access {
     private var api = ""
     private var refused = ""
 
+    // When the code ends, as the server said with the last list: a date like 2027-12-05,
+    // "none" for a code that never ends, or null when the server did not say.
+    @Volatile
+    var expires: String? = null
+        private set
+
     // Builds the address that asks the server for the list with this code on this device.
     fun resolve(ctx: Context, code: String): String {
         api = ctx.getString(R.string.api_url).trimEnd('/')
@@ -34,15 +40,21 @@ object Access {
         c.connectTimeout = 15000
         c.readTimeout = 30000
         c.setRequestProperty("User-Agent", "Mozilla/5.0")
-        if (c is HttpURLConnection && api.isNotEmpty() && u.startsWith(api) && c.responseCode == 403) {
+        val ours = api.isNotEmpty() && u.startsWith(api)
+        if (ours && c is HttpURLConnection && c.responseCode == 403) {
             val body = try {
                 c.errorStream?.bufferedReader()?.use { it.readText() } ?: ""
             } catch (_: Exception) { "" }
             val message = try { JSONObject(body).optString("message", "") } catch (_: Exception) { "" }
             throw CodeException(if (message.isNotEmpty()) message else refused)
         }
-        return c.getInputStream().bufferedReader().use { it.readText() }
+        val text = c.getInputStream().bufferedReader().use { it.readText() }
+        expires = if (ours) c.getHeaderField("x-expires")?.trim()?.ifEmpty { null } else null
+        return text
     }
+
+    // The first letters of this device's key. The admin page shows the same letters for a code in use.
+    fun deviceTag(ctx: Context): String = deviceKey(ctx).substring(0, 8)
 
     // What the server remembers this device by: 32 letters and digits, not the raw device id.
     private fun deviceKey(ctx: Context): String {
