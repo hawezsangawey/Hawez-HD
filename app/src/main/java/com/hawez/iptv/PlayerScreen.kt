@@ -36,6 +36,27 @@ fun pictureGap(boxW: Int, boxH: Int, picW: Float, picH: Float): Pair<Int, Int> {
     return Pair(((boxW - picW * scale) / 2).toInt(), ((boxH - picH * scale) / 2).toInt())
 }
 
+// Shows the Hawez mark (the H with the play sign, logo_h) where "Hawez HD" was written: small, in the top
+// right corner of the screen and close to its edge. "own" is a picture named my_logo, when the app has one.
+fun showWatermark(image: ImageView, own: Int, dp: Float) {
+    image.setImageResource(if (own != 0) own else R.drawable.logo_h)
+    (image.layoutParams as? ViewGroup.MarginLayoutParams)?.let {
+        it.topMargin = (7 * dp).toInt()
+        it.rightMargin = (14 * dp).toInt()
+        image.layoutParams = it
+    }
+    image.visibility = View.VISIBLE
+}
+
+// How far a channel's own logo stays from the top or the bottom of the screen, in pixels. "gap" is the empty
+// space beside and above the picture. The Hawez mark stands in the top right corner of the screen (14dp from
+// the side, 7dp from the top, 20dp high and about as wide): a logo that would touch it goes just below it.
+fun markEdge(pos: String, gap: Pair<Int, Int>, dp: Float): Int {
+    val edge = gap.second + (12 * dp).toInt()
+    val touches = pos == "tr" && gap.first < 28 * dp && gap.second < 20 * dp
+    return if (touches) maxOf(edge, (32 * dp).toInt()) else edge
+}
+
 // How the size of a picture is written in the info bar: "1080p" (style "p"), or a name such as FHD.
 fun resolutionLabel(width: Int, height: Int, style: String): String {
     if (width <= 0 || height <= 0) return ""
@@ -190,29 +211,8 @@ abstract class PlayerScreen : AppCompatActivity() {
             } catch (_: Exception) {}
         }
 
-        val wmImage = findViewById<ImageView>(R.id.watermark)
-        val wmText = findViewById<TextView>(R.id.watermarkText)
-        // The "Hawez HD" mark: small, light and close to the top edge,
-        // so it stays clear of the channel's own logo.
-        wmText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-        wmText.typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
-        wmText.letterSpacing = 0.14f
-        wmText.alpha = 0.75f
-        (wmText.layoutParams as? ViewGroup.MarginLayoutParams)?.let {
-            val dp = resources.displayMetrics.density
-            it.topMargin = (6 * dp).toInt()
-            it.rightMargin = (14 * dp).toInt()
-            wmText.layoutParams = it
-        }
-        val logoId = resources.getIdentifier("my_logo", "drawable", packageName)
-        if (logoId != 0) {
-            wmImage.setImageResource(logoId)
-            wmImage.visibility = View.VISIBLE
-            wmText.visibility = View.GONE
-        } else {
-            wmImage.visibility = View.GONE
-            wmText.visibility = View.VISIBLE
-        }
+        // The Hawez mark over the picture. The words "Hawez HD" that stood there stay hidden.
+        showWatermark(findViewById(R.id.watermark), resources.getIdentifier("my_logo", "drawable", packageName), d)
     }
 
     override fun onStart() {
@@ -329,10 +329,8 @@ abstract class PlayerScreen : AppCompatActivity() {
         val pos = if (c.markPos.length == 2) c.markPos else "tl"
         val gravity = (if (pos[0] == 'b') Gravity.BOTTOM else Gravity.TOP) or
             (if (pos[1] == 'r') Gravity.RIGHT else Gravity.LEFT)
-        // "Hawez HD" is written in the top right corner of the screen: a logo that would touch it sits just below it.
-        val clash = pos == "tr" && gap.first < 110 * dp && gap.second < 24 * dp
         val side = gap.first + (14 * dp).toInt()
-        val edge = gap.second + ((if (clash) 30 else 12) * dp).toInt()
+        val edge = markEdge(pos, gap, dp)
         val lp = FrameLayout.LayoutParams(width, ViewGroup.LayoutParams.WRAP_CONTENT, gravity)
         lp.setMargins(side, edge, side, edge)
         markView.layoutParams = lp
