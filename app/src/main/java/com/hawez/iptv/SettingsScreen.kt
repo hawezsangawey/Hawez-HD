@@ -54,6 +54,8 @@ class SettingsScreen(
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
         t.setTextColor(Color.parseColor(color))
         if (bold) t.typeface = Typeface.DEFAULT_BOLD
+        // Kurdish writing takes the app's own font.
+        Fonts.fit(t)
         return t
     }
 
