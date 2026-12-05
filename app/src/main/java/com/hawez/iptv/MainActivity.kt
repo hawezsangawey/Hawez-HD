@@ -14,7 +14,6 @@ import androidx.appcompat.app.AlertDialog
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import java.io.File
-import kotlin.random.Random
 
 // The channel list side of the screen. The video side is in PlayerScreen.kt.
 class MainActivity : PlayerScreen() {
@@ -100,6 +99,14 @@ class MainActivity : PlayerScreen() {
     }
 
     override fun onPlayerReady() = autoPlay()
+
+    // The list's S and Q bars show what the network reading says.
+    override fun onMeters(s: Int, q: Int) {
+        barS.progress = s
+        barQ.progress = q
+        tvS.text = "$s%"
+        tvQ.text = "$q%"
+    }
 
     override fun onStop() {
         if (editMode) saveOrder()
@@ -459,11 +466,5 @@ class MainActivity : PlayerScreen() {
         val c = shown[pos]
         tvInfo.text = if (editMode) editInfo()
         else "${c.name}  |  ${groups[gi]}  |  ${pos + 1}/${shown.size}"
-        val s = Random.nextInt(92, 100)
-        val q = Random.nextInt(78, 96)
-        barS.progress = s
-        barQ.progress = q
-        tvS.text = "$s%"
-        tvQ.text = "$q%"
     }
 }
