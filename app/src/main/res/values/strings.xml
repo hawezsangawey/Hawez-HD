@@ -48,4 +48,7 @@
     <string name="set_resolution">شێوەی Resolution لەسەر info</string>
     <string name="set_about">ئامێر: %1$s  •  وەشان %2$s</string>
     <string name="act_button">چالاککردن</string>
+    <string name="down_title">بینەری بەڕێز</string>
+    <string name="down_text">ئەم کەناڵە لە ئێستادا کار ناکات، ئێمە سەرقاڵی چاککردنەوەین</string>
+    <string name="down_note">لە کاتی چاککردنەوەی کەناڵەکە خۆکارانە دەگەڕێتەوە</string>
 </resources>
