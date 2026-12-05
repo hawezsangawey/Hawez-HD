@@ -1,6 +1,7 @@
 package com.hawez.iptv
 
 import android.content.SharedPreferences
+import android.graphics.Color
 import android.graphics.Typeface
 import android.os.SystemClock
 import android.util.TypedValue
@@ -9,6 +10,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
@@ -33,6 +35,19 @@ fun pictureGap(boxW: Int, boxH: Int, picW: Float, picH: Float): Pair<Int, Int> {
     if (boxW <= 0 || boxH <= 0 || picW <= 0f || picH <= 0f) return Pair(0, 0)
     val scale = minOf(boxW / picW, boxH / picH)
     return Pair(((boxW - picW * scale) / 2).toInt(), ((boxH - picH * scale) / 2).toInt())
+}
+
+// How the size of a picture is written in the info bar: "1080p" (style "p"), or a name such as FHD.
+fun resolutionLabel(width: Int, height: Int, style: String): String {
+    if (width <= 0 || height <= 0) return ""
+    if (style == "p") return height.toString() + "p"
+    return when {
+        width >= 3800 || height >= 2000 -> "4K"
+        width >= 2500 || height >= 1400 -> "2K"
+        width >= 1900 || height >= 1000 -> "FHD"
+        width >= 1200 || height >= 700 -> "HD"
+        else -> "SD"
+    }
 }
 
 // Which link of a channel to play: its own link first, then its backups in turn,
@@ -73,6 +88,7 @@ abstract class PlayerScreen : AppCompatActivity() {
     private lateinit var infoTvS: TextView
     private lateinit var infoTvQ: TextView
     private lateinit var infoBrand: TextView
+    private lateinit var infoRes: TextView
     private lateinit var radioBox: View
     private lateinit var radioLogo: ImageView
     private lateinit var radioName: TextView
@@ -82,6 +98,8 @@ abstract class PlayerScreen : AppCompatActivity() {
     private var marked: Channel? = null
     private var turn = LinkTurn(emptyList())
     private var readyAt = 0L
+    // The size of the picture on air, once the player has told it.
+    private var picture: VideoSize? = null
     protected var player: ExoPlayer? = null
     protected var playing: Channel? = null
     private val hideInfo = Runnable {
@@ -107,6 +125,20 @@ abstract class PlayerScreen : AppCompatActivity() {
         radioBox = findViewById(R.id.radioBox)
         radioLogo = findViewById(R.id.radioLogo)
         radioName = findViewById(R.id.radioName)
+
+        // The picture's resolution, written after the channel's name in the info bar.
+        val d = resources.displayMetrics.density
+        infoRes = TextView(this)
+        infoRes.setBackgroundResource(R.drawable.badge)
+        infoRes.setTextColor(Color.WHITE)
+        infoRes.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+        infoRes.typeface = Typeface.DEFAULT_BOLD
+        infoRes.setPadding((8 * d).toInt(), (2 * d).toInt(), (8 * d).toInt(), (2 * d).toInt())
+        infoRes.visibility = View.GONE
+        val nameRow = infoName.parent as ViewGroup
+        val resAt = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        resAt.marginStart = (12 * d).toInt()
+        nameRow.addView(infoRes, nameRow.indexOfChild(infoName) + 1, resAt)
 
         // A full-screen picture for radio. It lies over the station's logo and name,
         // so those are seen only while the picture is missing or still loading.
@@ -181,7 +213,14 @@ abstract class PlayerScreen : AppCompatActivity() {
             }
 
             override fun onVideoSizeChanged(videoSize: VideoSize) {
+                picture = videoSize
+                showResolution()
                 placeMark()
+            }
+
+            override fun onRenderedFirstFrame() {
+                picture = player?.videoSize
+                showResolution()
             }
         })
         playerView.player = p
@@ -204,6 +243,8 @@ abstract class PlayerScreen : AppCompatActivity() {
 
     private fun playLink() {
         readyAt = 0L
+        picture = null
+        showResolution()
         player?.apply {
             setMediaItem(MediaItem.fromUri(turn.current))
             prepare()
@@ -253,9 +294,9 @@ abstract class PlayerScreen : AppCompatActivity() {
         // Radio has no picture of its own: its logo goes by the whole screen.
         val gap = if (size == null || isRadio(c)) Pair(0, 0) else
             pictureGap(videoBox.width, videoBox.height, size.width * size.pixelWidthHeightRatio, size.height.toFloat())
-        val picture = videoBox.width - 2 * gap.first
-        val width = if (picture > 0) {
-            (picture * when (c.markSize) { "s" -> 0.07f; "l" -> 0.14f; else -> 0.10f }).toInt()
+        val across = videoBox.width - 2 * gap.first
+        val width = if (across > 0) {
+            (across * when (c.markSize) { "s" -> 0.07f; "l" -> 0.14f; else -> 0.10f }).toInt()
         } else {
             // Not laid out yet: a first guess, corrected as soon as the size is known.
             (when (c.markSize) { "s" -> 56; "l" -> 132; else -> 88 } * dp).toInt()
@@ -271,6 +312,14 @@ abstract class PlayerScreen : AppCompatActivity() {
         lp.setMargins(side, edge, side, edge)
         markView.layoutParams = lp
         markView.maxHeight = width
+    }
+
+    // Writes the resolution of the picture on air in the info bar, in the style chosen in Settings.
+    protected fun showResolution() {
+        val v = picture
+        val text = if (v == null) "" else resolutionLabel(v.width, v.height, prefs().getString("res_style", "p") ?: "p")
+        infoRes.text = text
+        infoRes.visibility = if (text.isEmpty()) View.GONE else View.VISIBLE
     }
 
     // Shows the info bar for a few seconds. "index" is the place of the channel in the list.
