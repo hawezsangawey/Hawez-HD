@@ -16,6 +16,7 @@ import androidx.core.content.res.ResourcesCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
@@ -24,6 +25,14 @@ import androidx.media3.ui.PlayerView
 import coil.load
 import java.util.Locale
 import kotlin.random.Random
+
+// The empty space left and right (first) and above and below (second) of a picture
+// that is fitted, centred, into a box. Sizes in pixels; no space when a size is unknown.
+fun pictureGap(boxW: Int, boxH: Int, picW: Float, picH: Float): Pair<Int, Int> {
+    if (boxW <= 0 || boxH <= 0 || picW <= 0f || picH <= 0f) return Pair(0, 0)
+    val scale = minOf(boxW / picW, boxH / picH)
+    return Pair(((boxW - picW * scale) / 2).toInt(), ((boxH - picH * scale) / 2).toInt())
+}
 
 // The video side of the screen: the player, the channel info bar,
 // the radio card and the watermark. MainActivity adds the channel list.
@@ -44,7 +53,9 @@ abstract class PlayerScreen : AppCompatActivity() {
     private lateinit var radioLogo: ImageView
     private lateinit var radioName: TextView
     private lateinit var radioBg: ImageView
+    private lateinit var videoBox: ViewGroup
     private lateinit var markView: ImageView
+    private var marked: Channel? = null
     protected var player: ExoPlayer? = null
     protected var playing: Channel? = null
     private val hideInfo = Runnable {
@@ -76,9 +87,9 @@ abstract class PlayerScreen : AppCompatActivity() {
         radioBg = ImageView(this)
         radioBg.scaleType = ImageView.ScaleType.CENTER_CROP
         radioBg.visibility = View.GONE
-        val box = findViewById<ViewGroup>(R.id.videoBox)
-        box.addView(
-            radioBg, box.indexOfChild(radioBox) + 1,
+        videoBox = findViewById(R.id.videoBox)
+        videoBox.addView(
+            radioBg, videoBox.indexOfChild(radioBox) + 1,
             ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         )
 
@@ -86,7 +97,11 @@ abstract class PlayerScreen : AppCompatActivity() {
         markView = ImageView(this)
         markView.adjustViewBounds = true
         markView.visibility = View.GONE
-        box.addView(markView, box.indexOfChild(radioBg) + 1, FrameLayout.LayoutParams(0, 0))
+        videoBox.addView(markView, videoBox.indexOfChild(radioBg) + 1, FrameLayout.LayoutParams(0, 0))
+        // The corner of the picture moves when the screen changes shape.
+        videoBox.addOnLayoutChangeListener { _, l, t, r, b, oldL, oldT, oldR, oldB ->
+            if (r - l != oldR - oldL || b - t != oldB - oldT) videoBox.post { placeMark() }
+        }
 
         val fontId = resources.getIdentifier("my_font", "font", packageName)
         if (fontId != 0) {
@@ -132,6 +147,10 @@ abstract class PlayerScreen : AppCompatActivity() {
             override fun onPlayerError(error: PlaybackException) {
                 toast(getString(R.string.stream_error))
             }
+
+            override fun onVideoSizeChanged(videoSize: VideoSize) {
+                placeMark()
+            }
         })
         playerView.player = p
         player = p
@@ -175,25 +194,45 @@ abstract class PlayerScreen : AppCompatActivity() {
 
     // Draws the channel's own logo in its corner, or removes it when the channel has none.
     private fun showMark(c: Channel) {
+        marked = c
         if (c.mark.isEmpty()) {
             markView.visibility = View.GONE
             markView.setImageDrawable(null)
             return
         }
+        placeMark()
+        markView.visibility = View.VISIBLE
+        markView.load(c.mark)
+    }
+
+    // Puts the logo in its corner of the picture, sized by the picture's width. On a screen wider
+    // than the picture (a phone, for one) that corner is not the corner of the screen.
+    private fun placeMark() {
+        val c = marked ?: return
+        if (c.mark.isEmpty()) return
         val dp = resources.displayMetrics.density
-        val width = (when (c.markSize) { "s" -> 56; "l" -> 132; else -> 88 } * dp).toInt()
+        val size = player?.videoSize
+        // Radio has no picture of its own: its logo goes by the whole screen.
+        val gap = if (size == null || isRadio(c)) Pair(0, 0) else
+            pictureGap(videoBox.width, videoBox.height, size.width * size.pixelWidthHeightRatio, size.height.toFloat())
+        val picture = videoBox.width - 2 * gap.first
+        val width = if (picture > 0) {
+            (picture * when (c.markSize) { "s" -> 0.07f; "l" -> 0.14f; else -> 0.10f }).toInt()
+        } else {
+            // Not laid out yet: a first guess, corrected as soon as the size is known.
+            (when (c.markSize) { "s" -> 56; "l" -> 132; else -> 88 } * dp).toInt()
+        }
         val pos = if (c.markPos.length == 2) c.markPos else "tl"
         val gravity = (if (pos[0] == 'b') Gravity.BOTTOM else Gravity.TOP) or
             (if (pos[1] == 'r') Gravity.RIGHT else Gravity.LEFT)
+        // "Hawez HD" is written in the top right corner of the screen: a logo that would touch it sits just below it.
+        val clash = pos == "tr" && gap.first < 110 * dp && gap.second < 24 * dp
+        val side = gap.first + (14 * dp).toInt()
+        val edge = gap.second + ((if (clash) 30 else 12) * dp).toInt()
         val lp = FrameLayout.LayoutParams(width, ViewGroup.LayoutParams.WRAP_CONTENT, gravity)
-        val side = (14 * dp).toInt()
-        // "Hawez HD" is written in the top right corner: a logo there sits just below it.
-        val edge = ((if (pos == "tr") 30 else 12) * dp).toInt()
         lp.setMargins(side, edge, side, edge)
         markView.layoutParams = lp
         markView.maxHeight = width
-        markView.visibility = View.VISIBLE
-        markView.load(c.mark)
     }
 
     // Shows the info bar for a few seconds. "index" is the place of the channel in the list.
