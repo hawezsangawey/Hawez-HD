@@ -369,6 +369,14 @@ class MainActivity : PlayerScreen() {
     private fun setData(ch: List<Channel>) {
         original = ch
         master = ChannelOrder.apply(orderFile, ch)
+        // The channel on air takes its new details from the new list (for one, its logo over the picture).
+        playing?.let { old ->
+            val now = ch.firstOrNull { it.url == old.url }
+            if (now != null && now != old) {
+                playing = now
+                updateRadioBox(now)
+            }
+        }
         rebuild()
         if (ch.isEmpty() && fullscreen) setFullscreen(false)
     }
