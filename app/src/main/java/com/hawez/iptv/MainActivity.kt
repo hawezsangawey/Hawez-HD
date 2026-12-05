@@ -2,15 +2,12 @@ package com.hawez.iptv
 
 import android.graphics.Color
 import android.os.Bundle
-import android.text.InputType
 import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
-import android.widget.EditText
 import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
-import androidx.appcompat.app.AlertDialog
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import java.io.File
@@ -160,42 +157,20 @@ class MainActivity : PlayerScreen() {
         return code.isNotEmpty() || direct.isNotEmpty()
     }
 
-    private fun askCode() {
-        if (fullscreen) setFullscreen(false)
-        val input = EditText(this)
-        input.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
-        input.setText(prefs().getString("code", "") ?: "")
-        input.hint = "XXXX-XXXX"
-        AlertDialog.Builder(this)
-            .setTitle(R.string.enter_code)
-            .setView(input)
-            .setPositiveButton(R.string.save) { _, _ ->
-                val v = input.text.toString().trim()
-                val ed = prefs().edit()
-                if (v.startsWith("http", ignoreCase = true)) {
-                    ed.putString("url", v).putString("code", "")
-                } else {
-                    ed.putString("code", v).putString("url", "")
-                }
-                ed.apply()
-                load()
-            }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
-            .also { Fonts.watch(it.window?.decorView) }
-    }
-
-    // This device is not in codes.json yet: show the number the owner has to add.
-    private fun showActivation(number: String) {
+    // Opens the activation screen. "error" is what the server said about the last code, when it refused one.
+    private fun askCode(error: String = "") {
         if (isFinishing || isDestroyed) return
-        AlertDialog.Builder(this)
-            .setTitle(R.string.not_activated)
-            .setMessage(getString(R.string.not_activated_msg, number))
-            .setPositiveButton(R.string.refresh) { _, _ -> load() }
-            .setNeutralButton(R.string.playlist_link) { _, _ -> askCode() }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
-            .also { Fonts.watch(it.window?.decorView) }
+        if (fullscreen) setFullscreen(false)
+        ActivationScreen(this, prefs().getString("code", "") ?: "", error, shown.isNotEmpty()) { v ->
+            val ed = prefs().edit()
+            if (v.startsWith("http", ignoreCase = true)) {
+                ed.putString("url", v).putString("code", "")
+            } else {
+                ed.putString("code", v).putString("url", "")
+            }
+            ed.apply()
+            load()
+        }.show()
     }
 
     // Red: Category (in edit mode: move up)
@@ -351,9 +326,8 @@ class MainActivity : PlayerScreen() {
                     player?.stop()
                     adapter.setPlaying(null)
                     setData(emptyList())
-                    val number = e.number
-                    if (number != null) showActivation(number)
-                    else toast(e.message ?: getString(R.string.code_invalid))
+                    // Back to the activation screen, with what the server said.
+                    askCode(e.message ?: getString(R.string.code_invalid))
                 }
             } catch (e: Exception) {
                 runOnUiThread {
