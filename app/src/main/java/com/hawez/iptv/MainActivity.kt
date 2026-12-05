@@ -205,21 +205,15 @@ class MainActivity : PlayerScreen() {
 
     private fun showPackages() {
         if (groups.isEmpty()) return
-        val labels = groups.mapIndexed { i, g ->
-            val n = if (i == 0) all.size else all.count { it.group == g }
-            "$g  ($n)"
-        }.toTypedArray()
-        AlertDialog.Builder(this)
-            .setTitle(R.string.packages)
-            .setSingleChoiceItems(labels, gi) { d, which ->
-                d.dismiss()
-                if (editMode) exitEdit()
-                setFullscreen(false)
-                gi = which
-                applyGroup()
-            }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
+        val perGroup = all.groupingBy { it.group }.eachCount()
+        val counts = groups.mapIndexed { i, g -> if (i == 0) all.size else perGroup[g] ?: 0 }
+        val mode = getString(if (radioMode) R.string.mode_radio else R.string.mode_tv)
+        CategoryScreen(this, groups, counts, gi, mode) { which ->
+            if (editMode) exitEdit()
+            setFullscreen(false)
+            gi = which
+            applyGroup()
+        }.show()
     }
 
     private fun showSettings() {
