@@ -4,10 +4,13 @@
     <!-- For the S bar: which network the device is on, and how strong its Wi-Fi signal is. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <!-- For installing a newer version of the app that the app itself has downloaded (UpdateNotice). -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.software.leanback" android:required="false" />
 
     <application
+        android:name=".App"
         android:allowBackup="true"
         android:icon="@drawable/ic_launcher"
         android:banner="@drawable/banner"
@@ -31,5 +34,8 @@
             android:name=".PlayerActivity"
             android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout" />
+
+        <!-- Hears from the system how the installation of a newer version goes. -->
+        <receiver android:name=".UpdateDone" android:exported="false" />
     </application>
 </manifest>
