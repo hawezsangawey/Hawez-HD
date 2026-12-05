@@ -223,22 +223,7 @@ class MainActivity : PlayerScreen() {
     }
 
     private fun showSettings() {
-        val items = arrayOf(
-            getString(R.string.refresh),
-            getString(R.string.playlist_link),
-            getString(R.string.reset_order)
-        )
-        AlertDialog.Builder(this)
-            .setTitle(R.string.settings)
-            .setItems(items) { _, which ->
-                when (which) {
-                    0 -> load()
-                    1 -> askCode()
-                    2 -> resetOrder()
-                }
-            }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
+        SettingsScreen(this, prefs(), { load() }, { askCode() }, { resetOrder() }, { showResolution() }).show()
     }
 
     private fun toggleRadio() {
@@ -340,6 +325,8 @@ class MainActivity : PlayerScreen() {
             try {
                 val playlistUrl = if (code.isNotEmpty()) Access.resolve(this, code) else direct
                 val text = Access.fetch(playlistUrl)
+                // When the code ends: kept for the Settings window.
+                prefs().edit().putString("expires", Access.expires).apply()
                 cacheFile.writeText(text)
                 val parsed = M3u.parse(text, getString(R.string.other_group))
                 runOnUiThread {
