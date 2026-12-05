@@ -63,6 +63,7 @@ class MainActivity : PlayerScreen() {
         lblYellow = findViewById(R.id.lblYellow)
         lblBlue = findViewById(R.id.lblBlue)
         updateChips()
+        roundListPanel(panel)
 
         recycler.layoutManager = LinearLayoutManager(this)
         recycler.itemAnimator = null
