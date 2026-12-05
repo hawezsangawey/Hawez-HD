@@ -51,4 +51,11 @@
     <string name="down_title">بینەری بەڕێز</string>
     <string name="down_text">ئەم کەناڵە لە ئێستادا کار ناکات، ئێمە سەرقاڵی چاککردنەوەین</string>
     <string name="down_note">لە کاتی چاککردنەوەی کەناڵەکە خۆکارانە دەگەڕێتەوە</string>
+    <string name="update_title">بەکارهێنەری بەڕێز</string>
+    <string name="update_text">لە ئێستا وەشانی نوێ بەردەستە، تکایە ئەپەکە نوێ بکەرەوە بۆ ئەوەی خزمەتگوزارییە نوێیەکانت پێ بگات</string>
+    <string name="update_now">نوێکردنەوە</string>
+    <string name="update_later">دواتر</string>
+    <string name="update_loading">داگرتن… %d%%</string>
+    <string name="update_wait">تکایە چاوەڕێ بکە…</string>
+    <string name="update_failed">نەتوانرا نوێ بکرێتەوە، دووبارە هەوڵ بدەوە</string>
 </resources>
