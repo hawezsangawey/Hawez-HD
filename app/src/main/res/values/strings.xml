@@ -47,4 +47,5 @@
     <string name="set_code">کۆد</string>
     <string name="set_resolution">شێوەی Resolution لەسەر info</string>
     <string name="set_about">ئامێر: %1$s  •  وەشان %2$s</string>
+    <string name="act_button">چالاککردن</string>
 </resources>
