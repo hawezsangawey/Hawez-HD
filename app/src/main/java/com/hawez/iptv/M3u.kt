@@ -9,7 +9,9 @@ data class Channel(
     // The owner's own logo drawn over the picture: image link, corner (tl, tr, bl, br) and size (s, m, l).
     val mark: String = "",
     val markPos: String = "",
-    val markSize: String = ""
+    val markSize: String = "",
+    // Backup links for the same channel, tried in turn when the link before fails.
+    val alts: List<String> = emptyList()
 )
 
 object Store {
@@ -26,6 +28,8 @@ object M3u {
     private val posRe = Regex("hz-pos=\"([^\"]*)\"")
     private val sizeRe = Regex("hz-size=\"([^\"]*)\"")
     private const val BG = "#HAWEZ-RADIO-BG:"
+    // A backup link: a line between the channel's #EXTINF line and its own link. The admin panel writes it.
+    private const val ALT = "#HAWEZ-ALT:"
 
     // The picture shown behind radio stations. It comes from the list's
     // "#HAWEZ-RADIO-BG:" line, which the admin panel writes. Empty = no picture.
@@ -42,6 +46,7 @@ object M3u {
         var mark = ""
         var pos = ""
         var size = ""
+        var alts = ArrayList<String>()
         var bg = ""
         for (raw in text.lineSequence()) {
             val s = raw.trim()
@@ -56,8 +61,12 @@ object M3u {
                 mark = markRe.find(s)?.groupValues?.get(1)?.trim() ?: ""
                 pos = posRe.find(s)?.groupValues?.get(1) ?: ""
                 size = sizeRe.find(s)?.groupValues?.get(1) ?: ""
+                alts = ArrayList()
+            } else if (s.startsWith(ALT)) {
+                val u = s.substring(ALT.length).trim()
+                if (name != null && u.isNotEmpty()) alts.add(u)
             } else if (!s.startsWith("#") && name != null) {
-                out.add(Channel(name, s, logo, group.ifEmpty { defaultGroup }, radio, mark, pos, size))
+                out.add(Channel(name, s, logo, group.ifEmpty { defaultGroup }, radio, mark, pos, size, alts))
                 name = null
             }
         }
