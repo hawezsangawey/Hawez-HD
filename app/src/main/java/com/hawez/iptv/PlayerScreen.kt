@@ -27,7 +27,6 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.PlayerView
 import coil.load
 import java.util.Locale
-import kotlin.random.Random
 
 // The empty space left and right (first) and above and below (second) of a picture
 // that is fitted, centred, into a box. Sizes in pixels; no space when a size is unknown.
@@ -105,6 +104,29 @@ abstract class PlayerScreen : AppCompatActivity() {
     private val hideInfo = Runnable {
         infoBar.animate().alpha(0f).setDuration(300).withEndAction { infoBar.visibility = View.GONE }.start()
     }
+
+    // The last speed reading taken from a stream that downloads in pieces (m3u8, mpd).
+    private var heldQ = 0
+
+    // The S and Q bars follow the network: they are read again every two seconds while the screen is on.
+    private val readMeters = object : Runnable {
+        override fun run() {
+            val s = Meters.signal(this@PlayerScreen)
+            var q = Meters.quality(this@PlayerScreen, s)
+            // A stream that arrives at its own pace (radio, a plain link) cannot show how fast the line is:
+            // there the last reading from a stream in pieces stays, unless the new one is higher.
+            if (s > 0 && player?.currentManifest == null) q = maxOf(q, heldQ) else heldQ = q
+            infoBarS.progress = s
+            infoBarQ.progress = q
+            infoTvS.text = "$s%"
+            infoTvQ.text = "$q%"
+            onMeters(s, q)
+            infoBar.postDelayed(this, 2000)
+        }
+    }
+
+    // The list side shows the same two numbers in its own bars.
+    protected open fun onMeters(s: Int, q: Int) {}
 
     // Called when the player is ready and no channel is playing yet.
     protected abstract fun onPlayerReady()
@@ -227,10 +249,13 @@ abstract class PlayerScreen : AppCompatActivity() {
         player = p
         val c = playing
         if (c != null) startStream(c) else onPlayerReady()
+        infoBar.removeCallbacks(readMeters)
+        readMeters.run()
     }
 
     override fun onStop() {
         super.onStop()
+        infoBar.removeCallbacks(readMeters)
         playerView.player = null
         player?.release()
         player = null
@@ -328,12 +353,6 @@ abstract class PlayerScreen : AppCompatActivity() {
         infoName.text = c.name
         infoGroup.text = c.group
         if (c.logo.isEmpty()) infoLogo.setImageDrawable(null) else infoLogo.load(c.logo)
-        val s = Random.nextInt(92, 100)
-        val q = Random.nextInt(78, 96)
-        infoBarS.progress = s
-        infoBarQ.progress = q
-        infoTvS.text = "$s%"
-        infoTvQ.text = "$q%"
         infoBar.removeCallbacks(hideInfo)
         infoBar.animate().cancel()
         infoBar.visibility = View.VISIBLE
