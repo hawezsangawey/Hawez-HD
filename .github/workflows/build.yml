@@ -3,9 +3,15 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+# The build may publish the APK as a release of this repository.
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      # The app's version: the number of this build. Each build has a higher one than the build before.
+      VERSION_CODE: ${{ github.run_number }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -15,8 +21,36 @@ jobs:
       - uses: gradle/actions/setup-gradle@v3
         with:
           gradle-version: 8.5
+      # Our signing key is kept in the repository's secrets (KEYSTORE_B64, KEYSTORE_PASSWORD), never in a file
+      # of the repository. Every version is signed with it, so a new version installs over the one before.
+      # A key or a password that was not pasted whole stops the build here, with a plain word why.
+      - name: Signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            PW=$(printf '%s' "$KEYSTORE_PASSWORD" | tr -d '[:space:]')
+            printf '%s' "$KEYSTORE_B64" | base64 --decode --ignore-garbage > "$RUNNER_TEMP/hawez.p12" || true
+            if ! keytool -list -storetype PKCS12 -keystore "$RUNNER_TEMP/hawez.p12" -storepass "$PW" -alias hawez > /dev/null 2>&1; then
+              echo "::error::The signing key (KEYSTORE_B64) or its password (KEYSTORE_PASSWORD) in the repository's secrets is not right."
+              exit 1
+            fi
+            echo "KEYSTORE_FILE=$RUNNER_TEMP/hawez.p12" >> "$GITHUB_ENV"
+            echo "KEYSTORE_PASSWORD=$PW" >> "$GITHUB_ENV"
+          fi
       - run: gradle assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
         with:
           name: KurdTV-apk
           path: app/build/outputs/apk/debug/app-debug.apk
+      # The signed APK gets an address of its own that does not change:
+      #   https://github.com/<owner>/<repo>/releases/download/v<number>/HawezHD.apk
+      # The admin page offers the newest one to be sent to the app's users.
+      - name: Release
+        if: env.KEYSTORE_FILE != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk HawezHD.apk
+          gh release create "v$VERSION_CODE" HawezHD.apk --target "$GITHUB_SHA" --title "Hawez HD 1.$VERSION_CODE" --notes "Version 1.$VERSION_CODE" || gh release upload "v$VERSION_CODE" HawezHD.apk --clobber
