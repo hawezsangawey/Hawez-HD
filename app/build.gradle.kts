@@ -3,6 +3,12 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+// Given by the build on GitHub (.github/workflows/build.yml): the number of the build, which is the app's
+// version (every build has a higher one than the build before), and the file that holds our signing key.
+// A build made without them is version 1, signed with that machine's own debug key.
+val buildNumber = (System.getenv("VERSION_CODE") ?: "").toIntOrNull() ?: 1
+val keyFile = System.getenv("KEYSTORE_FILE") ?: ""
+
 android {
     namespace = "com.hawez.iptv"
     compileSdk = 34
@@ -10,8 +16,25 @@ android {
         applicationId = "com.hawez.iptv"
         minSdk = 21
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = buildNumber
+        versionName = "1.$buildNumber"
+    }
+    // Every version is signed with the same key, so that a new one installs over the one before it.
+    signingConfigs {
+        if (keyFile.isNotEmpty()) {
+            create("hawez") {
+                storeFile = file(keyFile)
+                storeType = "pkcs12"
+                storePassword = System.getenv("KEYSTORE_PASSWORD")
+                keyAlias = "hawez"
+                keyPassword = System.getenv("KEYSTORE_PASSWORD")
+            }
+        }
+    }
+    buildTypes {
+        getByName("debug") {
+            if (keyFile.isNotEmpty()) signingConfig = signingConfigs.getByName("hawez")
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
