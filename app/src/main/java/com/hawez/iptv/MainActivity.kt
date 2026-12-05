@@ -68,6 +68,13 @@ class MainActivity : PlayerScreen() {
         recycler.itemAnimator = null
         recycler.adapter = adapter
 
+        // Kurdish writing takes the app's own font: on this screen, and in each row of the list as it is made.
+        Fonts.watch(findViewById(android.R.id.content))
+        recycler.addOnChildAttachStateChangeListener(object : RecyclerView.OnChildAttachStateChangeListener {
+            override fun onChildViewAttachedToWindow(view: View) = Fonts.watch(view)
+            override fun onChildViewDetachedFromWindow(view: View) {}
+        })
+
         findViewById<View>(R.id.chipRed).setOnClickListener { onRed() }
         findViewById<View>(R.id.chipGreen).setOnClickListener { onGreen() }
         findViewById<View>(R.id.chipYellow).setOnClickListener { toggleEdit() }
@@ -167,6 +174,7 @@ class MainActivity : PlayerScreen() {
             }
             .setNegativeButton(R.string.cancel, null)
             .show()
+            .also { Fonts.watch(it.window?.decorView) }
     }
 
     // This device is not in codes.json yet: show the number the owner has to add.
@@ -179,6 +187,7 @@ class MainActivity : PlayerScreen() {
             .setNeutralButton(R.string.playlist_link) { _, _ -> askCode() }
             .setNegativeButton(R.string.cancel, null)
             .show()
+            .also { Fonts.watch(it.window?.decorView) }
     }
 
     // Red: Category (in edit mode: move up)
