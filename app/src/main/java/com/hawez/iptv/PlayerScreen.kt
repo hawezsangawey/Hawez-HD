@@ -115,6 +115,7 @@ abstract class PlayerScreen : AppCompatActivity() {
     private lateinit var radioBg: ImageView
     private lateinit var videoBox: ViewGroup
     private lateinit var markView: ImageView
+    private lateinit var down: DownNotice
     private var marked: Channel? = null
     private var turn = LinkTurn(emptyList())
     private var readyAt = 0L
@@ -204,6 +205,14 @@ abstract class PlayerScreen : AppCompatActivity() {
             if (r - l != oldR - oldL || b - t != oldB - oldT) videoBox.post { placeMark() }
         }
 
+        // The notice for a channel whose link is down. It lies over the picture and the logo,
+        // under the Hawez mark and the info bar.
+        down = DownNotice(this) { playLink() }
+        videoBox.addView(
+            down.view, videoBox.indexOfChild(markView) + 1,
+            FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        )
+
         val fontId = resources.getIdentifier("my_font", "font", packageName)
         if (fontId != 0) {
             try {
@@ -225,13 +234,16 @@ abstract class PlayerScreen : AppCompatActivity() {
             .build()
         p.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
-                // A channel with backup links moves on to the next one; the message comes when none is left.
+                // A channel with backup links moves on to the next one. When none is left the notice comes,
+                // and the links are tried again from time to time until the channel is back.
                 val played = if (readyAt == 0L) 0L else SystemClock.elapsedRealtime() - readyAt
-                if (turn.next(played)) playLink() else toast(getString(R.string.stream_error))
+                if (turn.next(played)) playLink() else down.show()
             }
 
             override fun onPlaybackStateChanged(state: Int) {
-                if (state == Player.STATE_READY && readyAt == 0L) readyAt = SystemClock.elapsedRealtime()
+                if (state != Player.STATE_READY) return
+                if (readyAt == 0L) readyAt = SystemClock.elapsedRealtime()
+                down.hide()
             }
 
             override fun onVideoSizeChanged(videoSize: VideoSize) {
@@ -256,6 +268,7 @@ abstract class PlayerScreen : AppCompatActivity() {
     override fun onStop() {
         super.onStop()
         infoBar.removeCallbacks(readMeters)
+        down.pause()
         playerView.player = null
         player?.release()
         player = null
@@ -263,6 +276,7 @@ abstract class PlayerScreen : AppCompatActivity() {
 
     protected fun startStream(c: Channel) {
         turn = LinkTurn(listOf(c.url) + c.alts)
+        down.hide()
         playLink()
     }
 
