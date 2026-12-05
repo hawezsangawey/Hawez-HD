@@ -2,6 +2,7 @@ package com.hawez.iptv
 
 import android.content.SharedPreferences
 import android.graphics.Typeface
+import android.os.SystemClock
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -34,6 +35,29 @@ fun pictureGap(boxW: Int, boxH: Int, picW: Float, picH: Float): Pair<Int, Int> {
     return Pair(((boxW - picW * scale) / 2).toInt(), ((boxH - picH * scale) / 2).toInt())
 }
 
+// Which link of a channel to play: its own link first, then its backups in turn,
+// and round to the first again after the last.
+class LinkTurn(private val links: List<String>) {
+    private var at = 0
+    private var failed = 0
+
+    val current: String get() = links[at]
+
+    // The link in use has failed after playing for "playedMs" (0 when it never played).
+    // Moves on to the next link, or returns false when every link has failed in a row.
+    fun next(playedMs: Long): Boolean {
+        // A link that played well for a while starts the count again.
+        if (playedMs > 10_000) failed = 0
+        failed++
+        if (failed >= links.size) {
+            failed = 0
+            return false
+        }
+        at = (at + 1) % links.size
+        return true
+    }
+}
+
 // The video side of the screen: the player, the channel info bar,
 // the radio card and the watermark. MainActivity adds the channel list.
 @OptIn(UnstableApi::class)
@@ -56,6 +80,8 @@ abstract class PlayerScreen : AppCompatActivity() {
     private lateinit var videoBox: ViewGroup
     private lateinit var markView: ImageView
     private var marked: Channel? = null
+    private var turn = LinkTurn(emptyList())
+    private var readyAt = 0L
     protected var player: ExoPlayer? = null
     protected var playing: Channel? = null
     private val hideInfo = Runnable {
@@ -145,7 +171,13 @@ abstract class PlayerScreen : AppCompatActivity() {
             .build()
         p.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
-                toast(getString(R.string.stream_error))
+                // A channel with backup links moves on to the next one; the message comes when none is left.
+                val played = if (readyAt == 0L) 0L else SystemClock.elapsedRealtime() - readyAt
+                if (turn.next(played)) playLink() else toast(getString(R.string.stream_error))
+            }
+
+            override fun onPlaybackStateChanged(state: Int) {
+                if (state == Player.STATE_READY && readyAt == 0L) readyAt = SystemClock.elapsedRealtime()
             }
 
             override fun onVideoSizeChanged(videoSize: VideoSize) {
@@ -166,8 +198,14 @@ abstract class PlayerScreen : AppCompatActivity() {
     }
 
     protected fun startStream(c: Channel) {
+        turn = LinkTurn(listOf(c.url) + c.alts)
+        playLink()
+    }
+
+    private fun playLink() {
+        readyAt = 0L
         player?.apply {
-            setMediaItem(MediaItem.fromUri(c.url))
+            setMediaItem(MediaItem.fromUri(turn.current))
             prepare()
             playWhenReady = true
         }
