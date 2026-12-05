@@ -1,9 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="96dp"
-    android:height="96dp"
-    android:viewportWidth="96"
-    android:viewportHeight="96">
-    <path android:fillColor="#0A7D8C" android:pathData="M0,0h96v96h-96z" />
-    <path android:fillColor="#FFFFFF" android:pathData="M36,26L72,48L36,70z" />
-</vector>
+<!-- The app icon on Android 5 to 7: a rounded square. Newer Android takes drawable-v26/ic_launcher.xml. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="11dp" />
+            <gradient android:angle="315" android:startColor="#07163A" android:centerColor="#0B2F7A" android:endColor="#0E5A8F" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="11dp" />
+            <gradient android:type="radial" android:centerX="0.137" android:centerY="0.137" android:gradientRadius="58.6%p"
+                android:startColor="#8CFF2E93" android:endColor="#00FF2E93" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="11dp" />
+            <gradient android:type="radial" android:centerX="0.879" android:centerY="0.918" android:gradientRadius="58.6%p"
+                android:startColor="#8019D3FF" android:endColor="#0019D3FF" />
+        </shape>
+    </item>
+    <item android:drawable="@drawable/ic_launcher_fg" />
+</layer-list>
