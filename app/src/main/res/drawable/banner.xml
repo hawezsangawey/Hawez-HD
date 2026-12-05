@@ -1,9 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="320dp"
-    android:height="180dp"
-    android:viewportWidth="320"
-    android:viewportHeight="180">
-    <path android:fillColor="#0E171D" android:pathData="M0,0h320v180h-320z" />
-    <path android:fillColor="#0A7D8C" android:pathData="M130,50L205,90L130,130z" />
-</vector>
+<!-- The picture of the app on an Android TV home screen (320 x 180): the mark on the left, the name beside it. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <gradient android:angle="315" android:startColor="#07163A" android:centerColor="#0B2F7A" android:endColor="#0E5A8F" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <gradient android:type="radial" android:centerX="0.1" android:centerY="0.12" android:gradientRadius="110%p"
+                android:startColor="#8CFF2E93" android:endColor="#00FF2E93" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <gradient android:type="radial" android:centerX="0.9" android:centerY="0.9" android:gradientRadius="110%p"
+                android:startColor="#8019D3FF" android:endColor="#0019D3FF" />
+        </shape>
+    </item>
+    <item>
+        <vector android:width="320dp" android:height="180dp" android:viewportWidth="320" android:viewportHeight="180">
+            <path android:fillColor="#FFFFFF" android:pathData="M40.44 50h6.74a8.22 8.22 0 0 1 8.22 8.22v63.56a8.22 8.22 0 0 1 -8.22 8.22h-6.74a8.22 8.22 0 0 1 -8.22 -8.22v-63.56a8.22 8.22 0 0 1 8.22 -8.22z M104 50h6.74a8.22 8.22 0 0 1 8.22 8.22v63.56a8.22 8.22 0 0 1 -8.22 8.22h-6.74a8.22 8.22 0 0 1 -8.22 -8.22v-63.56a8.22 8.22 0 0 1 8.22 -8.22z" />
+            <path android:fillColor="#FFD400" android:strokeColor="#FFD400" android:strokeWidth="4.49" android:strokeLineJoin="round" android:pathData="M65.8544 77.251L89.0344 90L65.8544 102.749z" />
+            <path android:fillColor="#FFFFFF" android:pathData="M137.4 100.9H140.7V91.2H151.5V100.9H154.9V79.1H151.5V88.3H140.7V79.1H137.4Z M164.4 101.3C167.1 101.3 168.6 99.9 169.3 98.7H169.4V100.9H172.6V90C172.6 85.3 168.8 84.3 166.2 84.3C163.2 84.3 160.5 85.5 159.4 88.4L162.4 89.2C162.9 88.1 164.1 87 166.2 87C168.3 87 169.3 88 169.3 89.8V89.9C169.3 91.1 168.1 91.1 165.2 91.4C162.1 91.7 158.9 92.6 158.9 96.3C158.9 99.5 161.3 101.3 164.4 101.3ZM165.2 98.7C163.4 98.7 162.1 97.9 162.1 96.3C162.1 94.6 163.6 94 165.4 93.8C166.4 93.6 168.9 93.4 169.4 92.9V95C169.4 96.9 167.8 98.7 165.2 98.7Z M180.9 100.9H184.1L186.1 93.9C186.6 92.2 187.1 90.2 187.6 88.2C188 90.2 188.5 92.2 189 93.9L191 100.9H194.2L199.2 84.5H195.7L193.9 91.3C193.5 93.1 193 95.2 192.5 97.7C192 95.2 191.4 93.1 191 91.3L189.2 84.5H186L184.2 91.3C183.7 93.1 183.2 95.2 182.7 97.7C182.2 95.2 181.6 93.1 181.2 91.3L179.4 84.5H176Z M209.6 101.2C213.1 101.2 215.6 99.5 216.4 97L213.4 96.3C212.8 97.8 211.5 98.6 209.7 98.6C207 98.6 205.2 96.9 205 93.7H216.7V92.6C216.7 86.7 213.1 84.3 209.4 84.3C204.8 84.3 201.8 87.8 201.8 92.8C201.8 97.9 204.8 101.2 209.6 101.2ZM205.1 91.3C205.2 88.9 206.8 87 209.4 87C211.8 87 213.2 88.7 213.5 91.3Z M220.2 100.9H233.4V98.1H224.6V98L233.1 86.9V84.5H220.5V87.3H229.1V87.5L220.2 98.7Z" />
+            <path android:fillColor="#FFD400" android:pathData="M244.6 100.9H250.5V92.2H258.4V100.9H264.3V79.1H258.4V87.4H250.5V79.1H244.6Z M275.9 100.9C282.5 100.9 286.8 96.8 286.8 90C286.8 83.2 282.5 79.1 275.8 79.1H267.5V100.9ZM273.4 95.9V84.1H275.5C278.9 84.1 280.8 85.4 280.8 90C280.8 94.6 278.9 95.9 275.7 95.9Z" />
+        </vector>
+    </item>
+</layer-list>
