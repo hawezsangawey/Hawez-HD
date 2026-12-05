@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Hawez mark alone, with no shape behind it: the letter H as two bars with a play mark between them.
+     It is drawn over the video in the top right corner of the screen. The thin dark line around it keeps it
+     readable on a bright picture. For another size change width and height together (width = height x 1.075). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="21.5dp"
+    android:height="20dp"
+    android:viewportWidth="256"
+    android:viewportHeight="238">
+    <path android:strokeColor="#73000000" android:strokeWidth="16" android:pathData="M34 12h18a22 22 0 0 1 22 22v170a22 22 0 0 1 -22 22h-18a22 22 0 0 1 -22 -22v-170a22 22 0 0 1 22 -22z M204 12h18a22 22 0 0 1 22 22v170a22 22 0 0 1 -22 22h-18a22 22 0 0 1 -22 -22v-170a22 22 0 0 1 22 -22z" />
+    <path android:strokeColor="#73000000" android:strokeWidth="28" android:strokeLineJoin="round" android:pathData="M101.96 84.9L163.96 119L101.96 153.1z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M34 12h18a22 22 0 0 1 22 22v170a22 22 0 0 1 -22 22h-18a22 22 0 0 1 -22 -22v-170a22 22 0 0 1 22 -22z M204 12h18a22 22 0 0 1 22 22v170a22 22 0 0 1 -22 22h-18a22 22 0 0 1 -22 -22v-170a22 22 0 0 1 22 -22z" />
+    <path android:fillColor="#FFD400" android:strokeColor="#FFD400" android:strokeWidth="12" android:strokeLineJoin="round" android:pathData="M101.96 84.9L163.96 119L101.96 153.1z" />
+</vector>
