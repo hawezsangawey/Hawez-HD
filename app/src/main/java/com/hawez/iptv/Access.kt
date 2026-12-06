@@ -1,6 +1,10 @@
 package com.hawez.iptv
 
+import android.app.UiModeManager
 import android.content.Context
+import android.content.res.Configuration
+import android.hardware.Sensor
+import android.hardware.SensorManager
 import android.media.MediaDrm
 import android.os.Build
 import android.provider.Settings
@@ -12,8 +16,14 @@ import java.security.MessageDigest
 import java.util.Locale
 import java.util.UUID
 
-// Thrown when the server refuses the code (wrong, expired, or used on another device).
+// Thrown when the server refuses the code (wrong, expired, used on another device, or not allowed on this kind of device).
 class CodeException(message: String, val number: String? = null) : Exception(message)
+
+// Whether a device is a television ("tv": a TV set, or a box or stick for one) or a mobile one ("mobile":
+// a phone or a tablet). A television says so itself, or has no touch screen. A box that claims a touch screen
+// all the same has neither a motion sensor nor a phone in it, and every phone and tablet has one of the two.
+fun deviceKind(television: Boolean, touch: Boolean, motion: Boolean, phone: Boolean): String =
+    if (television || !touch || (!motion && !phone)) "tv" else "mobile"
 
 // Asks the Hawez HD server for the channel list. The server checks the code and the device.
 object Access {
@@ -27,11 +37,29 @@ object Access {
     var expires: String? = null
         private set
 
-    // Builds the address that asks the server for the list with this code on this device.
+    // Builds the address that asks the server for the list with this code on this device. The server is also
+    // told what the device is: only a code allowed for it works on a mobile one, and the admin page shows it.
     fun resolve(ctx: Context, code: String): String {
         api = ctx.getString(R.string.api_url).trimEnd('/')
         refused = ctx.getString(R.string.code_invalid)
-        return api + "/list?code=" + URLEncoder.encode(code.trim(), "UTF-8") + "&device=" + deviceKey(ctx)
+        val model = (Build.MANUFACTURER + " " + Build.MODEL).trim().take(40)
+        return api + "/list?code=" + URLEncoder.encode(code.trim(), "UTF-8") + "&device=" + deviceKey(ctx) +
+            "&kind=" + kind(ctx) + "&model=" + URLEncoder.encode(model, "UTF-8")
+    }
+
+    // What this device is, from what it says of itself. If it cannot be asked, it counts as a television.
+    private fun kind(ctx: Context): String = try {
+        val pm = ctx.packageManager
+        val mode = (ctx.getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager)?.currentModeType
+        val television = mode == Configuration.UI_MODE_TYPE_TELEVISION ||
+            pm.hasSystemFeature("android.software.leanback") ||
+            pm.hasSystemFeature("android.hardware.type.television") ||
+            pm.hasSystemFeature("amazon.hardware.fire_tv")
+        val motion = (ctx.getSystemService(Context.SENSOR_SERVICE) as? SensorManager)
+            ?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) != null
+        deviceKind(television, pm.hasSystemFeature("android.hardware.touchscreen"), motion, pm.hasSystemFeature("android.hardware.telephony"))
+    } catch (_: Exception) {
+        "tv"
     }
 
     // Downloads a text. When our server refuses the code, its message becomes a CodeException.
