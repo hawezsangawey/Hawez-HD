@@ -63,4 +63,9 @@
     <string name="guard_proxy">ئەم خزمەتگوزارییە لەگەڵ پرۆکسی کار ناکات، تکایە پرۆکسی لە ڕێکخستنی تۆڕەکەت لاببە</string>
     <string name="guard_tool">ئەپی %s لەسەر ئەم ئامێرە ڕێگە پێنەدراوە، تکایە بیسڕەوە</string>
     <string name="guard_note">دوای ئەوە پەخش خۆکارانە دەست پێ دەکاتەوە</string>
+    <string name="search_hint">گەڕان بۆ کەناڵ…</string>
+    <string name="search_count">%d ئەنجام</string>
+    <string name="epg_now">ئێستا</string>
+    <string name="epg_next">دواتر</string>
+    <string name="epg_left">%s خولەک ماوە</string>
 </resources>
