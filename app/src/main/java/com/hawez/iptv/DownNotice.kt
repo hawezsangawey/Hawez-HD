@@ -33,6 +33,8 @@ class DownNotice(private val a: Activity, private val again: () -> Unit) {
     private val panel: View? = a.findViewById(R.id.panel)
     private val holder = FrameLayout(a)
     private val retry = Runnable { again() }
+    // Why the link failed, small and under the words: for the owner, when a channel will not play.
+    private lateinit var why: TextView
 
     // Add this to the video box, above the picture.
     val view: View = build()
@@ -92,6 +94,14 @@ class DownNotice(private val a: Activity, private val again: () -> Unit) {
         card.addView(text(R.string.down_title, if (big) 26f else 20f, "#FFE066", true), below(12))
         card.addView(text(R.string.down_text, if (big) 21f else 16f, "#FFFFFF"), below(6))
         card.addView(text(R.string.down_note, if (big) 16f else 14f, "#CCFFFFFF"), below(10))
+        why = TextView(a)
+        why.setTextSize(TypedValue.COMPLEX_UNIT_SP, if (big) 13f else 11f)
+        why.setTextColor(Color.parseColor("#99FFFFFF"))
+        why.gravity = Gravity.CENTER
+        why.textDirection = View.TEXT_DIRECTION_LTR
+        why.maxWidth = px(if (big) 560 else 380)
+        why.visibility = View.GONE
+        card.addView(why, below(8))
 
         // A small turning ring: the link is being tried again.
         val ring = ProgressBar(a)
@@ -118,8 +128,10 @@ class DownNotice(private val a: Activity, private val again: () -> Unit) {
         if (holder.paddingLeft != left) holder.setPadding(left, 0, 0, 0)
     }
 
-    // The link is down: show the notice, and try the link again in a while.
-    fun show() {
+    // The link is down: show the notice, and try the link again in a while. "detail" is why, if known.
+    fun show(detail: String = "") {
+        why.text = detail
+        why.visibility = if (detail.isEmpty()) View.GONE else View.VISIBLE
         place()
         view.visibility = View.VISIBLE
         view.removeCallbacks(retry)
