@@ -214,7 +214,7 @@ abstract class PlayerScreen : AppCompatActivity() {
                 // A channel with backup links moves on to the next one. When none is left the notice comes,
                 // and the links are tried again from time to time until the channel is back.
                 val played = if (readyAt == 0L) 0L else SystemClock.elapsedRealtime() - readyAt
-                if (turn.next(played)) playLink() else down.show()
+                if (turn.next(played)) playLink() else { down.show(); Problems.report(this@PlayerScreen, playing, error.errorCodeName) }
             }
 
             override fun onPlaybackStateChanged(state: Int) {
@@ -411,6 +411,9 @@ abstract class PlayerScreen : AppCompatActivity() {
         infoBar.animate().cancel()
         infoBar.visibility = View.GONE
     }
+
+    // Stops the picture while the service is under repair or the device is out of its code (Live.kt), and lets it go on.
+    fun hold(on: Boolean) { player?.playWhenReady = !on }
 
     protected fun prefs(): SharedPreferences = getSharedPreferences("kurdtv", MODE_PRIVATE)
 
