@@ -18,11 +18,13 @@ import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.source.LoadEventInfo
 import androidx.media3.exoplayer.source.MediaLoadData
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import coil.load
 import kotlin.math.roundToInt
@@ -205,6 +207,7 @@ abstract class PlayerScreen : AppCompatActivity() {
         http = ds
         val p = ExoPlayer.Builder(this)
             .setMediaSourceFactory(DefaultMediaSourceFactory(this).setDataSourceFactory(ds))
+            .setLoadControl(loadControl())
             .build()
         p.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
@@ -243,6 +246,7 @@ abstract class PlayerScreen : AppCompatActivity() {
         })
         playerView.player = p
         player = p
+        applySettings()
         guard.start()
         val c = playing
         if (c != null) startStream(c) else onPlayerReady()
@@ -375,7 +379,27 @@ abstract class PlayerScreen : AppCompatActivity() {
         infoBar.visibility = View.VISIBLE
         infoBar.alpha = 0f
         infoBar.animate().alpha(1f).setDuration(250).start()
-        infoBar.postDelayed(hideInfo, 4500)
+        infoBar.postDelayed(hideInfo, SettingsScreen.infoMs(this))
+    }
+
+    // How much of the stream is kept ahead, as chosen in Settings. Read when the player is made.
+    private fun loadControl(): DefaultLoadControl = when (prefs().getString("buffer", "normal")) {
+        "low" -> DefaultLoadControl.Builder().setBufferDurationsMs(8000, 20000, 1000, 2000).build()
+        "high" -> DefaultLoadControl.Builder().setBufferDurationsMs(30000, 120000, 4000, 8000).build()
+        else -> DefaultLoadControl()
+    }
+
+    // The size of the picture and the language of the sound chosen in Settings, and the card again.
+    protected fun applySettings() {
+        val pr = prefs()
+        playerView.resizeMode = when (pr.getString("zoom", "fit")) {
+            "fill" -> AspectRatioFrameLayout.RESIZE_MODE_FILL
+            "zoom" -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+            else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+        }
+        val lang = pr.getString("lang", "") ?: ""
+        player?.let { it.trackSelectionParameters = it.trackSelectionParameters.buildUpon().setPreferredAudioLanguage(lang.ifEmpty { null }).build() }
+        tellInfo()
     }
 
     protected fun hideInfoNow() {
