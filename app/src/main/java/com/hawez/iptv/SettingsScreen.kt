@@ -376,6 +376,8 @@ class SettingsScreen(
         yesNo("کردنەوەی خۆکار لە کاتی هەڵکردنی تەلەفیزیۆن", "autostart", true) { if (it) AutoStart.offer(a, true) }
         yesNo("دوو جار Back بۆ دەرچوون لە ئەپ", "dback", true)
         yesNo("پۆلی دوایین سەیرکراوەکان", "recent_on", true)
+        yesNo("یارییەکانی ئەمڕۆ لە کاتی کردنەوەی ئەپ", "games_start", false)
+        yesNo("بیرخستنەوەی بەرنامەکان (لە خشتەی بەرنامەکان)", "remind_on", true)
         note("دڵخواز: لەسەر کەناڵێک OK دابگرە و بەری مەدە. ژمارەی کەناڵ بە دوگمەی ژمارەکان، 0 بۆ کەناڵی پێشوو.")
     }
 
