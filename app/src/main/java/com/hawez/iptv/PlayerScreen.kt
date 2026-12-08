@@ -248,6 +248,7 @@ abstract class PlayerScreen : AppCompatActivity() {
         player = p
         applySettings()
         guard.start()
+        Notices.start(this)
         val c = playing
         if (c != null) startStream(c) else onPlayerReady()
         infoBar.removeCallbacks(readMeters)
@@ -258,6 +259,8 @@ abstract class PlayerScreen : AppCompatActivity() {
         super.onStop()
         infoBar.removeCallbacks(readMeters)
         guard.close()
+        Notices.stop()
+        Watch.stop()
         down.pause()
         playerView.player = null
         player?.release()
@@ -267,6 +270,7 @@ abstract class PlayerScreen : AppCompatActivity() {
     protected fun startStream(c: Channel) {
         turn = LinkTurn(listOf(c.url) + c.alts)
         bitrate = 0L
+        Watch.play(this, c)
         // The channel's server is told what its owner asked for, and the usual otherwise.
         http?.setUserAgent(c.agent.ifEmpty { AGENT })
         http?.setDefaultRequestProperties(if (c.referer.isEmpty()) emptyMap() else mapOf("Referer" to c.referer))
