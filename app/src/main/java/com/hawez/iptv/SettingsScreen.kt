@@ -2,16 +2,22 @@ package com.hawez.iptv
 
 import android.app.Activity
 import android.app.Dialog
+import android.content.Context
 import android.content.SharedPreferences
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.StateListDrawable
+import android.os.Build
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.Window
+import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -32,197 +38,344 @@ fun daysLeft(expires: String, nowMs: Long): Int? {
     return ((end.time - today) / 86_400_000L).toInt()
 }
 
-// The Settings window (blue button): the code and when it ends, how the resolution is written
-// in the info bar, and the list's actions. It is built here in code, in the look of the channel list.
+// Settings, over the whole screen in the look of the channel list: the sections in a list on the right,
+// and the one chosen on the left. Moving to a section with the remote opens it. The sections for the lock,
+// the network and the contacts are in SettingsPages.kt.
+// "onLook" is told each time something changes that the screen behind shows (the card, the picture).
 class SettingsScreen(
-    private val a: Activity,
-    private val prefs: SharedPreferences,
+    internal val a: Activity,
+    internal val prefs: SharedPreferences,
     private val onRefresh: () -> Unit,
     private val onCode: () -> Unit,
     private val onResetOrder: () -> Unit,
-    private val onLook: () -> Unit
+    internal val onLook: () -> Unit,
+    internal val groups: () -> List<String>
 ) {
-    private val dp = a.resources.displayMetrics.density
-    private val wrap = ViewGroup.LayoutParams.WRAP_CONTENT
-    private val fill = ViewGroup.LayoutParams.MATCH_PARENT
+    internal val dp = a.resources.displayMetrics.density
+    internal val wrap = ViewGroup.LayoutParams.WRAP_CONTENT
+    internal val fill = ViewGroup.LayoutParams.MATCH_PARENT
+    // A television, or a screen wide enough to set things side by side.
+    internal val big = minOf(a.resources.displayMetrics.widthPixels, a.resources.displayMetrics.heightPixels) / dp >= 480
+    internal val dialog = Dialog(a)
+    private val page = LinearLayout(a)
+    private val items = ArrayList<LinearLayout>()
+    private val pages = SettingsPages(this)
+    private var at = -1
 
-    private fun px(v: Int) = (v * dp).toInt()
+    private val sections = listOf(
+        Pair(0, "ئەژمێر و بەشداری"), Pair(1, "لێدەر و پەخش"), Pair(2, "ڕووکار"), Pair(3, "قفڵی منداڵان"),
+        Pair(4, "تۆڕ و تاقیکردنەوەی خێرایی"), Pair(5, "نوێکردنەوەی ئەپ"), Pair(6, "پەیوەندی"), Pair(7, "دەربارە")
+    )
 
-    private fun text(s: String, sp: Float, color: String, bold: Boolean = false): TextView {
+    internal fun px(v: Float) = (v * dp).toInt()
+
+    internal fun text(s: String, sp: Float, color: String = "#FFFFFF", bold: Boolean = false): TextView {
         val t = TextView(a)
         t.text = s
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, if (big) sp else sp - 2)
         t.setTextColor(Color.parseColor(color))
         if (bold) t.typeface = Typeface.DEFAULT_BOLD
-        // Kurdish writing takes the app's own font.
         Fonts.fit(t)
         return t
     }
 
-    fun show() {
-        val width = minOf(a.resources.displayMetrics.widthPixels - px(32), px(720))
-        // Side by side on a TV or a phone lying down; one under the other on a narrow screen.
-        val wide = width >= px(520)
-        val dialog = Dialog(a)
-        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
-
-        val card = LinearLayout(a)
-        card.orientation = LinearLayout.VERTICAL
-        card.layoutDirection = View.LAYOUT_DIRECTION_RTL
-        card.setPadding(px(20), px(14), px(20), px(12))
-        val back = GradientDrawable(
-            GradientDrawable.Orientation.TL_BR,
-            intArrayOf(Color.parseColor("#07163A"), Color.parseColor("#0B2F7A"), Color.parseColor("#0E5A8F"))
-        )
-        back.cornerRadius = 26 * dp
-        back.setStroke(px(2), Color.parseColor("#55FFFFFF"))
-        card.background = back
-
-        val head = LinearLayout(a)
-        head.orientation = LinearLayout.HORIZONTAL
-        head.setGravity(Gravity.CENTER_VERTICAL)
-        head.addView(text(a.getString(R.string.settings), 22f, "#FFFFFF", true), LinearLayout.LayoutParams(0, wrap, 1f))
-        val brand = text(a.getString(R.string.watermark_text), 13f, "#B3FFFFFF")
-        brand.typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
-        brand.letterSpacing = 0.14f
-        head.addView(brand, LinearLayout.LayoutParams(wrap, wrap))
-        card.addView(head, LinearLayout.LayoutParams(fill, wrap))
-
-        val body = LinearLayout(a)
-        body.orientation = if (wide) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
-        val bodyAt = LinearLayout.LayoutParams(fill, wrap)
-        bodyAt.topMargin = px(10)
-        card.addView(body, bodyAt)
-
-        val rows = LinearLayout(a)
-        rows.orientation = LinearLayout.VERTICAL
-        if (wide) {
-            body.addView(expiryBox(), LinearLayout.LayoutParams(0, fill, 1f))
-            val rowsAt = LinearLayout.LayoutParams(0, wrap, 1.25f)
-            rowsAt.marginStart = px(14)
-            body.addView(rows, rowsAt)
-        } else {
-            body.addView(expiryBox(), LinearLayout.LayoutParams(fill, wrap))
-            val rowsAt = LinearLayout.LayoutParams(fill, wrap)
-            rowsAt.topMargin = px(10)
-            body.addView(rows, rowsAt)
-        }
-
-        // How the resolution is written in the info bar: a press changes between "1080p" and "FHD".
-        var style = prefs.getString("res_style", "p") ?: "p"
-        val sample = text(resolutionLabel(1920, 1080, style), 15f, "#FFE066", true)
-        sample.setBackgroundResource(R.drawable.badge)
-        sample.setPadding(px(10), px(2), px(10), px(2))
-        val first = row(a.getString(R.string.set_resolution), sample) {
-            style = if (style == "p") "name" else "p"
-            prefs.edit().putString("res_style", style).apply()
-            sample.text = resolutionLabel(1920, 1080, style)
-            onLook()
-        }
-        rows.addView(first, LinearLayout.LayoutParams(fill, wrap))
-        val actions = listOf(
-            Pair(R.string.refresh, onRefresh),
-            Pair(R.string.playlist_link, onCode),
-            Pair(R.string.reset_order, onResetOrder)
-        )
-        for ((label, action) in actions) {
-            val at = LinearLayout.LayoutParams(fill, wrap)
-            at.topMargin = px(4)
-            rows.addView(row(a.getString(label), null) { dialog.dismiss(); action() }, at)
-        }
-
-        // The device's letters are the ones the admin page shows for a code in use.
-        val version = try { a.packageManager.getPackageInfo(a.packageName, 0).versionName ?: "" } catch (_: Exception) { "" }
-        val about = text(a.getString(R.string.set_about, Access.deviceTag(a), version), 12f, "#99FFFFFF")
-        about.gravity = Gravity.CENTER
-        val aboutAt = LinearLayout.LayoutParams(fill, wrap)
-        aboutAt.topMargin = px(8)
-        card.addView(about, aboutAt)
-
-        val scroll = ScrollView(a)
-        scroll.addView(card, ViewGroup.LayoutParams(fill, wrap))
-        dialog.setContentView(scroll)
-        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-        dialog.show()
-        dialog.window?.setLayout(width, wrap)
-        first.requestFocus()
+    internal fun shape(fill: String, r: Float, stroke: String? = null, w: Float = 1f): GradientDrawable {
+        val g = GradientDrawable()
+        g.setColor(Color.parseColor(fill))
+        g.cornerRadius = r * dp
+        if (stroke != null) g.setStroke(px(w), Color.parseColor(stroke))
+        return g
     }
 
-    // The box that tells when the code ends: green while there is time, yellow in the last month, red in the last week.
-    private fun expiryBox(): LinearLayout {
-        val box = LinearLayout(a)
-        box.orientation = LinearLayout.VERTICAL
-        box.setGravity(Gravity.CENTER_VERTICAL)
-        box.setPadding(px(16), px(12), px(16), px(12))
-        val back = GradientDrawable()
-        back.setColor(Color.parseColor("#1FFFFFFF"))
-        back.cornerRadius = 18 * dp
-        back.setStroke(px(1), Color.parseColor("#40FFFFFF"))
-        box.background = back
+    // A look for the remote's focus: a white frame over the usual look.
+    internal fun focusable(v: View, normal: Drawable, focused: Drawable) {
+        val s = StateListDrawable()
+        s.addState(intArrayOf(android.R.attr.state_focused), focused)
+        s.addState(intArrayOf(), normal)
+        v.background = s
+        v.isFocusable = true
+        v.isClickable = true
+    }
 
+    internal fun card(): LinearLayout {
+        val c = LinearLayout(a)
+        c.orientation = LinearLayout.VERTICAL
+        c.background = shape("#12FFFFFF", 18f, "#29FFFFFF")
+        c.setPadding(px(14f), px(12f), px(14f), px(12f))
+        return c
+    }
+
+    internal fun lp(w: Int = fill, h: Int = wrap, top: Float = 0f, weight: Float = 0f): LinearLayout.LayoutParams {
+        val p = LinearLayout.LayoutParams(w, h, weight)
+        p.topMargin = px(top)
+        return p
+    }
+
+    // A button: yellow ("y"), plain ("p") or red ("r").
+    internal fun button(label: String, kind: Char = 'p', onClick: () -> Unit): TextView {
+        val t = text(label, 16f, if (kind == 'y') "#0A1A44" else "#FFFFFF", kind == 'y')
+        t.gravity = Gravity.CENTER
+        t.setPadding(px(14f), px(10f), px(14f), px(10f))
+        val fillC = when (kind) { 'y' -> "#FFD400"; 'r' -> "#73C81E63"; else -> "#1AFFFFFF" }
+        val edge = when (kind) { 'y' -> "#FFD400"; 'r' -> "#E0457F"; else -> "#33FFFFFF" }
+        focusable(t, shape(fillC, 14f, edge), shape(fillC, 14f, "#FFFFFF", 2.5f))
+        t.setOnClickListener { onClick() }
+        return t
+    }
+
+    // A line with a name and its choices; the chosen one is yellow. "pick" is told the place chosen.
+    internal fun option(label: String, choices: List<String>, now: Int, pick: (Int) -> Unit): LinearLayout {
+        val r = LinearLayout(a)
+        r.orientation = if (big) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+        r.gravity = Gravity.CENTER_VERTICAL
+        r.background = shape("#0FFFFFFF", 14f, "#1FFFFFFF")
+        r.setPadding(px(14f), px(6f), px(8f), px(6f))
+        r.addView(text(label, 16f), if (big) lp(0, wrap, 0f, 1f) else lp())
+        val seg = LinearLayout(a)
+        seg.background = shape("#4D000000", 99f)
+        seg.setPadding(px(3f), px(3f), px(3f), px(3f))
+        val chips = ArrayList<TextView>()
+        fun paint(sel: Int) {
+            for ((i, c) in chips.withIndex()) {
+                val on = i == sel
+                c.setTextColor(Color.parseColor(if (on) "#0A1A44" else "#CFD8EE"))
+                c.typeface = if (on) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+                Fonts.fit(c)
+                focusable(c, shape(if (on) "#FFD400" else "#00000000", 99f), shape(if (on) "#FFD400" else "#33FFFFFF", 99f, "#FFFFFF", 2f))
+            }
+        }
+        for ((i, s) in choices.withIndex()) {
+            val c = text(s, 14f)
+            c.setPadding(px(12f), px(5f), px(12f), px(5f))
+            c.setOnClickListener { paint(i); pick(i) }
+            chips.add(c)
+            seg.addView(c)
+        }
+        paint(now)
+        r.addView(seg, LinearLayout.LayoutParams(wrap, wrap).also { if (!big) it.topMargin = px(6f) })
+        return r
+    }
+
+    internal fun title(s: String) = page.addView(text(s, 24f, "#FFE066", true), lp())
+    internal fun add(v: View, top: Float = 10f) = page.addView(v, lp(top = top))
+    internal fun note(s: String) = add(text(s, 13f, "#AAB6D3"))
+
+    // Two parts side by side on a television, one under the other on a phone.
+    internal fun pair(first: View, second: View, firstWeight: Float = 1.2f): LinearLayout {
+        val r = LinearLayout(a)
+        r.orientation = if (big) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+        if (big) {
+            r.addView(first, LinearLayout.LayoutParams(0, wrap, firstWeight))
+            r.addView(second, LinearLayout.LayoutParams(0, wrap, 1f).also { it.marginStart = px(14f) })
+        } else {
+            r.addView(first, lp())
+            r.addView(second, lp(top = 10f))
+        }
+        return r
+    }
+
+    fun show() {
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        val root = FrameLayout(a)
+        root.setBackgroundResource(R.drawable.bg_screen)
+        for ((color, g) in listOf(Pair("#FF2E93", Gravity.TOP or Gravity.RIGHT), Pair("#19D3FF", Gravity.BOTTOM or Gravity.LEFT))) {
+            val glow = ImageView(a)
+            glow.setImageResource(R.drawable.glow)
+            glow.scaleType = ImageView.ScaleType.FIT_XY
+            glow.setColorFilter(Color.parseColor(color))
+            glow.alpha = 0.5f
+            root.addView(glow, FrameLayout.LayoutParams(px(520f), px(520f), g).also { it.setMargins(-px(160f), -px(160f), -px(160f), -px(180f)) })
+        }
+        val win = LinearLayout(a)
+        win.orientation = LinearLayout.HORIZONTAL
+        win.layoutDirection = View.LAYOUT_DIRECTION_RTL
+        root.addView(win, FrameLayout.LayoutParams(fill, fill).also { val m = px(if (big) 20f else 10f); it.setMargins(m, m, m, m) })
+
+        // The list of sections.
+        val nav = LinearLayout(a)
+        nav.orientation = LinearLayout.VERTICAL
+        val navBg = GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(Color.parseColor("#B3963C96"), Color.parseColor("#BF1C3E96"), Color.parseColor("#B30E64A0"))
+        )
+        navBg.cornerRadius = 24 * dp
+        navBg.setStroke(px(1.5f), Color.parseColor("#59FFFFFF"))
+        nav.background = navBg
+        nav.setPadding(px(12f), px(12f), px(12f), px(12f))
+        val head = LinearLayout(a)
+        head.gravity = Gravity.CENTER_VERTICAL
+        val mark = ImageView(a)
+        mark.setImageResource(R.drawable.logo_h)
+        head.addView(mark, LinearLayout.LayoutParams(px(30f), px(28f)))
+        head.addView(text("Settings", 22f, "#FFFFFF", true), LinearLayout.LayoutParams(wrap, wrap).also { it.marginStart = px(10f) })
+        nav.addView(head, lp())
+        for ((i, s) in sections) {
+            val item = LinearLayout(a)
+            item.gravity = Gravity.CENTER_VERTICAL
+            item.setPadding(px(12f), px(if (big) 8f else 6f), px(12f), px(if (big) 8f else 6f))
+            val sign = ImageView(a)
+            sign.setImageDrawable(Sign(i))
+            item.addView(sign, LinearLayout.LayoutParams(px(20f), px(20f)))
+            val word = text(s, 15f)
+            word.maxLines = 1
+            item.addView(word, LinearLayout.LayoutParams(wrap, wrap).also { it.marginStart = px(10f) })
+            item.setOnFocusChangeListener { _, has -> if (has) open(i) }
+            item.setOnClickListener { open(i) }
+            items.add(item)
+            nav.addView(item, lp(top = 5f))
+        }
+        val version = try { a.packageManager.getPackageInfo(a.packageName, 0).versionName ?: "" } catch (_: Exception) { "" }
+        nav.addView(View(a), lp(h = 0, weight = 1f))
+        val ver = text("Hawez HD · وەشان $version", 12f, "#99FFFFFF")
+        ver.gravity = Gravity.CENTER
+        nav.addView(ver, lp())
+        val navScroll = ScrollView(a)
+        navScroll.isFillViewport = true
+        navScroll.addView(nav, ViewGroup.LayoutParams(fill, wrap))
+        win.addView(navScroll, LinearLayout.LayoutParams(px(if (big) 260f else 190f), fill))
+
+        // The section chosen.
+        page.orientation = LinearLayout.VERTICAL
+        page.setPadding(px(20f), px(16f), px(20f), px(16f))
+        val scroll = ScrollView(a)
+        scroll.background = shape("#B8060E26", 24f, "#33FFFFFF")
+        scroll.addView(page, ViewGroup.LayoutParams(fill, wrap))
+        win.addView(scroll, LinearLayout.LayoutParams(0, fill, 1f).also { it.marginStart = px(14f) })
+
+        dialog.setContentView(root)
+        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        dialog.setOnDismissListener { pages.stop() }
+        dialog.show()
+        dialog.window?.setLayout(fill, fill)
+        open(0)
+        items[0].requestFocus()
+    }
+
+    // Opens a section: its item turns yellow and its page is drawn.
+    private fun open(i: Int) {
+        if (i == at) return
+        at = i
+        for ((k, item) in items.withIndex()) {
+            val on = k == i
+            focusable(item, shape(if (on) "#FFD400" else "#0FFFFFFF", 14f, if (on) "#FFD400" else "#1AFFFFFF"),
+                shape(if (on) "#FFD400" else "#33FFFFFF", 14f, "#FFFFFF", 2.5f))
+            val sign = item.getChildAt(0) as ImageView
+            (sign.drawable as Sign).color = Color.parseColor(if (on) "#0A1A44" else "#FFE066")
+            sign.invalidate()
+            (item.getChildAt(1) as TextView).setTextColor(Color.parseColor(if (on) "#0A1A44" else "#FFFFFF"))
+        }
+        pages.stop()
+        page.removeAllViews()
+        title(sections[i].second)
+        when (i) {
+            0 -> account()
+            1 -> player()
+            2 -> look()
+            3 -> pages.lock()
+            4 -> pages.network()
+            5 -> pages.update()
+            6 -> pages.contact()
+            else -> pages.about()
+        }
+    }
+
+    internal fun again() {
+        val i = at
+        at = -1
+        open(i)
+    }
+
+    private fun account() {
         val code = prefs.getString("code", "") ?: ""
         val expires = (if (code.isEmpty()) null else prefs.getString("expires", null)) ?: ""
         val days = daysLeft(expires, System.currentTimeMillis())
-        var state = "—"
-        var color = "#FFFFFF"
-        var until = ""
-        if (expires == "none") {
-            state = a.getString(R.string.set_no_expiry)
-            color = "#2ED47A"
-        } else if (days != null) {
-            state = when {
-                days < 0 -> a.getString(R.string.set_expired)
-                days == 0 -> a.getString(R.string.set_ends_today)
-                else -> a.getString(R.string.set_days_left, days)
-            }
-            color = if (days <= 7) "#FF4D4D" else if (days <= 30) "#FFD400" else "#2ED47A"
-            until = a.getString(
-                R.string.set_until,
-                expires.substring(8, 10) + "/" + expires.substring(5, 7) + "/" + expires.substring(0, 4)
-            )
+        val color = when {
+            expires == "none" -> "#2EE59D"
+            days == null -> "#CFD8EE"
+            days <= 7 -> "#FF4D6D"
+            days <= 30 -> "#FFD400"
+            else -> "#2EE59D"
         }
+        val left = card()
+        left.orientation = LinearLayout.HORIZONTAL
+        left.gravity = Gravity.CENTER_VERTICAL
+        val ring = FrameLayout(a)
+        val rd = Ring(dp, color)
+        rd.part = if (expires == "none") 1f else ((days ?: 0) / 365f)
+        ring.background = rd
+        val inner = LinearLayout(a)
+        inner.orientation = LinearLayout.VERTICAL
+        inner.gravity = Gravity.CENTER
+        val big1 = when {
+            expires == "none" -> "∞"
+            days == null -> "—"
+            days < 0 -> "٠"
+            else -> kurdishDigits(days.toString())
+        }
+        inner.addView(text(big1, 32f, color, true))
+        inner.addView(text(if (days != null && days < 0) "بەسەرچووە" else "ڕۆژ ماوە", 13f, "#CFD8EE"))
+        ring.addView(inner, FrameLayout.LayoutParams(wrap, wrap, Gravity.CENTER))
+        left.addView(ring, LinearLayout.LayoutParams(px(130f), px(130f)))
+        val kv = LinearLayout(a)
+        kv.orientation = LinearLayout.VERTICAL
+        fun pairKv(k: String, v: String, mono: Boolean) {
+            kv.addView(text(k, 13f, "#AAB6D3"), lp(top = 6f))
+            val t = text(v, if (mono) 19f else 17f, if (mono) "#FFD400" else "#FFFFFF", true)
+            if (mono) t.typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+            t.textDirection = View.TEXT_DIRECTION_LTR
+            kv.addView(t)
+        }
+        pairKv("کۆد", code.ifEmpty { "—" }, true)
+        val until = if (expires.length == 10) expires.substring(8, 10) + "/" + expires.substring(5, 7) + "/" + expires.substring(0, 4)
+        else if (expires == "none") "بێ بەسەرچوون" else "—"
+        pairKv("بەسەرچوون", until, false)
+        left.addView(kv, LinearLayout.LayoutParams(wrap, wrap).also { it.marginStart = px(18f) })
 
-        box.addView(text(a.getString(R.string.set_expiry), 14f, "#CCFFFFFF"), LinearLayout.LayoutParams(fill, wrap))
-        val stateAt = LinearLayout.LayoutParams(fill, wrap)
-        stateAt.topMargin = px(2)
-        box.addView(text(state, 24f, color, true), stateAt)
-        if (until.isNotEmpty()) box.addView(text(until, 16f, "#FFFFFF"), LinearLayout.LayoutParams(fill, wrap))
-        if (code.isNotEmpty()) {
-            val line = LinearLayout(a)
-            line.orientation = LinearLayout.HORIZONTAL
-            line.setGravity(Gravity.CENTER_VERTICAL)
-            line.addView(text(a.getString(R.string.set_code), 14f, "#CCFFFFFF"), LinearLayout.LayoutParams(wrap, wrap))
-            val value = text(code, 15f, "#FFE066", true)
-            value.typeface = Typeface.MONOSPACE
-            value.textDirection = View.TEXT_DIRECTION_LTR
-            val valueAt = LinearLayout.LayoutParams(wrap, wrap)
-            valueAt.marginStart = px(8)
-            line.addView(value, valueAt)
-            val lineAt = LinearLayout.LayoutParams(fill, wrap)
-            lineAt.topMargin = px(8)
-            box.addView(line, lineAt)
-        }
-        return box
+        val right = LinearLayout(a)
+        right.orientation = LinearLayout.VERTICAL
+        val dev = card()
+        dev.addView(text("ئەم ئامێرە", 13f, "#AAB6D3"))
+        val tag = text(Access.deviceTag(a), 17f, "#FFD400", true)
+        tag.typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+        dev.addView(tag)
+        dev.addView(text(Build.MANUFACTURER + " " + Build.MODEL + " · Android " + Build.VERSION.RELEASE, 13f, "#CFD8EE"))
+        right.addView(dev, lp())
+        right.addView(button("نوێکردنەوەی لیستی کەناڵەکان", 'y') { dialog.dismiss(); onRefresh() }, lp(top = 8f))
+        right.addView(button("گۆڕینی کۆدی چالاککردن") { dialog.dismiss(); onCode() }, lp(top = 8f))
+        right.addView(button("گەڕاندنەوەی ڕیزبەندی کەناڵەکان") { dialog.dismiss(); onResetOrder() }, lp(top = 8f))
+        add(pair(left, right), 12f)
     }
 
-    // One line of the window: a label, a value at its end when there is one, and what a press does.
-    // The remote's focus is shown by the same glass as the rows of the channel list.
-    private fun row(label: String, value: View?, onClick: () -> Unit): LinearLayout {
-        val r = LinearLayout(a)
-        r.orientation = LinearLayout.HORIZONTAL
-        r.setGravity(Gravity.CENTER_VERTICAL)
-        r.setBackgroundResource(R.drawable.glass_row)
-        r.isFocusable = true
-        r.isClickable = true
-        r.minimumHeight = px(42)
-        r.setPadding(px(14), px(4), px(14), px(4))
-        r.addView(text(label, 17f, "#FFFFFF"), LinearLayout.LayoutParams(0, wrap, 1f))
-        if (value != null) {
-            val at = LinearLayout.LayoutParams(wrap, wrap)
-            at.marginStart = px(10)
-            r.addView(value, at)
-        }
-        r.setOnClickListener { onClick() }
-        return r
+    // A choice kept as a word in Settings: "keys" are the words kept, "names" what is shown.
+    private fun choice(label: String, key: String, keys: List<String>, names: List<String>, start: String) =
+        add(option(label, names, keys.indexOf(prefs.getString(key, start) ?: start).coerceAtLeast(0)) {
+            prefs.edit().putString(key, keys[it]).apply()
+            onLook()
+        }, 8f)
+
+    private fun yesNo(label: String, key: String, start: Boolean) =
+        add(option(label, listOf("نەخێر", "بەڵێ"), if (prefs.getBoolean(key, start)) 1 else 0) {
+            prefs.edit().putBoolean(key, it == 1).apply()
+            onLook()
+        }, 8f)
+
+    private fun player() {
+        choice("قەبارەی وێنە", "zoom", listOf("fit", "fill", "zoom"), listOf("Fit", "Fill", "Zoom"), "fit")
+        choice("Buffer (بۆ ئینتەرنێتی لاواز گەورەتری بکە)", "buffer", listOf("low", "normal", "high"), listOf("کەم", "ئاسایی", "زۆر"), "normal")
+        yesNo("کردنەوەی دوایین کەناڵ لە کاتی کردنەوەی ئەپ", "resume", true)
+        choice("دەنگی بنەڕەت (بۆ کەناڵی چەند دەنگ)", "lang", listOf("", "ku", "ar", "en"), listOf("خۆکار", "کوردی", "عەرەبی", "ئینگلیزی"), "")
+        note("گۆڕینی Buffer دوای داخستن و کردنەوەی ئەپەکە کار دەکات.")
+    }
+
+    private fun look() {
+        choice("شێوەی Resolution لەسەر کارتی کەناڵ", "res_style", listOf("p", "name"), listOf("1080p", "FHD 1080p"), "p")
+        choice("ماوەی دەرکەوتنی کارتی کەناڵ", "info_s", listOf("3", "5", "8"), listOf("٣ چرکە", "٥ چرکە", "٨ چرکە"), "5")
+        yesNo("کاتژمێری ١٢ کاتژمێری", "clock12", false)
+        yesNo("بەرنامەکان (EPG) لەسەر کارتی کەناڵ", "epg_on", true)
+    }
+
+    companion object {
+        // How long the channel card stays, as chosen in Settings (milliseconds).
+        fun infoMs(c: Context): Long = (c.getSharedPreferences("kurdtv", Context.MODE_PRIVATE).getString("info_s", "5")?.toLongOrNull() ?: 5L) * 1000
     }
 }
