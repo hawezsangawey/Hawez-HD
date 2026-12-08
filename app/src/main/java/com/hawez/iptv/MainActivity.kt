@@ -5,28 +5,13 @@ import android.os.Bundle
 import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
+import android.widget.EditText
 import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import java.io.File
-
-// While a channel fills the screen, which way a key of the remote steps through the list: as on a receiver,
-// Up and CH+ go to the next channel (+1), Down and CH- to the one before (-1). Other keys do not step (0).
-fun zapStep(key: Int): Int = when (key) {
-    KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_CHANNEL_UP -> 1
-    KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_CHANNEL_DOWN -> -1
-    else -> 0
-}
-
-// Where a channel stands in a list (-1 when it is not there): by the very entry when the list holds it,
-// else by its link. A channel may be listed twice, in two groups; the link alone would always find the first.
-fun placeIn(list: List<Channel>, c: Channel?): Int {
-    if (c == null) return -1
-    val i = list.indexOfFirst { it === c }
-    return if (i >= 0) i else list.indexOfFirst { it.url == c.url }
-}
 
 // The channel list side of the screen. The video side is in PlayerScreen.kt.
 class MainActivity : PlayerScreen() {
@@ -53,11 +38,12 @@ class MainActivity : PlayerScreen() {
     private var groups: List<String> = emptyList()
     private var shown: List<Channel> = emptyList()
     private var gi = 0
-    // The search field over the list, and what is typed in it (SearchBar.kt).
     private lateinit var search: SearchBar
     private var query = ""
-    // The sound's line at the top of the picture, for Left and Right of the remote (VolumeBar.kt).
+    // The sound's line (VolumeBar.kt); the number keys, LAST and the sound key (Remote.kt).
     private val volume by lazy { VolumeBar(this) }
+    private var prev: Channel? = null
+    private val remote by lazy { Remote(this, { shown }, { playChannel(it) }, { prev?.let { playChannel(it) } }, { TrackMenu.show(this, player) }) }
     private val cacheFile by lazy { File(filesDir, "playlist.m3u") }
     private val orderFile by lazy { File(filesDir, "order.txt") }
 
@@ -85,11 +71,11 @@ class MainActivity : PlayerScreen() {
         recycler.layoutManager = LinearLayoutManager(this)
         recycler.itemAnimator = null
         recycler.adapter = adapter
+        adapter.onLong = { fav(it) }
         search = SearchBar(this, recycler, { query = it; showFound() }) {
             recycler.post { recycler.findViewHolderForAdapterPosition(0)?.itemView?.requestFocus() }
         }
 
-        // Kurdish writing takes the app's own font, here and in each row of the list.
         Fonts.watch(findViewById(android.R.id.content))
         recycler.addOnChildAttachStateChangeListener(object : RecyclerView.OnChildAttachStateChangeListener {
             override fun onChildViewAttachedToWindow(view: View) = Fonts.watch(view)
@@ -107,7 +93,7 @@ class MainActivity : PlayerScreen() {
                 if (editMode) exitEdit()
                 else if (query.isNotEmpty()) endSearch()
                 else if (!fullscreen && playing != null) setFullscreen(true)
-                else finish()
+                else if (ExitGuard.press(this@MainActivity)) finish()
             }
         })
 
@@ -127,7 +113,6 @@ class MainActivity : PlayerScreen() {
 
     override fun onPlayerReady() = autoPlay()
 
-    // The list's S and Q bars show what the network reading says.
     override fun onMeters(s: Int, q: Int) {
         barS.progress = s
         barQ.progress = q
@@ -148,6 +133,7 @@ class MainActivity : PlayerScreen() {
                 KeyEvent.KEYCODE_PROG_YELLOW -> { toggleEdit(); return true }
                 KeyEvent.KEYCODE_PROG_BLUE -> { onBlue(); return true }
             }
+            if (!editMode && currentFocus !is EditText && remote.key(e)) return true
             if (fullscreen) {
                 val d = zapStep(e.keyCode)
                 if (d != 0) { step(d); return true }
@@ -155,6 +141,7 @@ class MainActivity : PlayerScreen() {
                     KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> { setFullscreen(false); return true }
                     KeyEvent.KEYCODE_DPAD_LEFT -> { volume.step(-1); return true }
                     KeyEvent.KEYCODE_DPAD_RIGHT -> { volume.step(1); return true }
+                    KeyEvent.KEYCODE_MENU -> { TrackMenu.show(this, player); return true }
                 }
             } else if (editMode) {
                 when (e.keyCode) {
@@ -189,7 +176,6 @@ class MainActivity : PlayerScreen() {
         return code.isNotEmpty() || direct.isNotEmpty()
     }
 
-    // The code screen, with what the server said of the last code.
     private fun askCode(error: String = "") {
         if (isFinishing || isDestroyed) return
         if (fullscreen) setFullscreen(false)
@@ -205,17 +191,14 @@ class MainActivity : PlayerScreen() {
         }.show()
     }
 
-    // Red: Category (in edit mode: move up)
     private fun onRed() {
         if (editMode) moveSelected(-1) else showPackages()
     }
 
-    // Green: Radio & TV (in edit mode: move down)
     private fun onGreen() {
         if (editMode) moveSelected(1) else toggleRadio()
     }
 
-    // Blue: Settings (in edit mode: clear the selection)
     private fun onBlue() {
         if (editMode) clearSelection() else showSettings()
     }
@@ -230,7 +213,7 @@ class MainActivity : PlayerScreen() {
     private fun showPackages() {
         if (groups.isEmpty()) return
         val perGroup = all.groupingBy { it.group }.eachCount()
-        val counts = groups.mapIndexed { i, g -> if (i == 0) all.size else perGroup[g] ?: 0 }
+        val counts = groups.mapIndexed { i, g -> if (i == 0) all.size else Lists.pick(this, all, g)?.size ?: perGroup[g] ?: 0 }
         val mode = getString(if (radioMode) R.string.mode_radio else R.string.mode_tv)
         CategoryScreen(this, groups, counts, gi, mode) { which ->
             if (editMode) exitEdit()
@@ -241,7 +224,7 @@ class MainActivity : PlayerScreen() {
     }
 
     private fun showSettings() {
-        SettingsScreen(this, prefs(), { load() }, { askCode() }, { resetOrder() }, { applySettings() }, { master.map { it.group }.distinct() }).show()
+        SettingsScreen(this, prefs(), { load() }, { askCode() }, { resetOrder() }, { applySettings(); regroup() }, { master.map { it.group }.distinct() }).show()
     }
 
     private fun toggleRadio() {
@@ -312,7 +295,6 @@ class MainActivity : PlayerScreen() {
         shown = computeShown()
         adapter.reorder(shown)
 
-        // Keep the moving channels in view.
         val anchor = if (focused != null && focused.url in selected) focused
         else if (d < 0) shown.firstOrNull { it.url in selected }
         else shown.lastOrNull { it.url in selected }
@@ -339,18 +321,17 @@ class MainActivity : PlayerScreen() {
         val code = prefs().getString("code", "") ?: ""
         val direct = prefs().getString("url", "") ?: ""
         if (code.isEmpty() && direct.isEmpty()) return
-        toast(getString(R.string.loading))
         Thread {
             try {
                 val playlistUrl = if (code.isNotEmpty()) Access.resolve(this, code) else direct
                 val text = Access.fetch(playlistUrl)
-                // When the code ends: kept for the Settings window.
                 prefs().edit().putString("expires", Access.expires).apply()
                 cacheFile.writeText(text)
                 val parsed = M3u.parse(text, getString(R.string.other_group))
                 runOnUiThread {
                     setData(parsed)
-                    toast(getString(R.string.loaded, parsed.size))
+                    AutoStart.offer(this)
+                    Expiry.check(this)
                 }
             } catch (e: CodeException) {
                 runOnUiThread {
@@ -359,7 +340,6 @@ class MainActivity : PlayerScreen() {
                     player?.stop()
                     adapter.setPlaying(null)
                     setData(emptyList())
-                    // Back to the activation screen, with what the server said.
                     askCode(e.message ?: getString(R.string.code_invalid))
                 }
             } catch (e: Exception) {
@@ -374,7 +354,6 @@ class MainActivity : PlayerScreen() {
     private fun setData(ch: List<Channel>) {
         original = ch
         master = ChannelOrder.apply(orderFile, ch)
-        // The channel on air takes its details from the new list.
         playing?.let { old ->
             val now = ch.firstOrNull { it.url == old.url }
             if (now != null && now != old) {
@@ -384,27 +363,25 @@ class MainActivity : PlayerScreen() {
         }
         rebuild()
         if (ch.isEmpty() && fullscreen) setFullscreen(false)
-        // The programme guide that the list names, read in the background (Epg.kt).
         Epg.load(M3u.epgUrl, ch)
     }
 
     private fun rebuild() {
         all = master.filter { isRadio(it) == radioMode }
+        adapter.favs = Lists.favs(this)
         groups = listOf(getString(if (radioMode) R.string.all_radios else R.string.all_channels)) +
-            all.map { it.group }.distinct()
+            Lists.extra(this, all) + all.map { it.group }.distinct()
         gi = 0
         applyGroup()
     }
 
-    // The channels on screen: those of the open category, or, while something is typed in the search field,
-    // every channel (of TV or radio) whose name holds it.
+    // The open category, or every channel whose name holds what is searched.
     private fun computeShown(): List<Channel> = when {
         query.isNotEmpty() -> all.filter { found(it.name, query) }
         gi == 0 -> all
-        else -> all.filter { it.group == groups[gi] }
+        else -> Lists.pick(this, all, groups[gi]) ?: all.filter { it.group == groups[gi] }
     }
 
-    // A letter was typed or taken away: the list shows what is found, and the field says how many.
     private fun showFound() {
         if (editMode) exitEdit()
         shown = computeShown()
@@ -414,13 +391,31 @@ class MainActivity : PlayerScreen() {
         if (shown.isNotEmpty()) updateFooter(0) else tvInfo.text = ""
     }
 
-    // Empties the search field and shows the open category again.
     private fun endSearch() {
         if (query.isEmpty()) return
         query = ""
         search.clear(false)
         search.hideKeyboard()
         showFound()
+    }
+
+    // A long press of OK: the channel becomes a favourite, or stops being one.
+    private fun fav(pos: Int) {
+        val c = shown.getOrNull(pos) ?: return
+        if (editMode) return
+        toast(if (Lists.toggleFav(this, c.url)) "★ زیادکرا بۆ دڵخوازەکان" else "لە دڵخوازەکان لابرا")
+        regroup()
+    }
+
+    // The special groups again, staying in the open category when it is still there.
+    private fun regroup() {
+        if (groups.isEmpty()) return
+        adapter.favs = Lists.favs(this)
+        val cur = groups[gi]
+        groups = listOf(groups[0]) + Lists.extra(this, all) + all.map { it.group }.distinct()
+        val i = groups.indexOf(cur)
+        gi = if (i < 0) 0 else i
+        if (i < 0 || cur == Lists.FAV) applyGroup() else adapter.refresh()
     }
 
     private fun changeGroup(d: Int) {
@@ -457,13 +452,14 @@ class MainActivity : PlayerScreen() {
         if (c != null) playChannel(c)
     }
 
-    // The place of a channel in the list on screen (0 when it is not there).
     private fun placeOf(c: Channel): Int = placeIn(shown, c).let { if (it < 0) 0 else it }
 
     private fun playChannel(c: Channel) {
         if (!Lock.pass(this, c.group) { playChannel(c) }) return
+        if (playing != null && playing?.url != c.url) prev = playing
         playing = c
         prefs().edit().putString("last", c.url).apply()
+        Lists.played(this, c.url)
         startStream(c)
         adapter.setPlaying(c.url)
         updateRadioBox(c)
