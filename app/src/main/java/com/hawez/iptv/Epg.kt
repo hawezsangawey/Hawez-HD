@@ -59,6 +59,9 @@ object Epg {
     // What is on now and next on a channel.
     fun of(c: Channel, now: Long = System.currentTimeMillis()): Pair<Prog?, Prog?> = nowNext(byUrl[c.url], now)
 
+    // Every programme of a channel that the guide holds (an hour back to a day and a half ahead).
+    fun all(c: Channel): List<Prog> = byUrl[c.url] ?: emptyList()
+
     // Reads the guide in the background, when the list names one and it was not read lately.
     @Synchronized
     fun load(url: String, list: List<Channel>) {
