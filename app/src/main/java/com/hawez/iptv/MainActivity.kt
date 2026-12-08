@@ -89,7 +89,7 @@ class MainActivity : PlayerScreen() {
             recycler.post { recycler.findViewHolderForAdapterPosition(0)?.itemView?.requestFocus() }
         }
 
-        // Kurdish writing takes the app's own font: on this screen, and in each row of the list as it is made.
+        // Kurdish writing takes the app's own font, here and in each row of the list.
         Fonts.watch(findViewById(android.R.id.content))
         recycler.addOnChildAttachStateChangeListener(object : RecyclerView.OnChildAttachStateChangeListener {
             override fun onChildViewAttachedToWindow(view: View) = Fonts.watch(view)
@@ -117,8 +117,13 @@ class MainActivity : PlayerScreen() {
         if (cacheFile.exists()) {
             try { setData(M3u.parse(cacheFile.readText(), getString(R.string.other_group))) } catch (_: Exception) {}
         }
-        if (hasSource()) load() else askCode()
+        if (hasSource()) load() else join()
     }
+
+    // A new app makes its own code first (Join.kt); the code screen comes only when that does not work.
+    private fun join() = Join(this) { c, why ->
+        if (c == null) askCode(why) else { prefs().edit().putString("code", c).putString("url", "").apply(); load() }
+    }.show()
 
     override fun onPlayerReady() = autoPlay()
 
@@ -184,7 +189,7 @@ class MainActivity : PlayerScreen() {
         return code.isNotEmpty() || direct.isNotEmpty()
     }
 
-    // Opens the activation screen. "error" is what the server said about the last code, when it refused one.
+    // The code screen, with what the server said of the last code.
     private fun askCode(error: String = "") {
         if (isFinishing || isDestroyed) return
         if (fullscreen) setFullscreen(false)
@@ -369,7 +374,7 @@ class MainActivity : PlayerScreen() {
     private fun setData(ch: List<Channel>) {
         original = ch
         master = ChannelOrder.apply(orderFile, ch)
-        // The channel on air takes its new details from the new list (for one, its logo over the picture).
+        // The channel on air takes its details from the new list.
         playing?.let { old ->
             val now = ch.firstOrNull { it.url == old.url }
             if (now != null && now != old) {
