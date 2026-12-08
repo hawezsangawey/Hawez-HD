@@ -88,6 +88,9 @@ class ChannelAdapter(
     private var items = listOf<Channel>()
     private var playingUrl: String? = null
 
+    // What is typed in the search field: drawn yellow in the names (SearchBar.kt).
+    var hit = ""
+
     class VH(v: View) : RecyclerView.ViewHolder(v) {
         val num: TextView = v.findViewById(R.id.num)
         val logo: ImageView = v.findViewById(R.id.logo)
@@ -122,7 +125,7 @@ class ChannelAdapter(
         val c = items[pos]
         val isSelected = c.url in selected
         h.num.text = if (isSelected) "✓" else String.format(Locale.US, "%04d", pos + 1)
-        h.name.text = c.name
+        h.name.text = marked(c.name, hit)
         h.name.setTextColor(
             when {
                 isSelected -> Color.parseColor("#7CFFB2")
