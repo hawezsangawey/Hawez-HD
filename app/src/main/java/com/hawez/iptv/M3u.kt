@@ -17,7 +17,10 @@ data class Channel(
     val agent: String = "",
     val referer: String = "",
     // The channel's name in the programme guide (tvg-id), when the list gives one (Epg.kt).
-    val tid: String = ""
+    val tid: String = "",
+    // Its DRM (Drm.kt): "clearkey" or "widevine", and the keys (KID:KEY) or the licence server's address.
+    val drm: String = "",
+    val lic: String = ""
 )
 
 object Store {
@@ -46,7 +49,9 @@ object M3u {
     // The admin panel writes them; a list made elsewhere may have them too.
     private val optRe = Regex("^#EXTVLCOPT:http-(user-agent|referr?er)=(.*)$", RegexOption.IGNORE_CASE)
     // The same, written after the link itself: link|User-Agent=...&Referer=...
-    private val tailRe = Regex("^(.+?)\\|((?:user-agent|referr?er)=.*)$", RegexOption.IGNORE_CASE)
+    private val tailRe = Regex("^(.+?)\\|((?:user-agent|referr?er|drmscheme|drmlicense)=.*)$", RegexOption.IGNORE_CASE)
+    // A channel's DRM, the way Kodi writes it (Drm.kt).
+    private const val PROP = "#KODIPROP:inputstream.adaptive."
 
     // The picture shown behind radio stations. It comes from the list's
     // "#HAWEZ-RADIO-BG:" line, which the admin panel writes. Empty = no picture.
@@ -79,6 +84,11 @@ object M3u {
         var bg = ""
         var guide = ""
         var tid = ""
+        var drm = ""
+        var lic = ""
+        // Many lists write the DRM lines before the #EXTINF line of their channel: they wait for it here.
+        var waitDrm = ""
+        var waitLic = ""
         var reach = emptyMap<String, String>()
         for (raw in text.lineSequence()) {
             val s = raw.trim()
@@ -105,6 +115,15 @@ object M3u {
                 alts = ArrayList()
                 agent = ""
                 referer = ""
+                drm = waitDrm
+                lic = waitLic
+                waitDrm = ""
+                waitLic = ""
+            } else if (s.startsWith(PROP, ignoreCase = true)) {
+                val k = s.substring(PROP.length).substringBefore("=").trim().lowercase()
+                val v = s.substringAfter("=", "").trim()
+                if (k == "license_type") { if (name != null) drm = drmKind(v) else waitDrm = drmKind(v) }
+                else if (k == "license_key") { if (name != null) lic = v else waitLic = v }
             } else if (s.startsWith(ALT)) {
                 val u = s.substring(ALT.length).trim()
                 if (name != null && u.isNotEmpty()) alts.add(u)
@@ -122,10 +141,15 @@ object M3u {
                     for (part in tail.groupValues[2].split("&")) {
                         val key = part.substringBefore("=").trim().lowercase()
                         val v = decode(part.substringAfter("=", "")).trim()
-                        if (key == "user-agent") agent = v else if (key == "referer" || key == "referrer") referer = v
+                        when (key) {
+                            "user-agent" -> agent = v
+                            "referer", "referrer" -> referer = v
+                            "drmscheme" -> drm = drmKind(v)
+                            "drmlicense" -> lic = v
+                        }
                     }
                 }
-                out.add(Channel(name, link, logo, group.ifEmpty { defaultGroup }, radio, mark, pos, size, alts, agent, referer, tid))
+                out.add(Channel(name, link, logo, group.ifEmpty { defaultGroup }, radio, mark, pos, size, alts, agent, referer, tid, drm, lic))
                 name = null
             }
         }
