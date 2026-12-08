@@ -22,7 +22,6 @@ import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
-import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.PlayerView
@@ -248,7 +247,7 @@ abstract class PlayerScreen : AppCompatActivity() {
                 // A channel with backup links moves on to the next one. When none is left the notice comes,
                 // and the links are tried again from time to time until the channel is back.
                 val played = if (readyAt == 0L) 0L else SystemClock.elapsedRealtime() - readyAt
-                if (turn.next(played)) playLink() else down.show(reason(error))
+                if (turn.next(played)) playLink() else down.show()
             }
 
             override fun onPlaybackStateChanged(state: Int) {
@@ -307,23 +306,6 @@ abstract class PlayerScreen : AppCompatActivity() {
             prepare()
             playWhenReady = true
         }
-    }
-
-    // Why a channel would not play, in a few words under the notice: what went wrong (with the answer of the
-    // channel's server, when it gave one) and the browser name the server was told.
-    private fun reason(e: PlaybackException): String {
-        var why = e.errorCodeName.removePrefix("ERROR_CODE_")
-        var c: Throwable? = e.cause
-        while (c != null) {
-            if (c is HttpDataSource.InvalidResponseCodeException) {
-                why += " • HTTP " + c.responseCode
-                break
-            }
-            if (c.cause == null) why += " • " + c.javaClass.simpleName
-            c = c.cause
-        }
-        val agent = playing?.agent ?: ""
-        return why + "\nUA: " + (if (agent.isEmpty()) AGENT else agent.take(60))
     }
 
     protected fun updateRadioBox(c: Channel) {
