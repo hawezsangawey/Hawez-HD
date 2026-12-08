@@ -9,6 +9,7 @@ import android.media.MediaDrm
 import android.os.Build
 import android.provider.Settings
 import org.json.JSONObject
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
@@ -39,13 +40,21 @@ object Access {
 
     // Builds the address that asks the server for the list with this code on this device. The server is also
     // told what the device is: only a code allowed for it works on a mobile one, and the admin page shows it.
+    // And it is told which build of the app asks ("v"), so that it can tell the builds apart.
     fun resolve(ctx: Context, code: String): String {
+        // The list is not asked for while a VPN, a proxy or a capture app is there (Guard.kt): the screen says why.
+        if (Guard.found(ctx) != null) throw IOException("guard")
         api = ctx.getString(R.string.api_url).trimEnd('/')
         refused = ctx.getString(R.string.code_invalid)
         val model = (Build.MANUFACTURER + " " + Build.MODEL).trim().take(40)
         return api + "/list?code=" + URLEncoder.encode(code.trim(), "UTF-8") + "&device=" + deviceKey(ctx) +
-            "&kind=" + kind(ctx) + "&model=" + URLEncoder.encode(model, "UTF-8")
+            "&kind=" + kind(ctx) + "&model=" + URLEncoder.encode(model, "UTF-8") + "&v=" + build(ctx)
     }
+
+    // The number of this build of the app (0 if the device does not say).
+    @Suppress("DEPRECATION")
+    private fun build(ctx: Context): Int =
+        try { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionCode } catch (_: Exception) { 0 }
 
     // What this device is, from what it says of itself. If it cannot be asked, it counts as a television.
     private fun kind(ctx: Context): String = try {
