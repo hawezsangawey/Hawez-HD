@@ -353,10 +353,11 @@ class SettingsScreen(
             onLook()
         }, 8f)
 
-    private fun yesNo(label: String, key: String, start: Boolean) =
+    private fun yesNo(label: String, key: String, start: Boolean, then: (Boolean) -> Unit = {}) =
         add(option(label, listOf("نەخێر", "بەڵێ"), if (prefs.getBoolean(key, start)) 1 else 0) {
             prefs.edit().putBoolean(key, it == 1).apply()
             onLook()
+            then(it == 1)
         }, 8f)
 
     private fun player() {
@@ -372,6 +373,10 @@ class SettingsScreen(
         choice("ماوەی دەرکەوتنی کارتی کەناڵ", "info_s", listOf("3", "5", "8"), listOf("٣ چرکە", "٥ چرکە", "٨ چرکە"), "5")
         yesNo("کاتژمێری ١٢ کاتژمێری", "clock12", false)
         yesNo("بەرنامەکان (EPG) لەسەر کارتی کەناڵ", "epg_on", true)
+        yesNo("کردنەوەی خۆکار لە کاتی هەڵکردنی تەلەفیزیۆن", "autostart", true) { if (it) AutoStart.offer(a, true) }
+        yesNo("دوو جار Back بۆ دەرچوون لە ئەپ", "dback", true)
+        yesNo("پۆلی دوایین سەیرکراوەکان", "recent_on", true)
+        note("دڵخواز: لەسەر کەناڵێک OK دابگرە و بەری مەدە. ژمارەی کەناڵ بە دوگمەی ژمارەکان، 0 بۆ کەناڵی پێشوو.")
     }
 
     companion object {
