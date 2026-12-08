@@ -5,10 +5,6 @@ import android.content.Context
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
-import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
-import android.net.wifi.WifiManager
-import android.os.Build
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.TextUtils
@@ -41,6 +37,7 @@ class InfoCard(private val a: Activity, private val box: LinearLayout) {
     // A television has room for larger writing and more facts than a phone.
     private val big = minOf(a.resources.displayMetrics.widthPixels, a.resources.displayMetrics.heightPixels) / dp >= 480
     private val wrap = ViewGroup.LayoutParams.WRAP_CONTENT
+    private val prefs = a.getSharedPreferences("kurdtv", Context.MODE_PRIVATE)
 
     private val num: TextView
     private val logo: ImageView
@@ -339,18 +336,21 @@ class InfoCard(private val a: Activity, private val box: LinearLayout) {
 
     private fun tick() {
         val now = System.currentTimeMillis()
-        clock.text = SimpleDateFormat("HH:mm", Locale.US).format(Date(now))
+        // The clock in 24 hours, or in 12 when Settings says so.
+        val twelve = prefs.getBoolean("clock12", false)
+        clock.text = SimpleDateFormat(if (twelve) "h:mm" else "HH:mm", Locale.US).format(Date(now))
         val cal = Calendar.getInstance()
         set(date, if (big) DAYS[cal.get(Calendar.DAY_OF_WEEK) - 1] + " " + kurdishDigits(SimpleDateFormat("d/M", Locale.US).format(Date(now))) else "")
         network()
         val c = channel
-        val (on, next) = if (c == null) Pair(null, null) else Epg.of(c, now)
+        // The guide's row can be turned off in Settings.
+        val (on, next) = if (c == null || !prefs.getBoolean("epg_on", true)) Pair(null, null) else Epg.of(c, now)
         if (on == null && next == null) {
             showGuide(false)
             return
         }
         showGuide(true)
-        val hm = SimpleDateFormat("HH:mm", Locale.US)
+        val hm = SimpleDateFormat(if (twelve) "h:mm" else "HH:mm", Locale.US)
         if (on != null) {
             nowTime.text = hm.format(Date(on.start))
             set(nowTitle, on.title)
@@ -372,41 +372,9 @@ class InfoCard(private val a: Activity, private val box: LinearLayout) {
     }
 
     // Which network the device is on, its sign, and how strong the signal is.
-    @Suppress("DEPRECATION")
     private fun network() {
-        val app = a.applicationContext
-        var kind = 0
-        try {
-            val cm = app.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-            if (Build.VERSION.SDK_INT >= 23) {
-                val caps = cm.getNetworkCapabilities(cm.activeNetwork)
-                kind = when {
-                    caps == null -> 0
-                    caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> 2
-                    caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> 1
-                    caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> 3
-                    else -> 2
-                }
-            } else {
-                kind = when (cm.activeNetworkInfo?.type) {
-                    null -> 0
-                    ConnectivityManager.TYPE_WIFI -> 1
-                    ConnectivityManager.TYPE_MOBILE -> 3
-                    else -> 2
-                }
-            }
-        } catch (_: Exception) {}
+        val kind = netKind(a)
         netIcon.kind = kind
-        val pct = Meters.signal(a)
-        netText.text = when (kind) {
-            1 -> {
-                val f = try { (app.getSystemService(Context.WIFI_SERVICE) as WifiManager).connectionInfo.frequency } catch (_: Exception) { 0 }
-                val band = if (!big) "" else if (f > 4900) " 5GHz" else if (f > 2000) " 2.4GHz" else ""
-                "Wi-Fi$band · $pct%"
-            }
-            2 -> "Ethernet"
-            3 -> "Mobile · $pct%"
-            else -> "—"
-        }
+        netText.text = netWords(a, kind, big)
     }
 }
