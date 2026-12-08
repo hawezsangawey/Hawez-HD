@@ -58,4 +58,9 @@
     <string name="update_loading">داگرتن… %d%%</string>
     <string name="update_wait">تکایە چاوەڕێ بکە…</string>
     <string name="update_failed">نەتوانرا نوێ بکرێتەوە، دووبارە هەوڵ بدەوە</string>
+    <string name="guard_title">بینەری بەڕێز</string>
+    <string name="guard_vpn">ئەم خزمەتگوزارییە لەگەڵ VPN کار ناکات، تکایە VPN بکوژێنەرەوە</string>
+    <string name="guard_proxy">ئەم خزمەتگوزارییە لەگەڵ پرۆکسی کار ناکات، تکایە پرۆکسی لە ڕێکخستنی تۆڕەکەت لاببە</string>
+    <string name="guard_tool">ئەپی %s لەسەر ئەم ئامێرە ڕێگە پێنەدراوە، تکایە بیسڕەوە</string>
+    <string name="guard_note">دوای ئەوە پەخش خۆکارانە دەست پێ دەکاتەوە</string>
 </resources>
