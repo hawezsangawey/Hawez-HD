@@ -116,6 +116,8 @@ abstract class PlayerScreen : AppCompatActivity() {
     private lateinit var videoBox: ViewGroup
     private lateinit var markView: ImageView
     private lateinit var down: DownNotice
+    // Stands in the way while a VPN, a proxy or a capture app is found on the device (Guard.kt).
+    private val guard by lazy { GuardNotice(this) { down.hide(); player?.stop() } }
     private var marked: Channel? = null
     private var turn = LinkTurn(emptyList())
     private var readyAt = 0L
@@ -133,6 +135,8 @@ abstract class PlayerScreen : AppCompatActivity() {
     // The S and Q bars follow the network: they are read again every two seconds while the screen is on.
     private val readMeters = object : Runnable {
         override fun run() {
+            // Looked for again here, since it can come while a channel plays.
+            guard.stops()
             val s = Meters.signal(this@PlayerScreen)
             var q = Meters.quality(this@PlayerScreen, s)
             // A stream that arrives at its own pace (radio, a plain link) cannot show how fast the line is:
@@ -259,6 +263,7 @@ abstract class PlayerScreen : AppCompatActivity() {
         })
         playerView.player = p
         player = p
+        guard.start()
         val c = playing
         if (c != null) startStream(c) else onPlayerReady()
         infoBar.removeCallbacks(readMeters)
@@ -268,6 +273,7 @@ abstract class PlayerScreen : AppCompatActivity() {
     override fun onStop() {
         super.onStop()
         infoBar.removeCallbacks(readMeters)
+        guard.close()
         down.pause()
         playerView.player = null
         player?.release()
@@ -281,6 +287,8 @@ abstract class PlayerScreen : AppCompatActivity() {
     }
 
     private fun playLink() {
+        // No link is given to the player while the traffic of this device can be watched; the notice says why.
+        if (guard.stops()) return
         readyAt = 0L
         picture = null
         showResolution()
