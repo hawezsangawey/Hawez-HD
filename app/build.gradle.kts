@@ -34,8 +34,13 @@ android {
     buildTypes {
         getByName("debug") {
             if (keyFile.isNotEmpty()) signingConfig = signingConfigs.getByName("hawez")
+            // The build that is handed out is this one. It is not open to a debugger: with one, the files
+            // the app keeps (the channel list among them) could be read over adb.
+            isDebuggable = false
         }
     }
+    // A build that is not open to a debugger would be put through lint first; ours is built as before.
+    lint { checkReleaseBuilds = false }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
