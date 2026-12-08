@@ -56,6 +56,8 @@ class MainActivity : PlayerScreen() {
     // The search field over the list, and what is typed in it (SearchBar.kt).
     private lateinit var search: SearchBar
     private var query = ""
+    // The sound's line at the top of the picture, for Left and Right of the remote (VolumeBar.kt).
+    private val volume by lazy { VolumeBar(this) }
     private val cacheFile by lazy { File(filesDir, "playlist.m3u") }
     private val orderFile by lazy { File(filesDir, "order.txt") }
 
@@ -146,6 +148,8 @@ class MainActivity : PlayerScreen() {
                 if (d != 0) { step(d); return true }
                 when (e.keyCode) {
                     KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> { setFullscreen(false); return true }
+                    KeyEvent.KEYCODE_DPAD_LEFT -> { volume.step(-1); return true }
+                    KeyEvent.KEYCODE_DPAD_RIGHT -> { volume.step(1); return true }
                 }
             } else if (editMode) {
                 when (e.keyCode) {
@@ -479,6 +483,7 @@ class MainActivity : PlayerScreen() {
             playing?.let { showInfo(it, placeOf(it)) }
         } else {
             hideInfoNow()
+            volume.hideNow()
             val i = placeIn(shown, playing).let { if (it < 0) 0 else it }
             recycler.scrollToPosition(i)
             recycler.post {
