@@ -93,6 +93,9 @@ class LinkTurn(private val links: List<String>) {
     }
 }
 
+// What the channels' servers are told the player is, unless a channel names something else (M3u.kt).
+private const val AGENT = "Mozilla/5.0"
+
 // The video side of the screen: the player, the channel info bar,
 // the radio card and the watermark. MainActivity adds the channel list.
 @OptIn(UnstableApi::class)
@@ -124,6 +127,8 @@ abstract class PlayerScreen : AppCompatActivity() {
     // The size of the picture on air, once the player has told it.
     private var picture: VideoSize? = null
     protected var player: ExoPlayer? = null
+    // Makes the player's connections to the channels' servers.
+    private var http: DefaultHttpDataSource.Factory? = null
     protected var playing: Channel? = null
     private val hideInfo = Runnable {
         infoBar.animate().alpha(0f).setDuration(300).withEndAction { infoBar.visibility = View.GONE }.start()
@@ -232,7 +237,8 @@ abstract class PlayerScreen : AppCompatActivity() {
         super.onStart()
         val ds = DefaultHttpDataSource.Factory()
             .setAllowCrossProtocolRedirects(true)
-            .setUserAgent("Mozilla/5.0")
+            .setUserAgent(AGENT)
+        http = ds
         val p = ExoPlayer.Builder(this)
             .setMediaSourceFactory(DefaultMediaSourceFactory(this).setDataSourceFactory(ds))
             .build()
@@ -282,6 +288,9 @@ abstract class PlayerScreen : AppCompatActivity() {
 
     protected fun startStream(c: Channel) {
         turn = LinkTurn(listOf(c.url) + c.alts)
+        // The channel's server is told what its owner asked for, and the usual otherwise.
+        http?.setUserAgent(c.agent.ifEmpty { AGENT })
+        http?.setDefaultRequestProperties(if (c.referer.isEmpty()) emptyMap() else mapOf("Referer" to c.referer))
         down.hide()
         playLink()
     }
