@@ -11,7 +11,11 @@ data class Channel(
     val markPos: String = "",
     val markSize: String = "",
     // Backup links for the same channel, tried in turn when the link before fails.
-    val alts: List<String> = emptyList()
+    val alts: List<String> = emptyList(),
+    // What the channel's server is to be told, when its owner asks for it: the name of the browser
+    // (User-Agent) and the page the link is opened from (Referer). Empty = the app's usual ones.
+    val agent: String = "",
+    val referer: String = ""
 )
 
 object Store {
@@ -30,6 +34,11 @@ object M3u {
     private const val BG = "#HAWEZ-RADIO-BG:"
     // A backup link: a line between the channel's #EXTINF line and its own link. The admin panel writes it.
     private const val ALT = "#HAWEZ-ALT:"
+    // What to tell the channel's server: lines in the same place, written the way other players know them.
+    // The admin panel writes them; a list made elsewhere may have them too.
+    private val optRe = Regex("^#EXTVLCOPT:http-(user-agent|referr?er)=(.*)$", RegexOption.IGNORE_CASE)
+    // The same, written after the link itself: link|User-Agent=...&Referer=...
+    private val tailRe = Regex("^(.+?)\\|((?:user-agent|referr?er)=.*)$", RegexOption.IGNORE_CASE)
 
     // The picture shown behind radio stations. It comes from the list's
     // "#HAWEZ-RADIO-BG:" line, which the admin panel writes. Empty = no picture.
@@ -47,6 +56,8 @@ object M3u {
         var pos = ""
         var size = ""
         var alts = ArrayList<String>()
+        var agent = ""
+        var referer = ""
         var bg = ""
         for (raw in text.lineSequence()) {
             val s = raw.trim()
@@ -62,15 +73,37 @@ object M3u {
                 pos = posRe.find(s)?.groupValues?.get(1) ?: ""
                 size = sizeRe.find(s)?.groupValues?.get(1) ?: ""
                 alts = ArrayList()
+                agent = ""
+                referer = ""
             } else if (s.startsWith(ALT)) {
                 val u = s.substring(ALT.length).trim()
                 if (name != null && u.isNotEmpty()) alts.add(u)
-            } else if (!s.startsWith("#") && name != null) {
-                out.add(Channel(name, s, logo, group.ifEmpty { defaultGroup }, radio, mark, pos, size, alts))
+            } else if (s.startsWith("#")) {
+                val m = if (name != null) optRe.find(s) else null
+                if (m != null) {
+                    val v = m.groupValues[2].trim()
+                    if (m.groupValues[1].startsWith("u", ignoreCase = true)) agent = v else referer = v
+                }
+            } else if (name != null) {
+                var link = s
+                val tail = tailRe.find(s)
+                if (tail != null) {
+                    link = tail.groupValues[1]
+                    for (part in tail.groupValues[2].split("&")) {
+                        val key = part.substringBefore("=").trim().lowercase()
+                        val v = decode(part.substringAfter("=", "")).trim()
+                        if (key == "user-agent") agent = v else if (key == "referer" || key == "referrer") referer = v
+                    }
+                }
+                out.add(Channel(name, link, logo, group.ifEmpty { defaultGroup }, radio, mark, pos, size, alts, agent, referer))
                 name = null
             }
         }
         radioBg = bg
         return out
     }
+
+    // A value as it stands after a link, where its letters may be written as %20 and the like.
+    private fun decode(v: String): String =
+        try { java.net.URLDecoder.decode(v.replace("+", "%2B"), "UTF-8") } catch (_: Exception) { v }
 }
