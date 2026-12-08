@@ -1,6 +1,5 @@
 package com.hawez.iptv
 
-import android.graphics.Color
 import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
@@ -207,13 +206,13 @@ class SettingsPages(private val s: SettingsScreen) {
 
     fun contact() {
         val c = M3u.contact
-        val wa = (c["wa"] ?: "").filter { it.isDigit() }
-        val tg = (c["tg"] ?: "").trim().removePrefix("@").removePrefix("https://t.me/")
-        val vb = (c["vb"] ?: "").filter { it.isDigit() }
         val cards = ArrayList<View>()
-        if (wa.isNotEmpty()) cards.add(qrCard("WhatsApp", "#25D366", 8, "+" + intl(wa), "https://wa.me/" + intl(wa)))
-        if (tg.isNotEmpty()) cards.add(qrCard("Telegram", "#2AABEE", 9, "@$tg", "https://t.me/$tg"))
-        if (vb.isNotEmpty()) cards.add(qrCard("Viber", "#7360F2", 8, "+" + intl(vb), "viber://chat?number=%2B" + intl(vb)))
+        for (k in CONTACTS) {
+            val raw = (c[k.key] ?: "").trim()
+            if (raw.isEmpty()) continue
+            val link = contactLink(k.key, raw) ?: continue
+            cards.add(qrCard(k.name, k.color, k.short, contactShown(k.key, raw), link))
+        }
         if (cards.isEmpty()) {
             val box = s.card()
             box.addView(s.text("هێشتا زانیاری پەیوەندی دانەنراوە.", 16f, "#CFD8EE"))
@@ -229,6 +228,8 @@ class SettingsPages(private val s: SettingsScreen) {
             }
             row!!.addView(v, LinearLayout.LayoutParams(0, s.wrap, 1f).also { if (i % 3 != 0 && s.big) it.marginStart = s.px(10f) })
         }
+        // On a television the last row keeps its cards the same width as the others.
+        if (s.big && cards.size % 3 != 0) repeat(3 - cards.size % 3) { row!!.addView(View(a), LinearLayout.LayoutParams(0, 1, 1f).also { it.marginStart = s.px(10f) }) }
         val hours = c["h"] ?: ""
         val place = c["p"] ?: ""
         if (hours.isNotEmpty() || place.isNotEmpty()) {
@@ -239,20 +240,15 @@ class SettingsPages(private val s: SettingsScreen) {
         }
     }
 
-    // A number written at home (0750…) becomes an Iraqi one (964750…).
-    private fun intl(d: String) = if (d.startsWith("00")) d.substring(2) else if (d.startsWith("0")) "964" + d.substring(1) else d
-
-    private fun qrCard(name: String, color: String, sign: Int, shown: String, link: String): View {
+    private fun qrCard(name: String, color: String, short: String, shown: String, link: String): View {
         val box = s.card()
         box.gravity = Gravity.CENTER_HORIZONTAL
-        box.background = s.shape("#12FFFFFF", 18f, color, 1.5f)
         val head = LinearLayout(a)
         head.gravity = Gravity.CENTER_VERTICAL
-        val icon = ImageView(a)
-        val sg = Sign(sign)
-        sg.color = Color.parseColor(color)
-        icon.setImageDrawable(sg)
-        head.addView(icon, LinearLayout.LayoutParams(s.px(20f), s.px(20f)))
+        val mark = s.text(short, 12f, "#FFFFFF", true)
+        mark.gravity = Gravity.CENTER
+        mark.background = s.shape(color, 7f)
+        head.addView(mark, LinearLayout.LayoutParams(s.px(28f), s.px(24f)))
         head.addView(s.text(name, 16f, "#FFFFFF", true), LinearLayout.LayoutParams(s.wrap, s.wrap).also { it.marginStart = s.px(8f) })
         box.addView(head)
         val m = Qr.make(link)
@@ -261,8 +257,9 @@ class SettingsPages(private val s: SettingsScreen) {
             q.setImageDrawable(QrDrawable(m))
             box.addView(q, LinearLayout.LayoutParams(s.px(130f), s.px(130f)).also { it.topMargin = s.px(8f) })
         }
-        val t = s.text(shown, 15f, "#FFD400", true)
+        val t = s.text(shown, 14f, "#FFD400", true)
         t.textDirection = View.TEXT_DIRECTION_LTR
+        t.maxLines = 1
         box.addView(t, LinearLayout.LayoutParams(s.wrap, s.wrap).also { it.topMargin = s.px(6f) })
         // On a phone the card opens the app itself.
         s.focusable(box, s.shape("#12FFFFFF", 18f, color, 1.5f), s.shape("#26FFFFFF", 18f, "#FFFFFF", 2.5f))
