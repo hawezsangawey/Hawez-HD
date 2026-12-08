@@ -89,6 +89,12 @@ class UpdateNotice private constructor(private val a: Activity, private val up: 
             }.start()
         }
 
+        // Asked from Settings: the server is asked now, whenever it was asked last.
+        fun check(a: Activity) {
+            asked = 0L
+            look(a)
+        }
+
         // The screen under the notice is going away: the notice goes with it.
         fun closed(a: Activity) {
             val n = open
