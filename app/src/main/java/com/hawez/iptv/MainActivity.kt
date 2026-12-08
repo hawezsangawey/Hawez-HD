@@ -232,7 +232,7 @@ class MainActivity : PlayerScreen() {
     }
 
     private fun showSettings() {
-        SettingsScreen(this, prefs(), { load() }, { askCode() }, { resetOrder() }, { showResolution() }).show()
+        SettingsScreen(this, prefs(), { load() }, { askCode() }, { resetOrder() }, { applySettings() }, { master.map { it.group }.distinct() }).show()
     }
 
     private fun toggleRadio() {
@@ -441,14 +441,20 @@ class MainActivity : PlayerScreen() {
     }
 
     private fun autoPlay() {
-        if (playing == null && player != null && shown.isNotEmpty()) playChannel(shown[0])
+        if (playing != null || player == null || shown.isEmpty()) return
+        // The channel watched last, when Settings says so; channels of a locked category are passed over.
+        val last = if (prefs().getBoolean("resume", true)) prefs().getString("last", "") else ""
+        val c = shown.firstOrNull { it.url == last && Lock.lets(this, it.group) } ?: shown.firstOrNull { Lock.lets(this, it.group) }
+        if (c != null) playChannel(c)
     }
 
     // The place of a channel in the list on screen (0 when it is not there).
     private fun placeOf(c: Channel): Int = placeIn(shown, c).let { if (it < 0) 0 else it }
 
     private fun playChannel(c: Channel) {
+        if (!Lock.pass(this, c.group) { playChannel(c) }) return
         playing = c
+        prefs().edit().putString("last", c.url).apply()
         startStream(c)
         adapter.setPlaying(c.url)
         updateRadioBox(c)
