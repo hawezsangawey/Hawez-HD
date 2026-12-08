@@ -37,6 +37,9 @@ object M3u {
     private val posRe = Regex("hz-pos=\"([^\"]*)\"")
     private val sizeRe = Regex("hz-size=\"([^\"]*)\"")
     private const val BG = "#HAWEZ-RADIO-BG:"
+    // How to reach the seller, for the Contact page of Settings: "wa=...&tg=...&vb=...&h=...&p=...",
+    // each value written as in a link. The admin panel writes it.
+    private const val CONTACT = "#HAWEZ-CONTACT:"
     // A backup link: a line between the channel's #EXTINF line and its own link. The admin panel writes it.
     private const val ALT = "#HAWEZ-ALT:"
     // What to tell the channel's server: lines in the same place, written the way other players know them.
@@ -49,6 +52,11 @@ object M3u {
     // "#HAWEZ-RADIO-BG:" line, which the admin panel writes. Empty = no picture.
     @Volatile
     var radioBg = ""
+        private set
+
+    // How to reach the seller: wa (WhatsApp), tg (Telegram), vb (Viber), h (hours), p (place); empty when unknown.
+    @Volatile
+    var contact: Map<String, String> = emptyMap()
         private set
 
     // The address of the programme guide that the list names; empty when it names none.
@@ -71,11 +79,18 @@ object M3u {
         var bg = ""
         var guide = ""
         var tid = ""
+        var reach = emptyMap<String, String>()
         for (raw in text.lineSequence()) {
             val s = raw.trim()
             if (s.isEmpty()) continue
             if (s.startsWith("#EXTM3U")) {
                 guide = guideRe.find(s)?.groupValues?.get(1)?.trim() ?: ""
+            } else if (s.startsWith(CONTACT)) {
+                reach = s.substring(CONTACT.length).split("&").mapNotNull { part ->
+                    val k = part.substringBefore("=", "").trim()
+                    val v = decode(part.substringAfter("=", "")).trim()
+                    if (k.isEmpty() || v.isEmpty()) null else Pair(k, v)
+                }.toMap()
             } else if (s.startsWith(BG)) {
                 bg = s.substring(BG.length).trim()
             } else if (s.startsWith("#EXTINF")) {
@@ -116,6 +131,7 @@ object M3u {
         }
         radioBg = bg
         epgUrl = guide
+        contact = reach
         return out
     }
 
