@@ -1,21 +1,17 @@
 package com.hawez.iptv
 
 import android.content.SharedPreferences
-import android.graphics.Color
-import android.graphics.Typeface
 import android.os.SystemClock
-import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.content.res.ResourcesCompat
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -23,10 +19,13 @@ import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.analytics.AnalyticsListener
+import androidx.media3.exoplayer.source.LoadEventInfo
+import androidx.media3.exoplayer.source.MediaLoadData
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.PlayerView
 import coil.load
-import java.util.Locale
+import kotlin.math.roundToInt
 
 // The empty space left and right (first) and above and below (second) of a picture
 // that is fitted, centred, into a box. Sizes in pixels; no space when a size is unknown.
@@ -102,16 +101,8 @@ private const val AGENT = "Mozilla/5.0"
 abstract class PlayerScreen : AppCompatActivity() {
     private lateinit var playerView: PlayerView
     private lateinit var infoBar: View
-    private lateinit var infoNum: TextView
-    private lateinit var infoLogo: ImageView
-    private lateinit var infoName: TextView
-    private lateinit var infoGroup: TextView
-    private lateinit var infoBarS: ProgressBar
-    private lateinit var infoBarQ: ProgressBar
-    private lateinit var infoTvS: TextView
-    private lateinit var infoTvQ: TextView
-    private lateinit var infoBrand: TextView
-    private lateinit var infoRes: TextView
+    // The channel card drawn into the info bar (InfoCard.kt).
+    private lateinit var info: InfoCard
     private lateinit var radioBox: View
     private lateinit var radioLogo: ImageView
     private lateinit var radioName: TextView
@@ -130,6 +121,8 @@ abstract class PlayerScreen : AppCompatActivity() {
     // Makes the player's connections to the channels' servers.
     private var http: DefaultHttpDataSource.Factory? = null
     protected var playing: Channel? = null
+    // The bitrate of the stream on air, as the pieces of it that arrive tell (bits a second; 0 = not known yet).
+    private var bitrate = 0L
     private val hideInfo = Runnable {
         infoBar.animate().alpha(0f).setDuration(300).withEndAction { infoBar.visibility = View.GONE }.start()
     }
@@ -147,10 +140,8 @@ abstract class PlayerScreen : AppCompatActivity() {
             // A stream that arrives at its own pace (radio, a plain link) cannot show how fast the line is:
             // there the last reading from a stream in pieces stays, unless the new one is higher.
             if (s > 0 && player?.currentManifest == null) q = maxOf(q, heldQ) else heldQ = q
-            infoBarS.progress = s
-            infoBarQ.progress = q
-            infoTvS.text = "$s%"
-            infoTvQ.text = "$q%"
+            info.meters(s, q)
+            tellInfo()
             onMeters(s, q)
             infoBar.postDelayed(this, 2000)
         }
@@ -166,32 +157,12 @@ abstract class PlayerScreen : AppCompatActivity() {
     protected fun bindPlayerViews() {
         playerView = findViewById(R.id.player)
         infoBar = findViewById(R.id.infoBar)
-        infoNum = findViewById(R.id.infoNum)
-        infoLogo = findViewById(R.id.infoLogo)
-        infoName = findViewById(R.id.infoName)
-        infoGroup = findViewById(R.id.infoGroup)
-        infoBarS = findViewById(R.id.infoBarS)
-        infoBarQ = findViewById(R.id.infoBarQ)
-        infoTvS = findViewById(R.id.infoTvS)
-        infoTvQ = findViewById(R.id.infoTvQ)
-        infoBrand = findViewById(R.id.infoBrand)
+        info = InfoCard(this, infoBar as LinearLayout)
         radioBox = findViewById(R.id.radioBox)
         radioLogo = findViewById(R.id.radioLogo)
         radioName = findViewById(R.id.radioName)
 
-        // The picture's resolution, written after the channel's name in the info bar.
         val d = resources.displayMetrics.density
-        infoRes = TextView(this)
-        infoRes.setBackgroundResource(R.drawable.badge)
-        infoRes.setTextColor(Color.WHITE)
-        infoRes.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-        infoRes.typeface = Typeface.DEFAULT_BOLD
-        infoRes.setPadding((8 * d).toInt(), (2 * d).toInt(), (8 * d).toInt(), (2 * d).toInt())
-        infoRes.visibility = View.GONE
-        val nameRow = infoName.parent as ViewGroup
-        val resAt = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        resAt.marginStart = (12 * d).toInt()
-        nameRow.addView(infoRes, nameRow.indexOfChild(infoName) + 1, resAt)
 
         // A full-screen picture for radio. It lies over the station's logo and name,
         // so those are seen only while the picture is missing or still loading.
@@ -221,13 +192,6 @@ abstract class PlayerScreen : AppCompatActivity() {
             down.view, videoBox.indexOfChild(markView) + 1,
             FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         )
-
-        val fontId = resources.getIdentifier("my_font", "font", packageName)
-        if (fontId != 0) {
-            try {
-                ResourcesCompat.getFont(this, fontId)?.let { infoBrand.setTypeface(it, Typeface.BOLD) }
-            } catch (_: Exception) {}
-        }
 
         // The Hawez mark over the picture. The words "Hawez HD" that stood there stay hidden.
         showWatermark(findViewById(R.id.watermark), resources.getIdentifier("my_logo", "drawable", packageName), d)
@@ -267,6 +231,16 @@ abstract class PlayerScreen : AppCompatActivity() {
                 showResolution()
             }
         })
+        // Each piece of the stream that arrives tells the bitrate: its size over the time it plays.
+        p.addAnalyticsListener(object : AnalyticsListener {
+            override fun onLoadCompleted(t: AnalyticsListener.EventTime, load: LoadEventInfo, media: MediaLoadData) {
+                val ms = media.mediaEndTimeMs - media.mediaStartTimeMs
+                if (media.dataType != C.DATA_TYPE_MEDIA || media.mediaStartTimeMs == C.TIME_UNSET || ms <= 0) return
+                if (media.trackType == C.TRACK_TYPE_AUDIO && player?.videoFormat != null) return
+                val b = load.bytesLoaded * 8000 / ms
+                bitrate = if (bitrate == 0L) b else (bitrate + b) / 2
+            }
+        })
         playerView.player = p
         player = p
         guard.start()
@@ -288,6 +262,7 @@ abstract class PlayerScreen : AppCompatActivity() {
 
     protected fun startStream(c: Channel) {
         turn = LinkTurn(listOf(c.url) + c.alts)
+        bitrate = 0L
         // The channel's server is told what its owner asked for, and the usual otherwise.
         http?.setUserAgent(c.agent.ifEmpty { AGENT })
         http?.setDefaultRequestProperties(if (c.referer.isEmpty()) emptyMap() else mapOf("Referer" to c.referer))
@@ -368,20 +343,33 @@ abstract class PlayerScreen : AppCompatActivity() {
         markView.maxHeight = width
     }
 
-    // Writes the resolution of the picture on air in the info bar, in the style chosen in Settings.
-    protected fun showResolution() {
-        val v = picture
-        val text = if (v == null) "" else resolutionLabel(v.width, v.height, prefs().getString("res_style", "p") ?: "p")
-        infoRes.text = text
-        infoRes.visibility = if (text.isEmpty()) View.GONE else View.VISIBLE
+    // The size of the picture on air, in the style chosen in Settings: "1080p", or "FHD 1080p".
+    private fun sizeText(): String {
+        val v = picture ?: return ""
+        val p = resolutionLabel(v.width, v.height, "p")
+        val style = prefs().getString("res_style", "p") ?: "p"
+        return if (style == "p" || p.isEmpty()) p else resolutionLabel(v.width, v.height, style) + " " + p
     }
 
-    // Shows the info bar for a few seconds. "index" is the place of the channel in the list.
+    // Tells the card what the player knows of the picture, the sound and the bitrate.
+    private fun tellInfo() {
+        val p = player
+        val v = p?.videoFormat
+        val au = p?.audioFormat
+        val frames = if (v != null && v.frameRate > 0) "${v.frameRate.roundToInt()} fps" else ""
+        val hdr = v?.colorInfo?.colorTransfer.let { it == C.COLOR_TRANSFER_ST2084 || it == C.COLOR_TRANSFER_HLG }
+        info.facts(sizeText(), codecName(v?.sampleMimeType), frames, audioName(au?.sampleMimeType, au?.channelCount ?: 0), hdr, p?.isCurrentMediaItemLive == true)
+        // A stream that comes in one piece says nothing while it arrives: then what it says of itself.
+        info.rate(if (bitrate > 0) bitrate else maxOf(v?.bitrate ?: 0, 0).toLong())
+    }
+
+    // Writes the size of the picture on air in the card, in the style chosen in Settings.
+    protected fun showResolution() = tellInfo()
+
+    // Shows the channel card for a few seconds. "index" is the place of the channel in the list.
     protected fun showInfo(c: Channel, index: Int) {
-        infoNum.text = String.format(Locale.US, "%04d", index + 1)
-        infoName.text = c.name
-        infoGroup.text = c.group
-        if (c.logo.isEmpty()) infoLogo.setImageDrawable(null) else infoLogo.load(c.logo)
+        info.channel(c, index)
+        tellInfo()
         infoBar.removeCallbacks(hideInfo)
         infoBar.animate().cancel()
         infoBar.visibility = View.VISIBLE
