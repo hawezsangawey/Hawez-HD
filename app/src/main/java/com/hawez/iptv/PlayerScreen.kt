@@ -206,7 +206,7 @@ abstract class PlayerScreen : AppCompatActivity() {
             .setUserAgent(AGENT)
         http = ds
         val p = ExoPlayer.Builder(this)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(this).setDataSourceFactory(ds))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(this).setDataSourceFactory(ds).setDrmSessionManagerProvider(DrmPicker(ds)))
             .setLoadControl(loadControl())
             .build()
         p.addListener(object : Player.Listener {
@@ -285,7 +285,7 @@ abstract class PlayerScreen : AppCompatActivity() {
         picture = null
         showResolution()
         player?.apply {
-            setMediaItem(MediaItem.fromUri(turn.current))
+            setMediaItem(mediaItem(turn.current, playing))
             prepare()
             playWhenReady = true
         }
