@@ -91,6 +91,10 @@ class ChannelAdapter(
     // What is typed in the search field: drawn yellow in the names (SearchBar.kt).
     var hit = ""
 
+    // A long press of OK on a row (a favourite is added or taken away), and the favourites, marked ★.
+    var onLong: ((Int) -> Unit)? = null
+    var favs: Set<String> = emptySet()
+
     class VH(v: View) : RecyclerView.ViewHolder(v) {
         val num: TextView = v.findViewById(R.id.num)
         val logo: ImageView = v.findViewById(R.id.logo)
@@ -134,7 +138,8 @@ class ChannelAdapter(
             }
         )
         if (c.logo.isEmpty()) h.logo.setImageDrawable(null) else h.logo.load(c.logo)
-        h.badge.text = if (c.name.contains("HD", ignoreCase = true)) "\$HD" else "\$"
+        val mark = if (c.url in favs) "★ " else ""
+        h.badge.text = mark + if (c.name.contains("HD", ignoreCase = true)) "\$HD" else "\$"
         h.itemView.setOnFocusChangeListener { _, has ->
             if (has) {
                 val p = h.bindingAdapterPosition
@@ -144,6 +149,11 @@ class ChannelAdapter(
         h.itemView.setOnClickListener {
             val p = h.bindingAdapterPosition
             if (p != RecyclerView.NO_POSITION) onClick(p)
+        }
+        h.itemView.setOnLongClickListener {
+            val p = h.bindingAdapterPosition
+            val l = onLong
+            if (p != RecyclerView.NO_POSITION && l != null) { l(p); true } else false
         }
     }
 }
