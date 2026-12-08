@@ -15,7 +15,9 @@ data class Channel(
     // What the channel's server is to be told, when its owner asks for it: the name of the browser
     // (User-Agent) and the page the link is opened from (Referer). Empty = the app's usual ones.
     val agent: String = "",
-    val referer: String = ""
+    val referer: String = "",
+    // The channel's name in the programme guide (tvg-id), when the list gives one (Epg.kt).
+    val tid: String = ""
 )
 
 object Store {
@@ -26,6 +28,9 @@ object Store {
 object M3u {
     private val logoRe = Regex("tvg-logo=\"([^\"]*)\"")
     private val groupRe = Regex("group-title=\"([^\"]*)\"")
+    private val idRe = Regex("tvg-id=\"([^\"]*)\"")
+    // The programme guide's address, in the list's first line: url-tvg="..." (or x-tvg-url).
+    private val guideRe = Regex("(?:url-tvg|x-tvg-url)=\"([^\",]*)")
     // radio="true" marks a radio station. The admin panel writes it.
     private val radioRe = Regex("radio=\"(true|1)\"", RegexOption.IGNORE_CASE)
     private val markRe = Regex("hz-mark=\"([^\"]*)\"")
@@ -46,6 +51,11 @@ object M3u {
     var radioBg = ""
         private set
 
+    // The address of the programme guide that the list names; empty when it names none.
+    @Volatile
+    var epgUrl = ""
+        private set
+
     fun parse(text: String, defaultGroup: String): List<Channel> {
         val out = ArrayList<Channel>()
         var name: String? = null
@@ -59,10 +69,14 @@ object M3u {
         var agent = ""
         var referer = ""
         var bg = ""
+        var guide = ""
+        var tid = ""
         for (raw in text.lineSequence()) {
             val s = raw.trim()
             if (s.isEmpty()) continue
-            if (s.startsWith(BG)) {
+            if (s.startsWith("#EXTM3U")) {
+                guide = guideRe.find(s)?.groupValues?.get(1)?.trim() ?: ""
+            } else if (s.startsWith(BG)) {
                 bg = s.substring(BG.length).trim()
             } else if (s.startsWith("#EXTINF")) {
                 name = s.substringAfterLast(",").trim()
@@ -72,6 +86,7 @@ object M3u {
                 mark = markRe.find(s)?.groupValues?.get(1)?.trim() ?: ""
                 pos = posRe.find(s)?.groupValues?.get(1) ?: ""
                 size = sizeRe.find(s)?.groupValues?.get(1) ?: ""
+                tid = idRe.find(s)?.groupValues?.get(1)?.trim() ?: ""
                 alts = ArrayList()
                 agent = ""
                 referer = ""
@@ -95,11 +110,12 @@ object M3u {
                         if (key == "user-agent") agent = v else if (key == "referer" || key == "referrer") referer = v
                     }
                 }
-                out.add(Channel(name, link, logo, group.ifEmpty { defaultGroup }, radio, mark, pos, size, alts, agent, referer))
+                out.add(Channel(name, link, logo, group.ifEmpty { defaultGroup }, radio, mark, pos, size, alts, agent, referer, tid))
                 name = null
             }
         }
         radioBg = bg
+        epgUrl = guide
         return out
     }
 
