@@ -44,6 +44,7 @@ class MainActivity : PlayerScreen() {
     private val volume by lazy { VolumeBar(this) }
     private var prev: Channel? = null
     private val remote by lazy { Remote(this, { shown }, { playChannel(it) }, { prev?.let { playChannel(it) } }, { TrackMenu.show(this, player) }) }
+    private val live by lazy { Live(this, { master }, { playChannel(it); setFullscreen(true) }, { askCode(it) }) }
     private val cacheFile by lazy { File(filesDir, "playlist.m3u") }
     private val orderFile by lazy { File(filesDir, "order.txt") }
 
@@ -133,7 +134,7 @@ class MainActivity : PlayerScreen() {
                 KeyEvent.KEYCODE_PROG_YELLOW -> { toggleEdit(); return true }
                 KeyEvent.KEYCODE_PROG_BLUE -> { onBlue(); return true }
             }
-            if (!editMode && currentFocus !is EditText && remote.key(e)) return true
+            if (live.key(e) || !editMode && currentFocus !is EditText && remote.key(e)) return true
             if (fullscreen) {
                 val d = zapStep(e.keyCode)
                 if (d != 0) { step(d); return true }
@@ -215,7 +216,8 @@ class MainActivity : PlayerScreen() {
         val perGroup = all.groupingBy { it.group }.eachCount()
         val counts = groups.mapIndexed { i, g -> if (i == 0) all.size else Lists.pick(this, all, g)?.size ?: perGroup[g] ?: 0 }
         val mode = getString(if (radioMode) R.string.mode_radio else R.string.mode_tv)
-        CategoryScreen(this, groups, counts, gi, mode) { which ->
+        CategoryScreen(this, groups + live.extras, counts + live.counts(), gi, mode) { which ->
+            if (live.pick(which - groups.size)) return@CategoryScreen
             if (editMode) exitEdit()
             setFullscreen(false)
             gi = which
@@ -330,8 +332,7 @@ class MainActivity : PlayerScreen() {
                 val parsed = M3u.parse(text, getString(R.string.other_group))
                 runOnUiThread {
                     setData(parsed)
-                    AutoStart.offer(this)
-                    Expiry.check(this)
+                    live.loaded()
                 }
             } catch (e: CodeException) {
                 runOnUiThread {
