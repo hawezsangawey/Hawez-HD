@@ -51,13 +51,39 @@ object Access {
             "&kind=" + kind(ctx) + "&model=" + URLEncoder.encode(model, "UTF-8") + "&v=" + build(ctx)
     }
 
+    // A new app, with no code yet, asks the server for one of this device's own (the server's /join). The answer
+    // is the code; a CodeException carries the server's word when it gives none (it may be closed for this).
+    fun join(ctx: Context): String {
+        if (Guard.found(ctx) != null) throw IOException("guard")
+        api = ctx.getString(R.string.api_url).trimEnd('/')
+        refused = ctx.getString(R.string.code_invalid)
+        val model = (Build.MANUFACTURER + " " + Build.MODEL).trim().take(40)
+        val c = URL(api + "/join?device=" + deviceKey(ctx) + "&kind=" + kind(ctx) + "&model=" +
+            URLEncoder.encode(model, "UTF-8") + "&v=" + build(ctx)).openConnection() as HttpURLConnection
+        c.connectTimeout = 15000
+        c.readTimeout = 20000
+        try {
+            val status = c.responseCode
+            val body = try {
+                (if (status < 400) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
+            } catch (_: Exception) { "" }
+            val o = try { JSONObject(body) } catch (_: Exception) { JSONObject() }
+            val code = o.optString("code", "")
+            if (status == 200 && code.isNotEmpty()) return code
+            if (status in 400..499) throw CodeException(o.optString("message", "").ifEmpty { refused })
+            throw IOException("HTTP $status")
+        } finally {
+            c.disconnect()
+        }
+    }
+
     // The number of this build of the app (0 if the device does not say).
     @Suppress("DEPRECATION")
     private fun build(ctx: Context): Int =
         try { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionCode } catch (_: Exception) { 0 }
 
     // What this device is, from what it says of itself. If it cannot be asked, it counts as a television.
-    private fun kind(ctx: Context): String = try {
+    fun kind(ctx: Context): String = try {
         val pm = ctx.packageManager
         val mode = (ctx.getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager)?.currentModeType
         val television = mode == Configuration.UI_MODE_TYPE_TELEVISION ||
@@ -94,7 +120,7 @@ object Access {
     fun deviceTag(ctx: Context): String = deviceKey(ctx).substring(0, 8)
 
     // What the server remembers this device by: 32 letters and digits, not the raw device id.
-    private fun deviceKey(ctx: Context): String {
+    fun deviceKey(ctx: Context): String {
         val hash = MessageDigest.getInstance("SHA-256").digest(("hawez-hd|" + deviceId(ctx)).toByteArray(Charsets.UTF_8))
         return hash.joinToString("") { String.format(Locale.US, "%02x", it) }.substring(0, 32)
     }
