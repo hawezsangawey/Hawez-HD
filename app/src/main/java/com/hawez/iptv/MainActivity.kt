@@ -53,6 +53,9 @@ class MainActivity : PlayerScreen() {
     private var groups: List<String> = emptyList()
     private var shown: List<Channel> = emptyList()
     private var gi = 0
+    // The search field over the list, and what is typed in it (SearchBar.kt).
+    private lateinit var search: SearchBar
+    private var query = ""
     private val cacheFile by lazy { File(filesDir, "playlist.m3u") }
     private val orderFile by lazy { File(filesDir, "order.txt") }
 
@@ -80,6 +83,9 @@ class MainActivity : PlayerScreen() {
         recycler.layoutManager = LinearLayoutManager(this)
         recycler.itemAnimator = null
         recycler.adapter = adapter
+        search = SearchBar(this, recycler, { query = it; showFound() }) {
+            recycler.post { recycler.findViewHolderForAdapterPosition(0)?.itemView?.requestFocus() }
+        }
 
         // Kurdish writing takes the app's own font: on this screen, and in each row of the list as it is made.
         Fonts.watch(findViewById(android.R.id.content))
@@ -97,6 +103,7 @@ class MainActivity : PlayerScreen() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 if (editMode) exitEdit()
+                else if (query.isNotEmpty()) endSearch()
                 else if (!fullscreen && playing != null) setFullscreen(true)
                 else finish()
             }
@@ -246,6 +253,7 @@ class MainActivity : PlayerScreen() {
             exitEdit()
             return
         }
+        endSearch()
         if (shown.isEmpty()) return
         setFullscreen(false)
         editMode = true
@@ -367,6 +375,8 @@ class MainActivity : PlayerScreen() {
         }
         rebuild()
         if (ch.isEmpty() && fullscreen) setFullscreen(false)
+        // The programme guide that the list names, read in the background (Epg.kt).
+        Epg.load(M3u.epgUrl, ch)
     }
 
     private fun rebuild() {
@@ -377,8 +387,32 @@ class MainActivity : PlayerScreen() {
         applyGroup()
     }
 
-    private fun computeShown(): List<Channel> =
-        if (gi == 0) all else all.filter { it.group == groups[gi] }
+    // The channels on screen: those of the open category, or, while something is typed in the search field,
+    // every channel (of TV or radio) whose name holds it.
+    private fun computeShown(): List<Channel> = when {
+        query.isNotEmpty() -> all.filter { found(it.name, query) }
+        gi == 0 -> all
+        else -> all.filter { it.group == groups[gi] }
+    }
+
+    // A letter was typed or taken away: the list shows what is found, and the field says how many.
+    private fun showFound() {
+        if (editMode) exitEdit()
+        shown = computeShown()
+        adapter.hit = query
+        adapter.submit(shown)
+        search.count(if (query.isEmpty()) -1 else shown.size)
+        if (shown.isNotEmpty()) updateFooter(0) else tvInfo.text = ""
+    }
+
+    // Empties the search field and shows the open category again.
+    private fun endSearch() {
+        if (query.isEmpty()) return
+        query = ""
+        search.clear(false)
+        search.hideKeyboard()
+        showFound()
+    }
 
     private fun changeGroup(d: Int) {
         if (groups.size < 2) return
@@ -387,6 +421,11 @@ class MainActivity : PlayerScreen() {
     }
 
     private fun applyGroup() {
+        if (query.isNotEmpty()) {
+            query = ""
+            search.clear(false)
+            adapter.hit = ""
+        }
         tvGroup.text = groups[gi]
         selected.clear()
         shown = computeShown()
