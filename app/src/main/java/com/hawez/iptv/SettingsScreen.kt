@@ -65,7 +65,7 @@ class SettingsScreen(
     internal var paint: () -> Unit = {}
 
     private val sections = listOf(
-        Pair(0, "ئەژمێر و بەشداری"), Pair(1, "لێدەر و پەخش"), Pair(2, "ڕووکار"), Pair(3, "قفڵی منداڵان"),
+        Pair(0, "ئەژمێر و بەشداری"), Pair(1, "لێدەر و پەخش"), Pair(2, "ڕووکار"), Pair(10, "تایبەتمەندییەکان"), Pair(3, "قفڵی منداڵان"),
         Pair(4, "تۆڕ و تاقیکردنەوەی خێرایی"), Pair(5, "نوێکردنەوەی ئەپ"), Pair(6, "پەیوەندی"), Pair(7, "دەربارە")
     )
 
@@ -212,12 +212,14 @@ class SettingsScreen(
         head.addView(mark, LinearLayout.LayoutParams(px(30f), px(28f)))
         head.addView(text("Settings", 22f, "#FFFFFF", true), LinearLayout.LayoutParams(wrap, wrap).also { it.marginStart = px(10f) })
         nav.addView(head, lp())
-        for ((i, s) in sections) {
+        // The place of each section in the list, and its kind (its sign and its page).
+        for ((i, p) in sections.withIndex()) {
+            val s = p.second
             val item = LinearLayout(a)
             item.gravity = Gravity.CENTER_VERTICAL
             item.setPadding(px(12f), px(if (big) 8f else 6f), px(12f), px(if (big) 8f else 6f))
             val sign = ImageView(a)
-            sign.setImageDrawable(Sign(i))
+            sign.setImageDrawable(Sign(p.first))
             item.addView(sign, LinearLayout.LayoutParams(px(20f), px(20f)))
             val word = text(s, 15f)
             word.maxLines = 1
@@ -270,7 +272,7 @@ class SettingsScreen(
         pages.stop()
         page.removeAllViews()
         title(sections[i].second)
-        when (i) {
+        when (sections[i].first) {
             0 -> account()
             1 -> player()
             2 -> look()
@@ -278,6 +280,7 @@ class SettingsScreen(
             4 -> pages.network()
             5 -> pages.update()
             6 -> pages.contact()
+            10 -> features()
             else -> pages.about()
         }
     }
