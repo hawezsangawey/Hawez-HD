@@ -37,7 +37,7 @@ class Live(
             if (a.isFinishing || a.isDestroyed) return
             remind()
             // Settings → Features: a match about to start, and the row of the TV's home screen.
-            if (repair == null) { MatchAlert.check(a, all(), a.onAir(), play); HomeRow.sync(a, all()) }
+            if (repair == null) { MatchAlert.check(a, all(), a.onAir(), play); HomeRow.sync(a, all()); Scores.tick(a) }
             val every = if (repair != null) 60_000L else 5 * 60_000L
             if (SystemClock.elapsedRealtime() - asked >= every - 1000) check()
             h.postDelayed(this, 30_000L)
@@ -45,10 +45,12 @@ class Live(
     }
 
     // The rows the red button's window shows after the categories, and what each holds.
-    val extras = listOf("📅 خشتەی بەرنامەکان", "⚽ یارییەکانی ئەمڕۆ")
+    // Multi-View is there when Settings → Features has it (MultiView.kt).
+    val extras get() = listOf("📅 خشتەی بەرنامەکان", "⚽ یارییەکانی ئەمڕۆ") + if (Features.on(a, Features.MULTI)) listOf("🔲 Multi-View") else emptyList()
     fun counts(): List<Int> {
         val now = System.currentTimeMillis()
-        return listOf(all().count { Epg.of(it, now).first != null }, Games.last.count { gameState(it.at, now) < 2 })
+        return listOf(all().count { Epg.of(it, now).first != null }, Games.last.count { gameState(it.at, now) < 2 }) +
+            if (Features.on(a, Features.MULTI)) listOf(MultiView.count(a)) else emptyList()
     }
 
     // A row of the red button's window past the categories; false when "i" is a category.
@@ -56,6 +58,7 @@ class Live(
         when (i) {
             0 -> Guide.show(a, all(), play)
             1 -> Games.fetch(a) { Games.show(a, it, all(), play) }
+            2 -> if (Features.on(a, Features.MULTI)) MultiView.show(a, all(), play) else return false
             else -> return false
         }
         return true
