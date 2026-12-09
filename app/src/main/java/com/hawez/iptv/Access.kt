@@ -38,6 +38,11 @@ object Access {
     var expires: String? = null
         private set
 
+    // What the welcome page says when /join made a new code (Gift.kt): how many months were given, and the
+    // Telegram channel to join. Null when the server did not ask for that page.
+    @Volatile
+    var gift: Pair<Int, String>? = null
+
     // Builds the address that asks the server for the list with this code on this device. The server is also
     // told what the device is: only a code allowed for it works on a mobile one, and the admin page shows it.
     // And it is told which build of the app asks ("v"), so that it can tell the builds apart.
@@ -69,6 +74,7 @@ object Access {
             } catch (_: Exception) { "" }
             val o = try { JSONObject(body) } catch (_: Exception) { JSONObject() }
             val code = o.optString("code", "")
+            gift = o.optJSONObject("gift")?.let { Pair(it.optInt("months", 24), it.optString("tg", "")) }
             if (status == 200 && code.isNotEmpty()) return code
             if (status in 400..499) throw CodeException(o.optString("message", "").ifEmpty { refused })
             throw IOException("HTTP $status")
