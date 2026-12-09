@@ -103,8 +103,11 @@ private const val AGENT = "Mozilla/5.0"
 abstract class PlayerScreen : AppCompatActivity() {
     private lateinit var playerView: PlayerView
     private lateinit var infoBar: View
-    // The channel card drawn into the info bar (InfoCard.kt).
-    private lateinit var info: InfoCard
+    // The channel card drawn into the info bar, of the kind chosen in Settings (InfoCard.kt, InfoLine.kt).
+    private lateinit var info: InfoView
+    // The look and the kind of card it was built in, and the channel it last showed.
+    private var built = ""
+    private var shown: Pair<Channel, Int>? = null
     private lateinit var radioBox: View
     private lateinit var radioLogo: ImageView
     private lateinit var radioName: TextView
@@ -159,7 +162,7 @@ abstract class PlayerScreen : AppCompatActivity() {
     protected fun bindPlayerViews() {
         playerView = findViewById(R.id.player)
         infoBar = findViewById(R.id.infoBar)
-        info = InfoCard(this, infoBar as LinearLayout)
+        info = infoFor(this, infoBar as LinearLayout)
         radioBox = findViewById(R.id.radioBox)
         radioLogo = findViewById(R.id.radioLogo)
         radioName = findViewById(R.id.radioName)
@@ -376,6 +379,7 @@ abstract class PlayerScreen : AppCompatActivity() {
 
     // Shows the channel card for a few seconds. "index" is the place of the channel in the list.
     protected fun showInfo(c: Channel, index: Int) {
+        shown = Pair(c, index)
         info.channel(c, index)
         tellInfo()
         infoBar.removeCallbacks(hideInfo)
@@ -403,6 +407,16 @@ abstract class PlayerScreen : AppCompatActivity() {
         }
         val lang = pr.getString("lang", "") ?: ""
         player?.let { it.trackSelectionParameters = it.trackSelectionParameters.buildUpon().setPreferredAudioLanguage(lang.ifEmpty { null }).build() }
+        // A new look or kind of card: the list and the card are drawn again in it (Looks.kt).
+        val now = (pr.getString("look", "") ?: "") + "/" + (pr.getString("bar", "") ?: "")
+        if (now != built) {
+            if (built.isNotEmpty()) {
+                info = infoFor(this, infoBar as LinearLayout)
+                shown?.let { info.channel(it.first, it.second) }
+            }
+            built = now
+            Looks.paintList(this)
+        }
         tellInfo()
     }
 
