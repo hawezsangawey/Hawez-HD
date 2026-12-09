@@ -36,6 +36,8 @@ class Live(
         override fun run() {
             if (a.isFinishing || a.isDestroyed) return
             remind()
+            // Settings → Features: a match about to start, and the row of the TV's home screen.
+            if (repair == null) { MatchAlert.check(a, all(), a.onAir(), play); HomeRow.sync(a, all()) }
             val every = if (repair != null) 60_000L else 5 * 60_000L
             if (SystemClock.elapsedRealtime() - asked >= every - 1000) check()
             h.postDelayed(this, 30_000L)
