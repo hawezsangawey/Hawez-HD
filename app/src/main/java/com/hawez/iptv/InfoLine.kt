@@ -41,6 +41,8 @@ fun infoFor(a: Activity, box: LinearLayout): InfoView {
         box.layoutParams = it
     }
     val kind = a.getSharedPreferences("kurdtv", Context.MODE_PRIVATE).getString("bar", "card") ?: "card"
+    // The bar of the iCone receiver (Icone.kt).
+    if (kind == "icone") return IconeBar(a, box)
     return if (kind == "card" || Looks.bars.none { it.first == kind }) InfoCard(a, box) else InfoLine(a, box, kind)
 }
 
