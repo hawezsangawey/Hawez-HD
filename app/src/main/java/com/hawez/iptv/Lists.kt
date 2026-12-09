@@ -28,20 +28,21 @@ object Lists {
 
     private fun prefs(c: Context) = c.getSharedPreferences("kurdtv", Context.MODE_PRIVATE)
 
-    fun favs(c: Context): Set<String> = prefs(c).getStringSet("favs", null)?.toSet() ?: emptySet()
+    // Each profile keeps its own (Profiles.kt).
+    fun favs(c: Context): Set<String> = prefs(c).getStringSet(Profiles.key(c, "favs"), null)?.toSet() ?: emptySet()
 
     // Adds or takes away a favourite; true when it is a favourite now.
     fun toggleFav(c: Context, url: String): Boolean {
         val s = favs(c).toMutableSet()
         val now = if (s.remove(url)) false else { s.add(url); true }
-        prefs(c).edit().putStringSet("favs", s).apply()
+        prefs(c).edit().putStringSet(Profiles.key(c, "favs"), s).apply()
         return now
     }
 
     fun recentOn(c: Context) = prefs(c).getBoolean("recent_on", true)
 
     fun recent(c: Context): List<String> =
-        (prefs(c).getString("recent", "") ?: "").split("\n").filter { it.isNotEmpty() }
+        (prefs(c).getString(Profiles.key(c, "recent"), "") ?: "").split("\n").filter { it.isNotEmpty() }
 
     // The newest first, each link once, ten at most.
     fun pushRecent(old: List<String>, url: String): List<String> =
@@ -49,7 +50,7 @@ object Lists {
 
     fun played(c: Context, url: String) {
         if (url.isEmpty()) return
-        prefs(c).edit().putString("recent", pushRecent(recent(c), url).joinToString("\n")).apply()
+        prefs(c).edit().putString(Profiles.key(c, "recent"), pushRecent(recent(c), url).joinToString("\n")).apply()
     }
 
     // The special groups that have something in them, for this list (TV or radio).
