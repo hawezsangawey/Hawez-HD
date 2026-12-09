@@ -235,7 +235,7 @@ class NetIcon : Drawable() {
 }
 
 // The small signs of Settings, drawn in lines: 0 a person, 1 a screen with play, 2 a palette, 3 a lock, 4 Wi-Fi,
-// 5 an arrow up, 6 a speech bubble, 7 "i", 8 a phone, 9 a paper plane.
+// 5 an arrow up, 6 a speech bubble, 7 "i", 8 a phone, 9 a paper plane, 10 a star.
 class Sign(private val kind: Int) : Drawable() {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     var color = Color.parseColor("#FFE066")
@@ -266,6 +266,7 @@ class Sign(private val kind: Int) : Drawable() {
             6 -> { p.moveTo(4f, 5f); p.lineTo(20f, 5f); p.lineTo(20f, 16f); p.lineTo(9f, 16f); p.lineTo(4f, 20f); p.close(); canvas.drawPath(p, paint); p.reset() }
             7 -> { canvas.drawCircle(12f, 12f, 9f, paint); canvas.drawLine(12f, 11f, 12f, 17f, paint); canvas.drawLine(12f, 7.5f, 12f, 8f, paint) }
             8 -> { p.moveTo(6f, 3f); p.lineTo(10f, 3f); p.lineTo(12f, 8f); p.lineTo(9f, 10f); p.quadTo(11f, 14f, 14f, 15f); p.lineTo(16f, 12f); p.lineTo(21f, 14f); p.lineTo(21f, 18f); p.quadTo(21f, 20f, 19f, 20f); p.quadTo(5f, 19f, 4f, 5f); p.quadTo(4f, 3f, 6f, 3f); canvas.drawPath(p, paint); p.reset() }
+            10 -> { for (k in 0 until 10) { val r = if (k % 2 == 0) 10f else 4.2f; val t = Math.toRadians(-90.0 + k * 36); val x = 12f + r * Math.cos(t).toFloat(); val y = 12.5f + r * Math.sin(t).toFloat(); if (k == 0) p.moveTo(x, y) else p.lineTo(x, y) }; p.close(); canvas.drawPath(p, paint); p.reset() }
             9 -> { p.moveTo(3f, 11f); p.lineTo(21f, 3f); p.lineTo(15f, 21f); p.lineTo(12f, 14f); p.close(); canvas.drawPath(p, paint); p.reset(); canvas.drawLine(12f, 14f, 21f, 3f, paint) }
         }
         if (!p.isEmpty) {
