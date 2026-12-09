@@ -44,7 +44,9 @@ object Fonts {
     }
 
     // Gives a text the font that suits what is written in it now. Bold stays bold.
+    // First its words are put into the language chosen in Settings (Lang.kt).
     fun fit(t: TextView) {
+        Lang.apply(t)
         val f = face(t.context) ?: return
         if (!before.containsKey(t)) before[t] = t.typeface
         val own = before[t]
@@ -54,7 +56,7 @@ object Fonts {
 
     // Fits every text under "root" now, and again each time its writing changes.
     fun watch(root: View?) {
-        if (root == null || face(root.context) == null) return
+        if (root == null || (face(root.context) == null && Lang.code(root.context) == "ku")) return
         if (root is TextView) {
             if (before.containsKey(root)) return
             fit(root)
