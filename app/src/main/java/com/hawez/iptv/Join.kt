@@ -160,5 +160,8 @@ class Join(private val a: Activity, private val done: (String?, String) -> Unit)
         over = true
         try { dialog.dismiss() } catch (_: Exception) {}
         done(code, words)
+        // A new code made now: the welcome page, over the channels as they come (Gift.kt).
+        val g = Access.gift
+        if (code != null && g != null) { Access.gift = null; Gift(a, g.first, g.second).show() }
     }
 }
