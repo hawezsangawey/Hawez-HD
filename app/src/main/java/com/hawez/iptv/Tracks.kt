@@ -133,5 +133,5 @@ object TrackMenu {
 
 // A short line on screen, for where there is no Activity toast at hand.
 object Toastish {
-    fun say(a: Activity, s: String) = android.widget.Toast.makeText(a, s, android.widget.Toast.LENGTH_SHORT).show()
+    fun say(a: Activity, s: String) = android.widget.Toast.makeText(a, Lang.tr(a, s), android.widget.Toast.LENGTH_SHORT).show()
 }
