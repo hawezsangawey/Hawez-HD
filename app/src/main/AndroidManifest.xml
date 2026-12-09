@@ -9,6 +9,8 @@
     <!-- For opening the app when the TV is switched on (Start.kt). -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- For the row of favourite channels on the TV's home screen (HomeRow.kt). -->
+    <uses-permission android:name="com.android.providers.tv.permission.WRITE_EPG_DATA" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.software.leanback" android:required="false" />
 
@@ -57,6 +59,9 @@
             android:name=".PlayerActivity"
             android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout" />
+
+        <!-- Opens the app on a channel chosen in the row of the TV's home screen (HomeRow.kt). -->
+        <activity android:name=".HomeOpen" android:exported="true" android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <!-- Hears from the system how the installation of a newer version goes. -->
         <receiver android:name=".UpdateDone" android:exported="false" />
