@@ -44,6 +44,8 @@ class Remote(
     fun typing() = typed.isNotEmpty()
 
     fun key(e: KeyEvent): Boolean {
+        // ⏯ ⏪ ⏩ for timeshift, when Settings → Features has it (Shift.kt).
+        if (Shift.key(a, e)) return true
         val d = digitOf(e.keyCode)
         if (d >= 0) {
             if (typed.isEmpty() && d == 0) { back(); return true }
