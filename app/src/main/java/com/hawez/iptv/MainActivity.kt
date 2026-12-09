@@ -45,7 +45,6 @@ class MainActivity : PlayerScreen() {
     private var prev: Channel? = null
     private val remote by lazy { Remote(this, { shown }, { playChannel(it) }, { prev?.let { playChannel(it) } }, { TrackMenu.show(this, player) }) }
     private val live by lazy { Live(this, { master }, { playChannel(it); setFullscreen(true) }, { askCode(it) }) }
-    // The small picture of the channel the remote rests on (Preview.kt).
     private val preview by lazy { Preview(this) }
     private val cacheFile by lazy { File(filesDir, "playlist.m3u") }
     private val orderFile by lazy { File(filesDir, "order.txt") }
@@ -55,7 +54,7 @@ class MainActivity : PlayerScreen() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setContentView(R.layout.activity_main)
         bindPlayerViews()
-        if (savedInstanceState == null) Splash.show(this)
+        if (savedInstanceState == null) { Splash.show(this); Profiles.ask(this) }
 
         recycler = findViewById(R.id.list)
         tvGroup = findViewById(R.id.tvGroup)
@@ -358,7 +357,7 @@ class MainActivity : PlayerScreen() {
 
     private fun setData(ch: List<Channel>) {
         original = ch
-        master = ChannelOrder.apply(orderFile, ch)
+        master = ChannelOrder.apply(orderFile, Profiles.allowed(this, ch))
         playing?.let { old ->
             val now = ch.firstOrNull { it.url == old.url }
             if (now != null && now != old) {
