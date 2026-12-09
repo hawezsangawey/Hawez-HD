@@ -45,6 +45,8 @@ class MainActivity : PlayerScreen() {
     private var prev: Channel? = null
     private val remote by lazy { Remote(this, { shown }, { playChannel(it) }, { prev?.let { playChannel(it) } }, { TrackMenu.show(this, player) }) }
     private val live by lazy { Live(this, { master }, { playChannel(it); setFullscreen(true) }, { askCode(it) }) }
+    // The small picture of the channel the remote rests on (Preview.kt).
+    private val preview by lazy { Preview(this) }
     private val cacheFile by lazy { File(filesDir, "playlist.m3u") }
     private val orderFile by lazy { File(filesDir, "order.txt") }
 
@@ -53,6 +55,7 @@ class MainActivity : PlayerScreen() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setContentView(R.layout.activity_main)
         bindPlayerViews()
+        if (savedInstanceState == null) Splash.show(this)
 
         recycler = findViewById(R.id.list)
         tvGroup = findViewById(R.id.tvGroup)
@@ -123,6 +126,7 @@ class MainActivity : PlayerScreen() {
 
     override fun onStop() {
         if (editMode) saveOrder()
+        preview.stop()
         super.onStop()
     }
 
@@ -460,6 +464,8 @@ class MainActivity : PlayerScreen() {
         if (playing != null && playing?.url != c.url) prev = playing
         playing = c
         prefs().edit().putString("last", c.url).apply()
+        preview.stop()
+        Zap.warm(this, shown, c)
         Lists.played(this, c.url)
         startStream(c)
         adapter.setPlaying(c.url)
@@ -480,6 +486,7 @@ class MainActivity : PlayerScreen() {
 
     private fun setFullscreen(b: Boolean) {
         fullscreen = b
+        preview.stop()
         panel.visibility = if (b) View.GONE else View.VISIBLE
         if (b) {
             playing?.let { showInfo(it, placeOf(it)) }
@@ -505,6 +512,7 @@ class MainActivity : PlayerScreen() {
     private fun updateFooter(pos: Int) {
         if (pos !in shown.indices) return
         val c = shown[pos]
+        if (!editMode) preview.focus(c, playing)
         tvInfo.text = if (editMode) editInfo()
         else "${c.name}  |  ${groups[gi]}  |  ${pos + 1}/${shown.size}"
     }
