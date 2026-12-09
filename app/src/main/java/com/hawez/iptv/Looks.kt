@@ -132,6 +132,8 @@ object Looks {
 // The two choices of the look in Settings: the look of the app and the kind of channel card. Their chips
 // can be more than the page is wide, so they roll sideways under their names.
 internal fun SettingsScreen.lookChoices() {
+    // The language of the app first (Lang.kt).
+    langChoice()
     fun wide(r: LinearLayout): View {
         r.orientation = LinearLayout.VERTICAL
         r.gravity = Gravity.START
