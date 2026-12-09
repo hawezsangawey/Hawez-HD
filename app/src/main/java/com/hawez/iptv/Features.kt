@@ -9,9 +9,12 @@ object Features {
 
     val PREVIEW = One("f_preview", "پێشبینی کەناڵ لە لیستدا", true)
     val FAST = One("f_fast", "گۆڕینی خێرای کەناڵ", true)
+    val ALERTS = One("f_alerts", "ئاگاداری یاری", true)
+    val HOME = One("f_home", "ڕیز لە شاشەی سەرەکی تیڤی", true)
+    val PROFILES = One("f_profiles", "پرۆفایل بۆ ئەندامانی خێزان", false)
 
     // In the order Settings shows them.
-    val all = listOf(PREVIEW, FAST)
+    val all = listOf(PREVIEW, FAST, ALERTS, HOME, PROFILES)
 
     fun on(c: Context, f: One) = c.getSharedPreferences("kurdtv", Context.MODE_PRIVATE).getBoolean(f.key, f.on)
 }
@@ -20,13 +23,23 @@ object Features {
 internal fun SettingsScreen.features() {
     val says = mapOf(
         Features.PREVIEW.key to "کاتێک لە لیستدا لەسەر کەناڵێک دەوەستیت، وێنەیەکی بچووکی ڕاستەوخۆی (بێ دەنگ) لە لای وێنەکەوە دەردەکەوێت. ئینتەرنێتی زیاتر بەکاردەهێنێت.",
-        Features.FAST.key to "ئەپەکە پەیوەندی بە کەناڵی پێشوو و دواترەوە ئامادە دەکات، و کەناڵ زووتر دەست پێدەکات (ئەمەی دووەم دوای داخستن و کردنەوەی ئەپ). ئەگەر Buffer «زۆر» بێت، ئەوە دەمێنێتەوە."
+        Features.FAST.key to "ئەپەکە پەیوەندی بە کەناڵی پێشوو و دواترەوە ئامادە دەکات، و کەناڵ زووتر دەست پێدەکات (ئەمەی دووەم دوای داخستن و کردنەوەی ئەپ). ئەگەر Buffer «زۆر» بێت، ئەوە دەمێنێتەوە.",
+        Features.ALERTS.key to "١٠ خولەک پێش دەستپێکردنی یارییەکی خشتەی یارییەکان، پەنجەرەیەک دەردەکەوێت؛ OK بۆ ڕۆیشتن بۆ کەناڵەکەی.",
+        Features.HOME.key to "کەناڵە دڵخوازەکان وەک ڕیزێک لە شاشەی سەرەکی Android TV؛ لە Google TV دوایین کەناڵ لە «بەردەوامبوون لە سەیرکردن».",
+        Features.PROFILES.key to "هەر ئەندامێک دڵخواز و دوایین کەناڵەکانی خۆی هەیە. کاتێک دوو پرۆفایل یان زیاتر هەبێت، ئەپەکە لە سەرەتادا دەپرسێت کێ سەیر دەکات."
     )
     for (f in Features.all) {
+        // In a children's profile the profiles cannot be changed here: only another one chosen (with the PIN).
+        if (f === Features.PROFILES && Profiles.now(a).kids) {
+            add(button("گۆڕینی پرۆفایل", 'y') { dialog.dismiss(); Profiles.pick(a) }, 12f)
+            continue
+        }
         add(option(f.name, listOf("نەخێر", "بەڵێ"), if (Features.on(a, f)) 1 else 0) {
             prefs.edit().putBoolean(f.key, it == 1).apply()
             onLook()
+            if (f === Features.PROFILES) again()
         }, 8f)
         says[f.key]?.let { add(text(it, 13f, "#AAB6D3"), 4f) }
+        if (f === Features.PROFILES) profiles()
     }
 }
