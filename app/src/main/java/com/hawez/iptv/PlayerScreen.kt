@@ -394,7 +394,8 @@ abstract class PlayerScreen : AppCompatActivity() {
     private fun loadControl(): DefaultLoadControl = when (prefs().getString("buffer", "normal")) {
         "low" -> DefaultLoadControl.Builder().setBufferDurationsMs(8000, 20000, 1000, 2000).build()
         "high" -> DefaultLoadControl.Builder().setBufferDurationsMs(30000, 120000, 4000, 8000).build()
-        else -> DefaultLoadControl()
+        // A quicker start for the fast change of Settings → Features (Features.kt).
+        else -> if (Features.on(this, Features.FAST)) DefaultLoadControl.Builder().setBufferDurationsMs(50_000, 50_000, 1000, 3000).build() else DefaultLoadControl()
     }
 
     // The size of the picture and the language of the sound chosen in Settings, and the card again.
