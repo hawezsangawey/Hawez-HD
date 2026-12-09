@@ -126,11 +126,11 @@ object Looks {
     }
 
     // The kinds of channel card that can be chosen, kept as "bar" in Settings.
-    val bars = listOf(Pair("card", "کارتی تەواو"), Pair("recv", "ڕەسیڤەر"), Pair("glass", "شووشەیی"), Pair("thin", "هێڵی باریک"), Pair("thinh", "باریک بە H"))
+    val bars = listOf(Pair("card", "کارتی تەواو"), Pair("recv", "ڕەسیڤەر"), Pair("glass", "شووشەیی"), Pair("thin", "هێڵی باریک"), Pair("thinh", "باریک بە H"), Pair("icone", "iCone"))
 }
 
-// The two choices of the look in Settings: the look of the app and the kind of channel card. Their chips
-// can be more than the page is wide, so they roll sideways under their names.
+// The choices of the look in Settings: the language, the look of the app, the kind of channel card and the channel
+// list. The chips of the two long ones can be more than the page is wide, so they roll sideways under their names.
 internal fun SettingsScreen.lookChoices() {
     // The language of the app first (Lang.kt).
     langChoice()
@@ -160,4 +160,9 @@ internal fun SettingsScreen.lookChoices() {
         prefs.edit().putString("bar", bars[it].first).apply()
         onLook()
     }), 8f)
+    // The channel list: the app's own, or the column of the iCone receiver (IconeList.kt).
+    val lists = listOf("hawez", "icone")
+    add(option("لیستی کەناڵەکان", listOf("Hawez", "iCone"), lists.indexOf(prefs.getString("list_style", "hawez")).coerceAtLeast(0)) {
+        prefs.edit().putString("list_style", lists[it]).apply()
+    }, 8f)
 }
