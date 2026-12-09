@@ -29,8 +29,7 @@ import androidx.media3.ui.PlayerView
 import coil.load
 import kotlin.math.roundToInt
 
-// The empty space left and right (first) and above and below (second) of a picture
-// that is fitted, centred, into a box. Sizes in pixels; no space when a size is unknown.
+// The empty space beside (first) and above (second) a picture fitted, centred, into a box (pixels).
 fun pictureGap(boxW: Int, boxH: Int, picW: Float, picH: Float): Pair<Int, Int> {
     if (boxW <= 0 || boxH <= 0 || picW <= 0f || picH <= 0f) return Pair(0, 0)
     val scale = minOf(boxW / picW, boxH / picH)
@@ -49,9 +48,8 @@ fun showWatermark(image: ImageView, own: Int, dp: Float) {
     image.visibility = View.VISIBLE
 }
 
-// How far a channel's own logo stays from the top or the bottom of the screen, in pixels. "gap" is the empty
-// space beside and above the picture. The Hawez mark stands in the top right corner of the screen (14dp from
-// the side, 7dp from the top, 20dp high and about as wide): a logo that would touch it goes just below it.
+// How far a channel's own logo stays from the top or the bottom of the screen (pixels); "gap" is the space
+// beside and above the picture. A logo that would touch the Hawez mark (top right corner) goes below it.
 fun markEdge(pos: String, gap: Pair<Int, Int>, dp: Float): Int {
     val edge = gap.second + (12 * dp).toInt()
     val touches = pos == "tr" && gap.first < 28 * dp && gap.second < 20 * dp
@@ -127,6 +125,7 @@ abstract class PlayerScreen : AppCompatActivity() {
     private var http: DefaultHttpDataSource.Factory? = null
     protected var playing: Channel? = null
     fun onAir() = playing
+    fun exo() = player
     // The bitrate of the stream on air, as the pieces of it that arrive tell (bits a second; 0 = not known yet).
     private var bitrate = 0L
     private val hideInfo = Runnable {
@@ -217,6 +216,8 @@ abstract class PlayerScreen : AppCompatActivity() {
             override fun onPlayerError(error: PlaybackException) {
                 // A channel with backup links moves on to the next one. When none is left the notice comes,
                 // and the links are tried again from time to time until the channel is back.
+                // Stopped too long in a live channel (Shift.kt): back to live.
+                if (error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) { player?.seekToDefaultPosition(); player?.prepare(); return }
                 val played = if (readyAt == 0L) 0L else SystemClock.elapsedRealtime() - readyAt
                 if (turn.next(played)) playLink() else { down.show(); Problems.report(this@PlayerScreen, playing, error.errorCodeName) }
             }
