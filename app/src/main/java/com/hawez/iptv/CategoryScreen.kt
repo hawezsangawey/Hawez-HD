@@ -56,12 +56,10 @@ class CategoryScreen(
         card.orientation = LinearLayout.VERTICAL
         card.layoutDirection = View.LAYOUT_DIRECTION_LTR
         card.setPadding(px(16), px(12), px(16), px(14))
-        val back = GradientDrawable(
-            GradientDrawable.Orientation.TL_BR,
-            intArrayOf(Color.parseColor("#07163A"), Color.parseColor("#0B2F7A"), Color.parseColor("#0E5A8F"))
-        )
+        // In the colours of the look chosen in Settings (Looks.kt).
+        val back = GradientDrawable(GradientDrawable.Orientation.TL_BR, Looks.now(a).screen)
         back.cornerRadius = 26 * dp
-        back.setStroke(px(2), Color.parseColor("#55FFFFFF"))
+        back.setStroke(px(2), Looks.now(a).panelEdge)
         card.background = back
 
         // The title line: the red button's dot and name, then TV or radio, then how many categories there are.
@@ -140,7 +138,7 @@ class CategoryScreen(
         val r = LinearLayout(a)
         r.orientation = LinearLayout.HORIZONTAL
         r.setGravity(Gravity.CENTER_VERTICAL)
-        r.setBackgroundResource(R.drawable.glass_row)
+        r.background = Looks.row(a)
         r.isFocusable = true
         r.isClickable = true
         r.minimumHeight = px(42)
@@ -149,8 +147,11 @@ class CategoryScreen(
         val num = text(String.format(Locale.US, "%02d", i + 1), 15f, "#99FFFFFF")
         num.typeface = Typeface.MONOSPACE
         r.addView(num, LinearLayout.LayoutParams(px(36), wrap))
-        r.addView(text(if (inUse) "▶" else "", 12f, "#FFE066"), LinearLayout.LayoutParams(px(18), wrap))
-        val name = text(names[i], 17f, if (inUse) "#FFE066" else "#FFFFFF", inUse)
+        val pointer = text(if (inUse) "▶" else "", 12f, "#FFE066")
+        pointer.setTextColor(Looks.now(a).accent)
+        r.addView(pointer, LinearLayout.LayoutParams(px(18), wrap))
+        val name = text(names[i], 17f, "#FFFFFF", inUse)
+        if (inUse) name.setTextColor(Looks.now(a).accent)
         name.maxLines = 1
         name.ellipsize = TextUtils.TruncateAt.END
         r.addView(name, LinearLayout.LayoutParams(0, wrap, 1f))
