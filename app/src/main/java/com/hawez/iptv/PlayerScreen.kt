@@ -126,6 +126,7 @@ abstract class PlayerScreen : AppCompatActivity() {
     // Makes the player's connections to the channels' servers.
     private var http: DefaultHttpDataSource.Factory? = null
     protected var playing: Channel? = null
+    fun onAir() = playing
     // The bitrate of the stream on air, as the pieces of it that arrive tell (bits a second; 0 = not known yet).
     private var bitrate = 0L
     private val hideInfo = Runnable {
@@ -274,6 +275,7 @@ abstract class PlayerScreen : AppCompatActivity() {
         turn = LinkTurn(listOf(c.url) + c.alts)
         bitrate = 0L
         Watch.play(this, c)
+        HomeRow.watched(this, c)
         // The channel's server is told what its owner asked for, and the usual otherwise.
         http?.setUserAgent(c.agent.ifEmpty { AGENT })
         http?.setDefaultRequestProperties(if (c.referer.isEmpty()) emptyMap() else mapOf("Referer" to c.referer))
