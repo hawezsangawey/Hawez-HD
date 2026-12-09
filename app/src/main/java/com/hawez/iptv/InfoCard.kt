@@ -23,6 +23,9 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
+// The Hawez name of the card, as activity_main.xml first wrote it.
+private var brandKept = ""
+
 // The day of the week in Kurdish, for Calendar's numbering (1 = Sunday).
 private val DAYS = arrayOf("یەکشەممە", "دووشەممە", "سێشەممە", "چوارشەممە", "پێنجشەممە", "هەینی", "شەممە")
 
@@ -31,7 +34,7 @@ private val DAYS = arrayOf("یەکشەممە", "دووشەممە", "سێشەمم
 // for the category, the network, the bitrate and the S and Q bars; and, when the guide knows the channel,
 // a row for the programme on now and the next one. It is drawn in the colours of the channel list.
 // It is built in code into the info bar of activity_main.xml, in place of what that file puts there.
-class InfoCard(private val a: Activity, private val box: LinearLayout) {
+class InfoCard(private val a: Activity, private val box: LinearLayout) : InfoView {
     private val dp = a.resources.displayMetrics.density
 
     // A television has room for larger writing and more facts than a phone.
@@ -135,22 +138,19 @@ class InfoCard(private val a: Activity, private val box: LinearLayout) {
 
     init {
         // The Hawez name, as activity_main.xml writes it, in its own font when the app has one.
-        val brandText = box.findViewById<TextView>(R.id.infoBrand)?.text?.toString() ?: ""
+        // (kept, since the card can be built again when Settings changes and the name is then gone)
+        val brandText = box.findViewById<TextView>(R.id.infoBrand)?.text?.toString()?.also { brandKept = it } ?: brandKept
         box.removeAllViews()
         box.orientation = LinearLayout.VERTICAL
         box.layoutDirection = View.LAYOUT_DIRECTION_LTR
-        val bg = GradientDrawable(
-            GradientDrawable.Orientation.LEFT_RIGHT,
-            intArrayOf(Color.parseColor("#D1963C96"), Color.parseColor("#DB1C3E96"), Color.parseColor("#D60E64A0"))
-        )
-        bg.cornerRadius = 24 * dp
-        bg.setStroke(px(1.5f), Color.parseColor("#61FFFFFF"))
-        box.background = bg
+        // In the colours of the look chosen in Settings (Looks.kt).
+        box.background = Looks.card(a, 24f)
         box.setPadding(px(sz(24f, 14f)), px(sz(14f, 10f)), px(sz(24f, 14f)), px(sz(14f, 10f)))
 
         // The top row.
         val top = row()
         num = text(sz(30f, 22f), "#FFE066", true)
+        num.setTextColor(Looks.now(a).accent)
         num.typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
         top.addView(num)
         logo = ImageView(a)
@@ -288,7 +288,7 @@ class InfoCard(private val a: Activity, private val box: LinearLayout) {
     }
 
     // A new channel: its number on the list, logo, name and category.
-    fun channel(c: Channel, index: Int) {
+    override fun channel(c: Channel, index: Int) {
         channel = c
         num.text = String.format(Locale.US, "%04d", index + 1)
         if (c.logo.isEmpty()) logo.setImageDrawable(null) else logo.load(c.logo)
@@ -300,7 +300,7 @@ class InfoCard(private val a: Activity, private val box: LinearLayout) {
     }
 
     // What the player says of the picture and the sound; "" for what it does not know yet.
-    fun facts(size: String, coding: String, frames: String, audio: String, isHdr: Boolean, isLive: Boolean) {
+    override fun facts(size: String, coding: String, frames: String, audio: String, isHdr: Boolean, isLive: Boolean) {
         set(res, size)
         set(codec, coding)
         set(fps, frames)
@@ -310,7 +310,7 @@ class InfoCard(private val a: Activity, private val box: LinearLayout) {
     }
 
     // The bitrate of the stream (bits a second; 0 = unknown).
-    fun rate(bps: Long) {
+    override fun rate(bps: Long) {
         val v = rateText(bps)
         if (v.isEmpty()) {
             rate.visibility = View.GONE
@@ -326,7 +326,7 @@ class InfoCard(private val a: Activity, private val box: LinearLayout) {
     }
 
     // The S and Q bars, every two seconds; the clock, the network and the guide go with them.
-    fun meters(s: Int, q: Int) {
+    override fun meters(s: Int, q: Int) {
         barS.set(s, "#FFD400")
         barQ.set(q, "#2EE59D")
         tvS.text = "$s%"
