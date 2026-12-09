@@ -61,6 +61,8 @@ class SettingsScreen(
     private val items = ArrayList<LinearLayout>()
     private val pages = SettingsPages(this)
     private var at = -1
+    // Draws the screen again in the look chosen (Looks.kt); set by show().
+    internal var paint: () -> Unit = {}
 
     private val sections = listOf(
         Pair(0, "ئەژمێر و بەشداری"), Pair(1, "لێدەر و پەخش"), Pair(2, "ڕووکار"), Pair(3, "قفڵی منداڵان"),
@@ -177,12 +179,12 @@ class SettingsScreen(
     fun show() {
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
         val root = FrameLayout(a)
-        root.setBackgroundResource(R.drawable.bg_screen)
-        for ((color, g) in listOf(Pair("#FF2E93", Gravity.TOP or Gravity.RIGHT), Pair("#19D3FF", Gravity.BOTTOM or Gravity.LEFT))) {
+        val glows = ArrayList<ImageView>()
+        for (g in listOf(Gravity.TOP or Gravity.RIGHT, Gravity.BOTTOM or Gravity.LEFT)) {
             val glow = ImageView(a)
+            glows.add(glow)
             glow.setImageResource(R.drawable.glow)
             glow.scaleType = ImageView.ScaleType.FIT_XY
-            glow.setColorFilter(Color.parseColor(color))
             glow.alpha = 0.5f
             root.addView(glow, FrameLayout.LayoutParams(px(520f), px(520f), g).also { it.setMargins(-px(160f), -px(160f), -px(160f), -px(180f)) })
         }
@@ -194,13 +196,14 @@ class SettingsScreen(
         // The list of sections.
         val nav = LinearLayout(a)
         nav.orientation = LinearLayout.VERTICAL
-        val navBg = GradientDrawable(
-            GradientDrawable.Orientation.TL_BR,
-            intArrayOf(Color.parseColor("#B3963C96"), Color.parseColor("#BF1C3E96"), Color.parseColor("#B30E64A0"))
-        )
-        navBg.cornerRadius = 24 * dp
-        navBg.setStroke(px(1.5f), Color.parseColor("#59FFFFFF"))
-        nav.background = navBg
+        paint = {
+            val l = Looks.now(a)
+            root.background = Looks.screen(a)
+            glows[0].setColorFilter(l.glowA)
+            glows[1].setColorFilter(l.glowB)
+            nav.background = Looks.card(a, 24f, false)
+        }
+        paint()
         nav.setPadding(px(12f), px(12f), px(12f), px(12f))
         val head = LinearLayout(a)
         head.gravity = Gravity.CENTER_VERTICAL
@@ -369,6 +372,7 @@ class SettingsScreen(
     }
 
     private fun look() {
+        lookChoices()
         choice("شێوەی Resolution لەسەر کارتی کەناڵ", "res_style", listOf("p", "name"), listOf("1080p", "FHD 1080p"), "p")
         choice("ماوەی دەرکەوتنی کارتی کەناڵ", "info_s", listOf("3", "5", "8"), listOf("٣ چرکە", "٥ چرکە", "٨ چرکە"), "5")
         yesNo("کاتژمێری ١٢ کاتژمێری", "clock12", false)
