@@ -435,5 +435,5 @@ abstract class PlayerScreen : AppCompatActivity() {
 
     protected fun prefs(): SharedPreferences = getSharedPreferences("kurdtv", MODE_PRIVATE)
 
-    protected fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
+    protected fun toast(s: String) = Toast.makeText(this, Lang.tr(this, s), Toast.LENGTH_SHORT).show()
 }
