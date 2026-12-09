@@ -74,7 +74,9 @@ object TrackMenu {
                 else { if (sel) textOn = true; text.add(Row(trackName(f.language, f.label, 0, ++nt).replace("دەنگی", "ژێرنووس"), sel, pick)) }
             }
         }
-        if (audio.size < 2 && text.isEmpty()) { Toastish.say(a, "ئەم کەناڵە تەنها یەک دەنگی هەیە"); return }
+        // Stopping and going back in a live channel, when Settings → Features has it (Shift.kt).
+        val shift = Shift.rows(a, p).map { Row(it.first, false, it.second) }
+        if (audio.size < 2 && text.isEmpty() && shift.isEmpty()) { Toastish.say(a, "ئەم کەناڵە تەنها یەک دەنگی هەیە"); return }
         if (text.isNotEmpty()) text.add(0, Row("کوژاوە", !textOn, {
             p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
                 .clearOverridesOfType(C.TRACK_TYPE_TEXT).setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
@@ -107,6 +109,7 @@ object TrackMenu {
             card.addView(t, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = px(4f) })
             if (first == null || r.on) first = t
         }
+        if (shift.isNotEmpty()) { head("⏯ Timeshift"); rows(shift) }
         if (audio.isNotEmpty()) { head("🔊 دەنگ"); rows(audio) }
         if (text.isNotEmpty()) { head("💬 ژێرنووس"); rows(text) }
         val sc = ScrollView(a)
