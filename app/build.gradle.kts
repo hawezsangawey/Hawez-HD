@@ -9,6 +9,17 @@ plugins {
 val buildNumber = (System.getenv("VERSION_CODE") ?: "").toIntOrNull() ?: 1
 val keyFile = System.getenv("KEYSTORE_FILE") ?: ""
 
+// Also given by the build on GitHub: the app's key (the repository's secret APP_KEY, copied from the panel) and
+// the fingerprint of our signing certificate (CERT_SHA). The key goes into the app mixed, not as it is: Seal.kt
+// undoes the mixing with the same seed. Without them the app asks for the list as before (Seal.kt).
+val appKey = (System.getenv("APP_KEY") ?: "").trim().lowercase()
+val certSha = (System.getenv("CERT_SHA") ?: "").trim().lowercase().replace(":", "")
+fun mixed(k: String): String {
+    if (!Regex("^[0-9a-f]{64}$").matches(k)) return ""
+    val pad = java.security.MessageDigest.getInstance("SHA-256").digest("Hawez HD - Kurdistan".toByteArray(Charsets.UTF_8))
+    return (0 until 32).joinToString("") { i -> "%02x".format(k.substring(2 * i, 2 * i + 2).toInt(16) xor (pad[i].toInt() and 0xff)) }
+}
+
 android {
     namespace = "com.hawez.iptv"
     compileSdk = 34
@@ -18,7 +29,10 @@ android {
         targetSdk = 34
         versionCode = buildNumber
         versionName = "1.$buildNumber"
+        buildConfigField("String", "K", "\"${mixed(appKey)}\"")
+        buildConfigField("String", "CERT", "\"${if (Regex("^[0-9a-f]{64}$").matches(certSha)) certSha else ""}\"")
     }
+    buildFeatures { buildConfig = true }
     // Every version is signed with the same key, so that a new one installs over the one before it.
     signingConfigs {
         if (keyFile.isNotEmpty()) {
