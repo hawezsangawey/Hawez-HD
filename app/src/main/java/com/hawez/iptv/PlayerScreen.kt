@@ -213,6 +213,7 @@ abstract class PlayerScreen : AppCompatActivity() {
             .setMediaSourceFactory(DefaultMediaSourceFactory(this).setDataSourceFactory(DefaultDataSource.Factory(this, ds)).setDrmSessionManagerProvider(DrmPicker(ds)))
             .setLoadControl(Buffers.load(this))
             .setLivePlaybackSpeedControl(Buffers.live())
+            .setRenderersFactory(SoftDecode.factory(this))
             .build()
         p.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
@@ -295,6 +296,7 @@ abstract class PlayerScreen : AppCompatActivity() {
         picture = null
         showResolution()
         player?.apply {
+            if (SoftDecode.set(playing)) stop()
             setMediaItem(mediaItem(turn.current, playing))
             prepare()
             playWhenReady = true
