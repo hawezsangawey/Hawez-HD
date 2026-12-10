@@ -17,6 +17,7 @@ import android.widget.TextView
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
@@ -115,14 +116,15 @@ class Preview(private val a: Activity) {
         val ds = DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true).setUserAgent(c.agent.ifEmpty { "Mozilla/5.0" })
         if (c.referer.isNotEmpty()) ds.setDefaultRequestProperties(mapOf("Referer" to c.referer))
         val p = ExoPlayer.Builder(a)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(a).setDataSourceFactory(ds).setDrmSessionManagerProvider(DrmPicker(ds)))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(a).setDataSourceFactory(DefaultDataSource.Factory(a, ds)).setDrmSessionManagerProvider(DrmPicker(ds)))
             .setLoadControl(DefaultLoadControl.Builder().setBufferDurationsMs(3000, 8000, 800, 1500).build())
             .build()
         p.volume = 0f
         p.trackSelectionParameters = p.trackSelectionParameters.buildUpon().setMaxVideoSizeSd().build()
         p.setVideoTextureView(screen)
         p.addListener(object : Player.Listener {
-            override fun onPlayerError(error: PlaybackException) { stop() }
+            // A link whose kind could not be told is looked at and played again, if still wanted (Kinds.kt).
+            override fun onPlayerError(error: PlaybackException) { if (!Kinds.retry(error, c.url, c) { if (want?.url == it) play() }) stop() }
         })
         p.setMediaItem(mediaItem(c.url, c))
         p.prepare()
