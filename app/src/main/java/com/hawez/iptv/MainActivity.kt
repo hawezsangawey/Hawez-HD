@@ -35,18 +35,19 @@ class MainActivity : PlayerScreen() {
     private var original: List<Channel> = emptyList()
     private var master: List<Channel> = emptyList()
     private var all: List<Channel> = emptyList()
-    private var groups: List<String> = emptyList()
-    private var shown: List<Channel> = emptyList()
-    private var gi = 0
+    var groups: List<String> = emptyList()
+    var shown: List<Channel> = emptyList()
+    var gi = 0
     private lateinit var search: SearchBar
     private var query = ""
-    // VolumeBar.kt, Remote.kt; the iCone list (IconeList.kt).
+    // VolumeBar.kt, Remote.kt, IconeList.kt, PhoneLook.kt.
     private val volume by lazy { VolumeBar(this) }
     private var prev: Channel? = null
     private val remote by lazy { Remote(this, { shown }, { playChannel(it) }, { prev?.let { playChannel(it) } }, { TrackMenu.show(this, player) }) }
     private val live by lazy { Live(this, { master }, { playChannel(it); setFullscreen(true) }, { askCode(it) }) }
     private val preview by lazy { Preview(this) }
     private val icone by lazy { IconeList(this, { shown }, { playing }, { playChannel(it) }, { changeGroup(it) }, { "${tvGroup.text}" }) }
+    private val phone by lazy { PhoneLook(this) }
     private val cacheFile by lazy { File(filesDir, "playlist.m3u") }
     private val orderFile by lazy { File(filesDir, "order.txt") }
 
@@ -96,12 +97,12 @@ class MainActivity : PlayerScreen() {
             override fun handleOnBackPressed() {
                 if (editMode) exitEdit()
                 else if (query.isNotEmpty()) endSearch()
-                else if (!fullscreen && playing != null) setFullscreen(true)
+                else if (!fullscreen && playing != null && !phone.on) setFullscreen(true)
                 else if (ExitGuard.press(this@MainActivity)) finish()
             }
         })
 
-        fullscreen = hasSource()
+        fullscreen = !phone.start() && hasSource()
         panel.visibility = if (fullscreen) View.GONE else View.VISIBLE
 
         if (cacheFile.exists()) {
@@ -216,7 +217,7 @@ class MainActivity : PlayerScreen() {
         lblBlue.setText(if (editMode) R.string.clear_selection else R.string.settings)
     }
 
-    private fun showPackages() {
+    fun showPackages() {
         if (groups.isEmpty()) return
         val perGroup = all.groupingBy { it.group }.eachCount()
         val counts = groups.mapIndexed { i, g -> if (i == 0) all.size else Lists.pick(this, all, g)?.size ?: perGroup[g] ?: 0 }
@@ -230,11 +231,11 @@ class MainActivity : PlayerScreen() {
         }.show()
     }
 
-    private fun showSettings() {
+    fun showSettings() {
         SettingsScreen(this, prefs(), { load() }, { askCode() }, { resetOrder() }, { applySettings(); regroup() }, { master.map { it.group }.distinct() }).show()
     }
 
-    private fun toggleRadio() {
+    fun toggleRadio() {
         val target = !radioMode
         if (target && master.none { isRadio(it) }) {
             toast(getString(R.string.no_radio))
@@ -406,7 +407,7 @@ class MainActivity : PlayerScreen() {
     }
 
     // A long press of OK: a favourite or not.
-    private fun fav(pos: Int) {
+    fun fav(pos: Int) {
         val c = shown.getOrNull(pos) ?: return
         if (editMode) return
         toast(if (Lists.toggleFav(this, c.url)) "★ زیادکرا بۆ دڵخوازەکان" else "لە دڵخوازەکان لابرا")
@@ -430,7 +431,7 @@ class MainActivity : PlayerScreen() {
         applyGroup()
     }
 
-    private fun applyGroup() {
+    fun applyGroup() {
         if (query.isNotEmpty()) {
             query = ""
             search.clear(false)
@@ -460,7 +461,7 @@ class MainActivity : PlayerScreen() {
 
     private fun placeOf(c: Channel): Int = placeIn(shown, c).let { if (it < 0) 0 else it }
 
-    private fun playChannel(c: Channel) {
+    fun playChannel(c: Channel) {
         if (!Lock.pass(this, c.group) { playChannel(c) }) return
         if (playing != null && playing?.url != c.url) prev = playing
         playing = c
