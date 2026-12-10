@@ -22,6 +22,7 @@ import android.widget.TextView
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
@@ -74,6 +75,7 @@ object MultiView {
 
         fun start(c: Cell, ch: Channel) {
             c.player?.release()
+            c.player = null
             c.ch = ch
             c.name.text = ch.name
             Fonts.fit(c.name)
@@ -81,14 +83,17 @@ object MultiView {
             val ds = DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true).setUserAgent(ch.agent.ifEmpty { "Mozilla/5.0" })
             if (ch.referer.isNotEmpty()) ds.setDefaultRequestProperties(mapOf("Referer" to ch.referer))
             val p = ExoPlayer.Builder(a)
-                .setMediaSourceFactory(DefaultMediaSourceFactory(a).setDataSourceFactory(ds).setDrmSessionManagerProvider(DrmPicker(ds)))
+                .setMediaSourceFactory(DefaultMediaSourceFactory(a).setDataSourceFactory(DefaultDataSource.Factory(a, ds)).setDrmSessionManagerProvider(DrmPicker(ds)))
                 .setLoadControl(DefaultLoadControl.Builder().setBufferDurationsMs(4000, 15000, 1000, 2000).build())
                 .build()
             val sel = p.trackSelectionParameters.buildUpon()
             p.trackSelectionParameters = (if (n > 2) sel.setMaxVideoSizeSd() else sel.setMaxVideoSize(1280, 720)).build()
             p.setVideoTextureView(c.screen)
             p.addListener(object : Player.Listener {
-                override fun onPlayerError(error: PlaybackException) { c.note.visibility = View.VISIBLE }
+                // A link whose kind could not be told is looked at and started again, if still wanted (Kinds.kt).
+                override fun onPlayerError(error: PlaybackException) {
+                    if (!Kinds.retry(error, ch.url, ch) { if (d.isShowing && c.ch === ch) start(c, ch) }) c.note.visibility = View.VISIBLE
+                }
             })
             p.setMediaItem(mediaItem(ch.url, ch))
             p.prepare()
