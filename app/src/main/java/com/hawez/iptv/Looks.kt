@@ -160,4 +160,15 @@ internal fun SettingsScreen.lookChoices() {
         prefs.edit().putString("bar", bars[it].first).apply()
         onLook()
     }), 8f)
+    // The look of the app on a phone held upright (PhoneLook.kt), on a phone only. The screen is made anew in it.
+    if (PhoneLook.phone(a)) {
+        val ph = PhoneLook.STYLES
+        val now = prefs.getString("phone_look", "") ?: ""
+        val name = when (Lang.code(a)) { "ar" -> "واجهة الهاتف"; "en" -> "Phone look"; else -> "ڕووکاری مۆبایل" }
+        add(wide(option(name, ph.map { it.second }, ph.indexOfFirst { it.first == now }.coerceAtLeast(0)) {
+            prefs.edit().putString("phone_look", ph[it].first).apply()
+            dialog.dismiss()
+            a.recreate()
+        }), 8f)
+    }
 }
