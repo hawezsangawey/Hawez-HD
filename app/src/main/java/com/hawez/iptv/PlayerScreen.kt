@@ -224,6 +224,8 @@ abstract class PlayerScreen : AppCompatActivity() {
                 // A link whose kind could not be told: looked at, then played again (Kinds.kt).
                 if (Kinds.retry(error, turn.current, playing) { if (it == turn.current) playLink() }) return
                 val played = if (readyAt == 0L) 0L else SystemClock.elapsedRealtime() - readyAt
+                // A stream found in a web page that played a while, and whose time is up: the page is read again.
+                if (played > 10_000 && Embed.of(turn.current)) { playLink(); return }
                 if (turn.next(played)) playLink() else { down.show(); Problems.report(this@PlayerScreen, playing, error.errorCodeName) }
             }
 
@@ -282,9 +284,8 @@ abstract class PlayerScreen : AppCompatActivity() {
         bitrate = 0L
         Watch.play(this, c)
         HomeRow.watched(this, c)
-        // The channel's server is told what its owner asked for, or the usual.
-        http?.setUserAgent(c.agent.ifEmpty { AGENT })
-        http?.setDefaultRequestProperties(if (c.referer.isEmpty()) emptyMap() else mapOf("Referer" to c.referer))
+        // The channel's server is told what its owner asked for, or the usual (for a web page: Embed.kt).
+        Embed.tell(http, c, AGENT)
         down.hide()
         playLink()
     }
@@ -295,9 +296,16 @@ abstract class PlayerScreen : AppCompatActivity() {
         readyAt = 0L
         picture = null
         showResolution()
+        val link = turn.current
+        val c = playing
+        // A web page with a player in it (Embed.kt): its stream is found first, if the channel is still the one.
+        if (Embed.of(link)) Embed.find(link, c) { if (turn.current == link && playing === c) give(it ?: link, c) } else give(link, c)
+    }
+
+    private fun give(link: String, c: Channel?) {
         player?.apply {
-            if (SoftDecode.set(playing)) stop()
-            setMediaItem(mediaItem(turn.current, playing))
+            if (SoftDecode.set(c)) stop()
+            setMediaItem(mediaItem(link, c))
             prepare()
             playWhenReady = true
         }
