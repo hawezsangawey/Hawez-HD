@@ -6,6 +6,7 @@ import android.content.res.Configuration
 import android.hardware.Sensor
 import android.hardware.SensorManager
 import android.media.MediaDrm
+import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import org.json.JSONObject
@@ -31,6 +32,8 @@ object Access {
     private var device: String? = null
     private var api = ""
     private var refused = ""
+    // What an app that was opened, changed and signed again is told, instead of getting the list (Seal.kt).
+    private const val CHANGED = "ئەم ئەپە دەستکاری کراوە. تکایە ئەپی ڕەسمی Hawez HD دابەزێنە"
 
     // When the code ends, as the server said with the last list: a date like 2027-12-05,
     // "none" for a code that never ends, or null when the server did not say.
@@ -51,6 +54,7 @@ object Access {
         if (Guard.found(ctx) != null) throw IOException("guard")
         api = ctx.getString(R.string.api_url).trimEnd('/')
         refused = ctx.getString(R.string.code_invalid)
+        if (!Seal.genuine(ctx)) throw CodeException(CHANGED)
         val model = (Build.MANUFACTURER + " " + Build.MODEL).trim().take(40)
         return api + "/list?code=" + URLEncoder.encode(code.trim(), "UTF-8") + "&device=" + deviceKey(ctx) +
             "&kind=" + kind(ctx) + "&model=" + URLEncoder.encode(model, "UTF-8") + "&v=" + build(ctx)
@@ -58,21 +62,28 @@ object Access {
 
     // A new app, with no code yet, asks the server for one of this device's own (the server's /join). The answer
     // is the code; a CodeException carries the server's word when it gives none (it may be closed for this).
-    fun join(ctx: Context): String {
+    // The question is signed (Seal.kt); when the device's clock is far off, it is asked once more with the server's.
+    fun join(ctx: Context, again: Boolean = false): String {
         if (Guard.found(ctx) != null) throw IOException("guard")
         api = ctx.getString(R.string.api_url).trimEnd('/')
         refused = ctx.getString(R.string.code_invalid)
+        if (!Seal.genuine(ctx)) throw CodeException(CHANGED)
         val model = (Build.MANUFACTURER + " " + Build.MODEL).trim().take(40)
         val c = URL(api + "/join?device=" + deviceKey(ctx) + "&kind=" + kind(ctx) + "&model=" +
             URLEncoder.encode(model, "UTF-8") + "&v=" + build(ctx)).openConnection() as HttpURLConnection
         c.connectTimeout = 15000
         c.readTimeout = 20000
+        Seal.sign(c, "/join", "", deviceKey(ctx))
         try {
             val status = c.responseCode
             val body = try {
                 (if (status < 400) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
             } catch (_: Exception) { "" }
             val o = try { JSONObject(body) } catch (_: Exception) { JSONObject() }
+            if (status == 401 && !again && o.has("now")) {
+                Seal.skew = o.optLong("now") - System.currentTimeMillis() / 1000
+                return join(ctx, true)
+            }
             val code = o.optString("code", "")
             gift = o.optJSONObject("gift")?.let { Pair(it.optInt("months", 24), it.optString("tg", "")) }
             if (status == 200 && code.isNotEmpty()) return code
@@ -104,20 +115,35 @@ object Access {
     }
 
     // Downloads a text. When our server refuses the code, its message becomes a CodeException.
-    fun fetch(u: String): String {
+    // Our list is asked for signed, and comes locked for this device (Seal.kt); when the device's clock is far off,
+    // it is asked once more with the server's time.
+    fun fetch(u: String, again: Boolean = false): String {
         val c = URL(u).openConnection()
         c.connectTimeout = 15000
         c.readTimeout = 30000
         c.setRequestProperty("User-Agent", "Mozilla/5.0")
         val ours = api.isNotEmpty() && u.startsWith(api)
-        if (ours && c is HttpURLConnection && c.responseCode == 403) {
-            val body = try {
-                c.errorStream?.bufferedReader()?.use { it.readText() } ?: ""
-            } catch (_: Exception) { "" }
-            val message = try { JSONObject(body).optString("message", "") } catch (_: Exception) { "" }
-            throw CodeException(if (message.isNotEmpty()) message else refused)
+        val q = if (ours) Uri.parse(u) else null
+        val dev = q?.getQueryParameter("device") ?: ""
+        val t = if (q?.path?.endsWith("/list") == true)
+            Seal.sign(c, "/list", (q.getQueryParameter("code") ?: "").trim().uppercase(Locale.ROOT), dev) else null
+        if (ours && c is HttpURLConnection) {
+            val status = c.responseCode
+            if (status == 401 || status == 403) {
+                val body = try {
+                    c.errorStream?.bufferedReader()?.use { it.readText() } ?: ""
+                } catch (_: Exception) { "" }
+                val o = try { JSONObject(body) } catch (_: Exception) { JSONObject() }
+                if (status == 401 && !again && o.has("now")) {
+                    Seal.skew = o.optLong("now") - System.currentTimeMillis() / 1000
+                    return fetch(u, true)
+                }
+                val message = o.optString("message", "")
+                if (status == 403) throw CodeException(if (message.isNotEmpty()) message else refused)
+            }
         }
-        val text = c.getInputStream().bufferedReader().use { it.readText() }
+        val text = if (ours && t != null && c.getHeaderField("x-sealed") == "1") Seal.open(c.getInputStream().use { it.readBytes() }, dev, t)
+        else c.getInputStream().bufferedReader().use { it.readText() }
         expires = if (ours) c.getHeaderField("x-expires")?.trim()?.ifEmpty { null } else null
         return text
     }
