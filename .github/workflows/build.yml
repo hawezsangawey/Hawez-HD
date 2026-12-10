@@ -39,6 +39,26 @@ jobs:
             echo "KEYSTORE_FILE=$RUNNER_TEMP/hawez.p12" >> "$GITHUB_ENV"
             echo "KEYSTORE_PASSWORD=$PW" >> "$GITHUB_ENV"
           fi
+      # The app's key, copied from the panel (🔐) into the repository's secrets as APP_KEY, and the fingerprint of
+      # our signing certificate: the app signs what it asks the server with the key and opens the list with it,
+      # and does not work when it was changed and signed again (Seal.kt). Without APP_KEY it is built as before.
+      - name: App key
+        env:
+          APP_KEY: ${{ secrets.APP_KEY }}
+        run: |
+          K=$(printf '%s' "$APP_KEY" | tr -d '[:space:]' | tr 'A-F' 'a-f')
+          if [ -n "$K" ]; then
+            echo "::add-mask::$K"
+            if ! printf '%s' "$K" | grep -Eq '^[0-9a-f]{64}$'; then
+              echo "::error::The app's key (APP_KEY) in the repository's secrets is not right: copy it again from the panel."
+              exit 1
+            fi
+            echo "APP_KEY=$K" >> "$GITHUB_ENV"
+          fi
+          if [ -n "$KEYSTORE_FILE" ]; then
+            C=$(keytool -list -v -storetype PKCS12 -keystore "$KEYSTORE_FILE" -storepass "$KEYSTORE_PASSWORD" -alias hawez | grep -i 'SHA256:' | head -1 | sed 's/.*SHA256: *//' | tr -d ': ' | tr 'A-F' 'a-f')
+            echo "CERT_SHA=$C" >> "$GITHUB_ENV"
+          fi
       - run: gradle assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
         with:
