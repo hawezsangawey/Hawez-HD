@@ -20,7 +20,9 @@ data class Channel(
     val tid: String = "",
     // Its DRM (Drm.kt): "clearkey" or "widevine", and the keys (KID:KEY) or the licence server's address.
     val drm: String = "",
-    val lic: String = ""
+    val lic: String = "",
+    // Its picture made by a program, not the video chip (SoftDecode.kt): hz-soft="1", which the admin panel writes.
+    val soft: Boolean = false
 )
 
 object Store {
@@ -39,6 +41,7 @@ object M3u {
     private val markRe = Regex("hz-mark=\"([^\"]*)\"")
     private val posRe = Regex("hz-pos=\"([^\"]*)\"")
     private val sizeRe = Regex("hz-size=\"([^\"]*)\"")
+    private val softRe = Regex("hz-soft=\"(1|true)\"", RegexOption.IGNORE_CASE)
     private const val BG = "#HAWEZ-RADIO-BG:"
     // How to reach the seller, for the Contact page of Settings: "wa=...&tg=...&vb=...&h=...&p=...",
     // each value written as in a link. The admin panel writes it.
@@ -86,6 +89,7 @@ object M3u {
         var tid = ""
         var drm = ""
         var lic = ""
+        var soft = false
         // Many lists write the DRM lines before the #EXTINF line of their channel: they wait for it here.
         var waitDrm = ""
         var waitLic = ""
@@ -112,6 +116,7 @@ object M3u {
                 pos = posRe.find(s)?.groupValues?.get(1) ?: ""
                 size = sizeRe.find(s)?.groupValues?.get(1) ?: ""
                 tid = idRe.find(s)?.groupValues?.get(1)?.trim() ?: ""
+                soft = softRe.containsMatchIn(s)
                 alts = ArrayList()
                 agent = ""
                 referer = ""
@@ -149,7 +154,7 @@ object M3u {
                         }
                     }
                 }
-                out.add(Channel(name, link, logo, group.ifEmpty { defaultGroup }, radio, mark, pos, size, alts, agent, referer, tid, drm, lic))
+                out.add(Channel(name, link, logo, group.ifEmpty { defaultGroup }, radio, mark, pos, size, alts, agent, referer, tid, drm, lic, soft))
                 name = null
             }
         }
