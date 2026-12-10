@@ -430,7 +430,7 @@ class InfoKeys(private val a: Activity, private val box: LinearLayout) : InfoVie
 fun MainActivity.barKey(e: KeyEvent): Boolean {
     val k = e.keyCode
     if (k != KeyEvent.KEYCODE_PROG_GREEN && k != KeyEvent.KEYCODE_PROG_YELLOW) return false
-    if (getSharedPreferences("kurdtv", Context.MODE_PRIVATE).getString("bar", "card") != "keys") return false
+    if (Looks.barOf(this) != "keys") return false
     if (findViewById<View?>(R.id.panel)?.visibility == View.VISIBLE) return false
     val c = onAir() ?: return false
     if (k == KeyEvent.KEYCODE_PROG_GREEN) {
