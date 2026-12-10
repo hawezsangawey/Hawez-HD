@@ -78,10 +78,12 @@ fun licenceServer(lic: String): Pair<String, Map<String, String>> {
     return Pair(url, heads)
 }
 
-// What the player is given for a link of a channel: the link alone, or with its DRM.
+// What the player is given for a link of a channel: the link alone, or with its DRM. A link that does not say what
+// it is in its address goes with what it was found to be (Kinds.kt).
 @OptIn(UnstableApi::class)
 fun mediaItem(link: String, c: Channel?): MediaItem {
     val b = MediaItem.Builder().setUri(link)
+    Kinds.mime(link)?.let { b.setMimeType(it) }
     if (c == null || c.drm.isEmpty() || c.lic.isBlank()) return b.build()
     val server = c.lic.trim().startsWith("http", true)
     if (c.drm == "clearkey" && !server) {
