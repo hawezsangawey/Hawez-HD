@@ -32,8 +32,9 @@ interface InfoView {
 // The Hawez name of the cards, as activity_main.xml writes it; kept, since a card built again finds it no more.
 internal var brandName = ""
 
-// The card chosen in Settings ("bar"), built into the info bar of activity_main.xml. The info bar is first put
-// back where that file puts it, since some kinds of card take the whole width or the whole screen.
+// The card chosen in Settings ("bar"; «کارت بە دوگمەکان», InfoKeys.kt, when none was chosen), built into the
+// info bar of activity_main.xml. The info bar is first put back where that file puts it, since some kinds of card
+// take the whole width or the whole screen.
 fun infoFor(a: Activity, box: LinearLayout): InfoView {
     box.findViewById<TextView>(R.id.infoBrand)?.text?.toString()?.let { brandName = it }
     val d = a.resources.displayMetrics.density
@@ -44,10 +45,9 @@ fun infoFor(a: Activity, box: LinearLayout): InfoView {
         it.setMargins((16 * d).toInt(), 0, (16 * d).toInt(), (16 * d).toInt())
         box.layoutParams = it
     }
-    val kind = a.getSharedPreferences("kurdtv", Context.MODE_PRIVATE).getString("bar", "card") ?: "card"
-    return when {
-        kind == "keys" -> InfoKeys(a, box)
-        kind == "card" || Looks.bars.none { it.first == kind } -> InfoCard(a, box)
+    return when (val kind = Looks.barOf(a)) {
+        "keys" -> InfoKeys(a, box)
+        "card" -> InfoCard(a, box)
         else -> InfoLine(a, box, kind)
     }
 }
