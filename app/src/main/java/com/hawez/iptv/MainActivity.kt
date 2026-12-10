@@ -13,7 +13,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import java.io.File
 
-// The channel list side of the screen. The video side is in PlayerScreen.kt.
+// The channel list side; the video side is PlayerScreen.kt.
 class MainActivity : PlayerScreen() {
     private lateinit var recycler: RecyclerView
     private lateinit var tvGroup: TextView
@@ -40,12 +40,13 @@ class MainActivity : PlayerScreen() {
     private var gi = 0
     private lateinit var search: SearchBar
     private var query = ""
-    // The sound's line (VolumeBar.kt); the number keys, LAST and the sound key (Remote.kt).
+    // VolumeBar.kt, Remote.kt; the iCone list (IconeList.kt).
     private val volume by lazy { VolumeBar(this) }
     private var prev: Channel? = null
     private val remote by lazy { Remote(this, { shown }, { playChannel(it) }, { prev?.let { playChannel(it) } }, { TrackMenu.show(this, player) }) }
     private val live by lazy { Live(this, { master }, { playChannel(it); setFullscreen(true) }, { askCode(it) }) }
     private val preview by lazy { Preview(this) }
+    private val icone by lazy { IconeList(this, { shown }, { playing }, { playChannel(it) }, { changeGroup(it) }, { "${tvGroup.text}" }) }
     private val cacheFile by lazy { File(filesDir, "playlist.m3u") }
     private val orderFile by lazy { File(filesDir, "order.txt") }
 
@@ -109,7 +110,7 @@ class MainActivity : PlayerScreen() {
         if (hasSource()) load() else join()
     }
 
-    // A new app makes its own code first (Join.kt); the code screen comes only when that does not work.
+    // A new app gets its own code first (Join.kt).
     private fun join() = Join(this) { c, why ->
         if (c == null) askCode(why) else { prefs().edit().putString("code", c).putString("url", "").apply(); load() }
     }.show()
@@ -131,6 +132,7 @@ class MainActivity : PlayerScreen() {
 
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {
         if (e.action == KeyEvent.ACTION_DOWN) {
+            if (icone.key(e)) return true
             when (e.keyCode) {
                 KeyEvent.KEYCODE_PROG_RED -> { onRed(); return true }
                 KeyEvent.KEYCODE_PROG_GREEN -> { onGreen(); return true }
@@ -222,9 +224,9 @@ class MainActivity : PlayerScreen() {
         CategoryScreen(this, groups + live.extras, counts + live.counts(), gi, mode) { which ->
             if (live.pick(which - groups.size)) return@CategoryScreen
             if (editMode) exitEdit()
-            setFullscreen(false)
             gi = which
             applyGroup()
+            setFullscreen(false)
         }.show()
     }
 
@@ -240,8 +242,8 @@ class MainActivity : PlayerScreen() {
         }
         if (editMode) exitEdit()
         radioMode = target
-        setFullscreen(false)
         rebuild()
+        setFullscreen(false)
         toast(getString(if (radioMode) R.string.mode_radio else R.string.mode_tv))
     }
 
@@ -252,8 +254,8 @@ class MainActivity : PlayerScreen() {
         }
         endSearch()
         if (shown.isEmpty()) return
-        setFullscreen(false)
         editMode = true
+        setFullscreen(false)
         selected.clear()
         adapter.refresh()
         updateEditUi()
@@ -288,7 +290,7 @@ class MainActivity : PlayerScreen() {
         tvInfo.text = editInfo()
     }
 
-    // Moves every selected channel one step up (d = -1) or down (d = 1).
+    // Moves the selected channels up (-1) or down (1).
     private fun moveSelected(d: Int) {
         if (!editMode) return
         val focusedView = recycler.focusedChild
@@ -379,7 +381,7 @@ class MainActivity : PlayerScreen() {
         applyGroup()
     }
 
-    // The open category, or every channel whose name holds what is searched.
+    // The open category, or what is searched.
     private fun computeShown(): List<Channel> = when {
         query.isNotEmpty() -> all.filter { found(it.name, query) }
         gi == 0 -> all
@@ -403,7 +405,7 @@ class MainActivity : PlayerScreen() {
         showFound()
     }
 
-    // A long press of OK: the channel becomes a favourite, or stops being one.
+    // A long press of OK: a favourite or not.
     private fun fav(pos: Int) {
         val c = shown.getOrNull(pos) ?: return
         if (editMode) return
@@ -411,7 +413,7 @@ class MainActivity : PlayerScreen() {
         regroup()
     }
 
-    // The special groups again, staying in the open category when it is still there.
+    // The special groups again, in the same category.
     private fun regroup() {
         if (groups.isEmpty()) return
         adapter.favs = Lists.favs(this)
@@ -450,7 +452,7 @@ class MainActivity : PlayerScreen() {
 
     private fun autoPlay() {
         if (playing != null || player == null || shown.isEmpty()) return
-        // The channel watched last, when Settings says so; channels of a locked category are passed over.
+        // The channel watched last (Settings); locked categories are passed over.
         val last = if (prefs().getBoolean("resume", true)) prefs().getString("last", "") else ""
         val c = shown.firstOrNull { it.url == last && Lock.lets(this, it.group) } ?: shown.firstOrNull { Lock.lets(this, it.group) }
         if (c != null) playChannel(c)
@@ -484,6 +486,7 @@ class MainActivity : PlayerScreen() {
     }
 
     private fun setFullscreen(b: Boolean) {
+        if (b) icone.close() else if (!editMode && icone.open()) { fullscreen = true; panel.visibility = View.GONE; return }
         fullscreen = b
         preview.stop()
         panel.visibility = if (b) View.GONE else View.VISIBLE
