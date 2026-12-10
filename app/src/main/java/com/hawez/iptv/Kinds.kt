@@ -25,6 +25,9 @@ object Kinds {
     // What the player is to be told the link is; null to let it judge by the address.
     fun mime(link: String): String? = seen[link]?.ifEmpty { null }
 
+    // A link whose kind is known from elsewhere: a stream found in a web page (Embed.kt).
+    fun put(link: String, mime: String) { seen[link] = mime }
+
     // Whether a link says nothing of its kind: an http address whose path has none of the endings the player knows.
     fun unknown(link: String): Boolean {
         val l = link.trim().lowercase(Locale.ROOT)
