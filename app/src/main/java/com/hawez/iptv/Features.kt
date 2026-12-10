@@ -7,7 +7,8 @@ import android.content.Context
 object Features {
     class One(val key: String, val name: String, val on: Boolean)
 
-    val PREVIEW = One("f_preview", "پێشبینی کەناڵ لە لیستدا", true)
+    // Off until the person turns it on: it plays a second channel and uses more of the internet.
+    val PREVIEW = One("f_preview", "پێشبینی کەناڵ لە لیستدا", false)
     val FAST = One("f_fast", "گۆڕینی خێرای کەناڵ", true)
     val ALERTS = One("f_alerts", "ئاگاداری یاری", true)
     val HOME = One("f_home", "ڕیز لە شاشەی سەرەکی تیڤی", true)
