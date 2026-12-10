@@ -42,7 +42,7 @@ class MainActivity : PlayerScreen() {
     private var query = ""
     // VolumeBar.kt, Remote.kt, IconeList.kt, PhoneLook.kt.
     private val volume by lazy { VolumeBar(this) }
-    private var prev: Channel? = null
+    var prev: Channel? = null
     private val remote by lazy { Remote(this, { shown }, { playChannel(it) }, { prev?.let { playChannel(it) } }, { TrackMenu.show(this, player) }) }
     private val live by lazy { Live(this, { master }, { playChannel(it); setFullscreen(true) }, { askCode(it) }) }
     private val preview by lazy { Preview(this) }
@@ -133,7 +133,7 @@ class MainActivity : PlayerScreen() {
 
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {
         if (e.action == KeyEvent.ACTION_DOWN) {
-            if (icone.key(e)) return true
+            if (icone.key(e) || barKey(e)) return true
             when (e.keyCode) {
                 KeyEvent.KEYCODE_PROG_RED -> { onRed(); return true }
                 KeyEvent.KEYCODE_PROG_GREEN -> { onGreen(); return true }
