@@ -289,7 +289,8 @@ class InfoKeys(private val a: Activity, private val box: LinearLayout) : InfoVie
             add(one, t, 6f)
             if (i == 0) r.addView(one) else add(r, one, 14f)
         }
-        r.addView(View(a), grow())
+        // The gap before 0, 0 high: as high as its content, a bare view took the whole screen.
+        r.addView(View(a), LinearLayout.LayoutParams(0, 0, 1f))
         // 0: back to the channel before, by its number and name.
         val back = row()
         back.background = round(0x24FFE066, 9f, 0x8CFFE066.toInt())
