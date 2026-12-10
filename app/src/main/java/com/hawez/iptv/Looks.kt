@@ -126,7 +126,8 @@ object Looks {
     }
 
     // The kinds of channel card that can be chosen, kept as "bar" in Settings.
-    val bars = listOf(Pair("card", "کارتی تەواو"), Pair("recv", "ڕەسیڤەر"), Pair("glass", "شووشەیی"), Pair("thin", "هێڵی باریک"), Pair("thinh", "باریک بە H"))
+    // "keys": the full card with the remote's keys under it (InfoKeys.kt).
+    val bars = listOf(Pair("card", "کارتی تەواو"), Pair("keys", "کارت بە دوگمەکان"), Pair("recv", "ڕەسیڤەر"), Pair("glass", "شووشەیی"), Pair("thin", "هێڵی باریک"), Pair("thinh", "باریک بە H"))
 }
 
 // The two choices of the look in Settings: the look of the app and the kind of channel card. Their chips
