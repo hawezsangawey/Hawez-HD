@@ -186,7 +186,8 @@ class IconeList(
         return t
     }
 
-    private fun on() = a.getSharedPreferences("kurdtv", 0).getString("list_style", "") == "icone"
+    // Set aside for now: the iCone list is not offered in Settings, and does not open even where it was chosen before.
+    private fun on() = false
 
     private fun isPlaying(c: Channel?) = c != null && c.url == playing()?.url
 
