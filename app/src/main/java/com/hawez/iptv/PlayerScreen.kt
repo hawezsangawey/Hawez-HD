@@ -19,7 +19,6 @@ import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
-import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.source.LoadEventInfo
@@ -212,7 +211,8 @@ abstract class PlayerScreen : AppCompatActivity() {
         // rtmp:// too (DefaultDataSource); rtsp:// by its module.
         val p = ExoPlayer.Builder(this)
             .setMediaSourceFactory(DefaultMediaSourceFactory(this).setDataSourceFactory(DefaultDataSource.Factory(this, ds)).setDrmSessionManagerProvider(DrmPicker(ds)))
-            .setLoadControl(loadControl())
+            .setLoadControl(Buffers.load(this))
+            .setLivePlaybackSpeedControl(Buffers.live())
             .build()
         p.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
@@ -395,14 +395,6 @@ abstract class PlayerScreen : AppCompatActivity() {
         infoBar.alpha = 0f
         infoBar.animate().alpha(1f).setDuration(250).start()
         infoBar.postDelayed(hideInfo, SettingsScreen.infoMs(this))
-    }
-
-    // How much of the stream is kept ahead (Settings). Read when the player is made.
-    private fun loadControl(): DefaultLoadControl = when (prefs().getString("buffer", "normal")) {
-        "low" -> DefaultLoadControl.Builder().setBufferDurationsMs(8000, 20000, 1000, 2000).build()
-        "high" -> DefaultLoadControl.Builder().setBufferDurationsMs(30000, 120000, 4000, 8000).build()
-        // A quicker start for the fast change of Settings → Features (Features.kt).
-        else -> if (Features.on(this, Features.FAST)) DefaultLoadControl.Builder().setBufferDurationsMs(50_000, 50_000, 1000, 3000).build() else DefaultLoadControl()
     }
 
     // The picture size and sound language chosen in Settings, and the card again.
