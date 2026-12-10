@@ -17,6 +17,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
@@ -36,8 +37,8 @@ fun pictureGap(boxW: Int, boxH: Int, picW: Float, picH: Float): Pair<Int, Int> {
     return Pair(((boxW - picW * scale) / 2).toInt(), ((boxH - picH * scale) / 2).toInt())
 }
 
-// Shows the Hawez mark (the H with the play sign, logo_h) where "Hawez HD" was written: small, in the top
-// right corner of the screen and close to its edge. "own" is a picture named my_logo, when the app has one.
+// Shows the Hawez mark (logo_h) small, in the top right corner of the screen, close to its edge.
+// "own" is a picture named my_logo, when the app has one.
 fun showWatermark(image: ImageView, own: Int, dp: Float) {
     image.setImageResource(if (own != 0) own else R.drawable.logo_h)
     (image.layoutParams as? ViewGroup.MarginLayoutParams)?.let {
@@ -101,7 +102,7 @@ private const val AGENT = "Mozilla/5.0"
 abstract class PlayerScreen : AppCompatActivity() {
     private lateinit var playerView: PlayerView
     private lateinit var infoBar: View
-    // The channel card drawn into the info bar, of the kind chosen in Settings (InfoCard.kt, InfoLine.kt).
+    // The channel card in the info bar, as chosen in Settings (InfoCard.kt, InfoLine.kt).
     private lateinit var info: InfoView
     // The look and the kind of card it was built in, and the channel it last showed.
     private var built = ""
@@ -126,7 +127,7 @@ abstract class PlayerScreen : AppCompatActivity() {
     protected var playing: Channel? = null
     fun onAir() = playing
     fun exo() = player
-    // The bitrate of the stream on air, as the pieces of it that arrive tell (bits a second; 0 = not known yet).
+    // The bitrate on air, as its pieces tell (bits a second; 0 = not known yet).
     private var bitrate = 0L
     private val hideInfo = Runnable {
         infoBar.animate().alpha(0f).setDuration(300).withEndAction { infoBar.visibility = View.GONE }.start()
@@ -135,7 +136,7 @@ abstract class PlayerScreen : AppCompatActivity() {
     // The last speed reading taken from a stream that downloads in pieces (m3u8, mpd).
     private var heldQ = 0
 
-    // The S and Q bars follow the network: they are read again every two seconds while the screen is on.
+    // The S and Q bars follow the network, read every two seconds while the screen is on.
     private val readMeters = object : Runnable {
         override fun run() {
             // Looked for again here, since it can come while a channel plays.
@@ -180,7 +181,7 @@ abstract class PlayerScreen : AppCompatActivity() {
             ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         )
 
-        // The owner's own logo over the picture, for the channels that have one (set in the admin panel).
+        // The owner's own logo over the picture, for channels that have one (admin panel).
         markView = ImageView(this)
         markView.adjustViewBounds = true
         markView.visibility = View.GONE
@@ -198,7 +199,7 @@ abstract class PlayerScreen : AppCompatActivity() {
             FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         )
 
-        // The Hawez mark over the picture. The words "Hawez HD" that stood there stay hidden.
+        // The Hawez mark over the picture.
         showWatermark(findViewById(R.id.watermark), resources.getIdentifier("my_logo", "drawable", packageName), d)
     }
 
@@ -208,8 +209,9 @@ abstract class PlayerScreen : AppCompatActivity() {
             .setAllowCrossProtocolRedirects(true)
             .setUserAgent(AGENT)
         http = ds
+        // rtmp:// too (DefaultDataSource); rtsp:// by its module.
         val p = ExoPlayer.Builder(this)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(this).setDataSourceFactory(ds).setDrmSessionManagerProvider(DrmPicker(ds)))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(this).setDataSourceFactory(DefaultDataSource.Factory(this, ds)).setDrmSessionManagerProvider(DrmPicker(ds)))
             .setLoadControl(loadControl())
             .build()
         p.addListener(object : Player.Listener {
@@ -218,6 +220,8 @@ abstract class PlayerScreen : AppCompatActivity() {
                 // and the links are tried again from time to time until the channel is back.
                 // Stopped too long in a live channel (Shift.kt): back to live.
                 if (error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) { player?.seekToDefaultPosition(); player?.prepare(); return }
+                // A link whose kind could not be told: looked at, then played again (Kinds.kt).
+                if (Kinds.retry(error, turn.current, playing) { if (it == turn.current) playLink() }) return
                 val played = if (readyAt == 0L) 0L else SystemClock.elapsedRealtime() - readyAt
                 if (turn.next(played)) playLink() else { down.show(); Problems.report(this@PlayerScreen, playing, error.errorCodeName) }
             }
@@ -239,7 +243,7 @@ abstract class PlayerScreen : AppCompatActivity() {
                 showResolution()
             }
         })
-        // Each piece of the stream that arrives tells the bitrate: its size over the time it plays.
+        // Each piece that arrives tells the bitrate: its size over the time it plays.
         p.addAnalyticsListener(object : AnalyticsListener {
             override fun onLoadCompleted(t: AnalyticsListener.EventTime, load: LoadEventInfo, media: MediaLoadData) {
                 val ms = media.mediaEndTimeMs - media.mediaStartTimeMs
@@ -277,7 +281,7 @@ abstract class PlayerScreen : AppCompatActivity() {
         bitrate = 0L
         Watch.play(this, c)
         HomeRow.watched(this, c)
-        // The channel's server is told what its owner asked for, and the usual otherwise.
+        // The channel's server is told what its owner asked for, or the usual.
         http?.setUserAgent(c.agent.ifEmpty { AGENT })
         http?.setDefaultRequestProperties(if (c.referer.isEmpty()) emptyMap() else mapOf("Referer" to c.referer))
         down.hide()
@@ -357,7 +361,7 @@ abstract class PlayerScreen : AppCompatActivity() {
         markView.maxHeight = width
     }
 
-    // The size of the picture on air, in the style chosen in Settings: "1080p", or "FHD 1080p".
+    // The size of the picture on air, as chosen in Settings: "1080p", or "FHD 1080p".
     private fun sizeText(): String {
         val v = picture ?: return ""
         val p = resolutionLabel(v.width, v.height, "p")
@@ -377,10 +381,10 @@ abstract class PlayerScreen : AppCompatActivity() {
         info.rate(if (bitrate > 0) bitrate else maxOf(v?.bitrate ?: 0, 0).toLong())
     }
 
-    // Writes the size of the picture on air in the card, in the style chosen in Settings.
+    // Writes the size of the picture on air in the card, as chosen in Settings.
     protected fun showResolution() = tellInfo()
 
-    // Shows the channel card for a few seconds. "index" is the place of the channel in the list.
+    // Shows the channel card for a few seconds. "index" is the channel's place in the list.
     protected fun showInfo(c: Channel, index: Int) {
         shown = Pair(c, index)
         info.channel(c, index)
@@ -393,7 +397,7 @@ abstract class PlayerScreen : AppCompatActivity() {
         infoBar.postDelayed(hideInfo, SettingsScreen.infoMs(this))
     }
 
-    // How much of the stream is kept ahead, as chosen in Settings. Read when the player is made.
+    // How much of the stream is kept ahead (Settings). Read when the player is made.
     private fun loadControl(): DefaultLoadControl = when (prefs().getString("buffer", "normal")) {
         "low" -> DefaultLoadControl.Builder().setBufferDurationsMs(8000, 20000, 1000, 2000).build()
         "high" -> DefaultLoadControl.Builder().setBufferDurationsMs(30000, 120000, 4000, 8000).build()
@@ -401,7 +405,7 @@ abstract class PlayerScreen : AppCompatActivity() {
         else -> if (Features.on(this, Features.FAST)) DefaultLoadControl.Builder().setBufferDurationsMs(50_000, 50_000, 1000, 3000).build() else DefaultLoadControl()
     }
 
-    // The size of the picture and the language of the sound chosen in Settings, and the card again.
+    // The picture size and sound language chosen in Settings, and the card again.
     protected fun applySettings() {
         val pr = prefs()
         playerView.resizeMode = when (pr.getString("zoom", "fit")) {
@@ -411,7 +415,7 @@ abstract class PlayerScreen : AppCompatActivity() {
         }
         val lang = pr.getString("lang", "") ?: ""
         player?.let { it.trackSelectionParameters = it.trackSelectionParameters.buildUpon().setPreferredAudioLanguage(lang.ifEmpty { null }).build() }
-        // A new look or kind of card: the list and the card are drawn again in it (Looks.kt).
+        // A new look or kind of card: the list and card are drawn again (Looks.kt).
         val now = (pr.getString("look", "") ?: "") + "/" + (pr.getString("bar", "") ?: "")
         if (now != built) {
             if (built.isNotEmpty()) {
@@ -430,7 +434,7 @@ abstract class PlayerScreen : AppCompatActivity() {
         infoBar.visibility = View.GONE
     }
 
-    // Stops the picture while the service is under repair or the device is out of its code (Live.kt), and lets it go on.
+    // Stops the picture while the service is under repair or the code is out (Live.kt), or lets it go.
     fun hold(on: Boolean) { player?.playWhenReady = !on }
 
     protected fun prefs(): SharedPreferences = getSharedPreferences("kurdtv", MODE_PRIVATE)
