@@ -125,9 +125,15 @@ object Looks {
         a.findViewById<RecyclerView?>(R.id.list)?.adapter?.let { it.notifyItemRangeChanged(0, it.itemCount) }
     }
 
-    // The kinds of channel card that can be chosen, kept as "bar" in Settings.
-    // "keys": the full card with the remote's keys under it (InfoKeys.kt).
-    val bars = listOf(Pair("card", "کارتی تەواو"), Pair("keys", "کارت بە دوگمەکان"), Pair("recv", "ڕەسیڤەر"), Pair("glass", "شووشەیی"), Pair("thin", "هێڵی باریک"), Pair("thinh", "باریک بە H"))
+    // The kinds of channel card that can be chosen, kept as "bar" in Settings. The first, "keys", is the main one:
+    // the full card with the remote's keys under it (InfoKeys.kt).
+    val bars = listOf(Pair("keys", "کارت بە دوگمەکان"), Pair("card", "کارتی تەواو"), Pair("recv", "ڕەسیڤەر"), Pair("glass", "شووشەیی"), Pair("thin", "هێڵی باریک"), Pair("thinh", "باریک بە H"))
+
+    // The card in use: the one chosen in Settings, or the main one when none was chosen (or one no longer here).
+    fun barOf(c: Context): String {
+        val b = c.getSharedPreferences("kurdtv", Context.MODE_PRIVATE).getString("bar", "keys") ?: "keys"
+        return if (bars.any { it.first == b }) b else "keys"
+    }
 }
 
 // The two choices of the look in Settings: the look of the app and the kind of channel card. Their chips
@@ -156,7 +162,7 @@ internal fun SettingsScreen.lookChoices() {
         paint()
     }), 8f)
     val bars = Looks.bars
-    val bar = prefs.getString("bar", "card") ?: "card"
+    val bar = Looks.barOf(a)
     add(wide(option("شێوەی شریتی زانیاری", bars.map { it.second }, bars.indexOfFirst { it.first == bar }.coerceAtLeast(0)) {
         prefs.edit().putString("bar", bars[it].first).apply()
         onLook()
