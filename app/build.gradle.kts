@@ -1,3 +1,6 @@
+// "java" in this file is the project's Java settings, so the digest is named by its import.
+import java.security.MessageDigest
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -16,7 +19,7 @@ val appKey = (System.getenv("APP_KEY") ?: "").trim().lowercase()
 val certSha = (System.getenv("CERT_SHA") ?: "").trim().lowercase().replace(":", "")
 fun mixed(k: String): String {
     if (!Regex("^[0-9a-f]{64}$").matches(k)) return ""
-    val pad = java.security.MessageDigest.getInstance("SHA-256").digest("Hawez HD - Kurdistan".toByteArray(Charsets.UTF_8))
+    val pad = MessageDigest.getInstance("SHA-256").digest("Hawez HD - Kurdistan".toByteArray(Charsets.UTF_8))
     return (0 until 32).joinToString("") { i -> "%02x".format(k.substring(2 * i, 2 * i + 2).toInt(16) xor (pad[i].toInt() and 0xff)) }
 }
 
