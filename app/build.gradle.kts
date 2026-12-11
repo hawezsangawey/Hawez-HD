@@ -77,5 +77,11 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer-smoothstreaming:1.3.1")
     implementation("androidx.media3:media3-datasource-rtmp:1.3.1")
     implementation("androidx.media3:media3-ui:1.3.1")
+    // FFmpeg, for the sound that Android cannot play by itself (MP2, AC3, E-AC3): built by the workflow into
+    // app/libs (build.yml). The player finds it there by itself (SoftDecode.kt); without it the app builds as before.
+    if (file("libs/lib-decoder-ffmpeg-release.aar").exists()) {
+        implementation(files("libs/lib-decoder-ffmpeg-release.aar"))
+        implementation("androidx.media3:media3-decoder:1.3.1")
+    }
     implementation("io.coil-kt:coil:2.6.0")
 }
