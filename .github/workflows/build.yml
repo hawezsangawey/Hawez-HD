@@ -59,6 +59,41 @@ jobs:
             C=$(keytool -list -v -storetype PKCS12 -keystore "$KEYSTORE_FILE" -storepass "$KEYSTORE_PASSWORD" -alias hawez | grep -i 'SHA256:' | head -1 | sed 's/.*SHA256: *//' | tr -d ': ' | tr 'A-F' 'a-f')
             echo "CERT_SHA=$C" >> "$GITHUB_ENV"
           fi
+      # FFmpeg, for the sound Android cannot play by itself (MP2, AC3, E-AC3): media3's FFmpeg module (1.3.1, as the
+      # app's player) with FFmpeg 6.0, sound decoders only. Built once, then kept (cache) until the key changes.
+      - name: FFmpeg (kept)
+        id: ff
+        uses: actions/cache@v4
+        with:
+          path: app/libs/lib-decoder-ffmpeg-release.aar
+          key: ffmpeg-media3-1.3.1-ffmpeg6.0-mp2-mp3-ac3-eac3-v1
+      - name: FFmpeg NDK
+        if: steps.ff.outputs.cache-hit != 'true'
+        id: ndk
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: r26d
+          add-to-path: false
+      - name: FFmpeg build
+        if: steps.ff.outputs.cache-hit != 'true'
+        env:
+          NDK_PATH: ${{ steps.ndk.outputs.ndk-path }}
+        run: |
+          set -e
+          cd "$RUNNER_TEMP"
+          git clone --depth 1 --branch 1.3.1 https://github.com/androidx/media.git media
+          git clone --depth 1 --branch release/6.0 https://github.com/FFmpeg/FFmpeg.git ffmpeg
+          M="$RUNNER_TEMP/media/libraries/decoder_ffmpeg/src/main"
+          ln -s "$RUNNER_TEMP/ffmpeg" "$M/jni/ffmpeg"
+          cd "$M/jni"
+          ./build_ffmpeg.sh "$M" "$NDK_PATH" linux-x86_64 21 mp2 mp3 ac3 eac3
+          cd "$RUNNER_TEMP/media"
+          ./gradlew :lib-decoder-ffmpeg:assembleRelease --no-daemon
+          A=$(find libraries/decoder_ffmpeg -name '*release*.aar' | head -1)
+          if [ -z "$A" ]; then echo "::error::FFmpeg: no AAR was made"; exit 1; fi
+          mkdir -p "$GITHUB_WORKSPACE/app/libs"
+          cp "$A" "$GITHUB_WORKSPACE/app/libs/lib-decoder-ffmpeg-release.aar"
+          ls -l "$GITHUB_WORKSPACE/app/libs"
       - run: gradle assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
         with:
