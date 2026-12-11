@@ -20,6 +20,8 @@ object SoftDecode {
 
     // The player's parts that turn the stream into picture and sound. The picture's part asks for its decoders in
     // this order: the programs first while "on". When a decoder cannot be started, the next one is tried.
+    // FFmpeg (build.gradle.kts), when the app has it, comes after Android's own decoders: it plays only the sound
+    // that Android cannot (MP2, AC3, E-AC3).
     fun factory(c: Context): DefaultRenderersFactory = object : DefaultRenderersFactory(c) {
         override fun buildVideoRenderers(
             context: Context, extensionRendererMode: Int, mediaCodecSelector: MediaCodecSelector,
@@ -33,7 +35,7 @@ object SoftDecode {
             super.buildVideoRenderers(context, extensionRendererMode, pick, enableDecoderFallback, eventHandler,
                 eventListener, allowedVideoJoiningTimeMs, out)
         }
-    }.setEnableDecoderFallback(true)
+    }.setEnableDecoderFallback(true).setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
 
     // Before a channel's link is given to the player: true when the way its picture is made is not the one of the
     // channel before. The player then lets go of the decoder it has (stop), which it would otherwise keep.
