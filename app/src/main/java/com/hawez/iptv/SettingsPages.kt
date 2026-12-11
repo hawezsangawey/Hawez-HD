@@ -315,6 +315,11 @@ class SettingsPages(private val s: SettingsScreen) {
             t.typeface = Typeface.DEFAULT
             box.addView(t, LinearLayout.LayoutParams(s.wrap, s.wrap).also { it.topMargin = s.px(4f) })
         }
+        // FFmpeg plays the sound that Android cannot (build.gradle.kts); its licence asks that it be named.
+        val ff = s.text("This app uses FFmpeg (ffmpeg.org), licensed under the LGPL 2.1.", 12f, "#8F9BB8")
+        ff.gravity = Gravity.CENTER
+        ff.typeface = Typeface.DEFAULT
+        box.addView(ff, LinearLayout.LayoutParams(s.wrap, s.wrap).also { it.topMargin = s.px(12f) })
         s.add(box, 12f)
     }
 }
