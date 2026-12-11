@@ -289,7 +289,7 @@ class InfoKeys(private val a: Activity, private val box: LinearLayout) : InfoVie
             add(one, t, 6f)
             if (i == 0) r.addView(one) else add(r, one, 14f)
         }
-        // The gap before 0, 0 high: as high as its content, a bare view took the whole screen.
+        // The gap before 0, 0 high (a bare view took the whole screen).
         r.addView(View(a), LinearLayout.LayoutParams(0, 0, 1f))
         // 0: back to the channel before, by its number and name.
         val back = row()
@@ -425,13 +425,13 @@ class InfoKeys(private val a: Activity, private val box: LinearLayout) : InfoVie
     }
 }
 
-// The keys this card names, while a channel fills the screen with it: green makes the channel a favourite or
+// The keys this card (and InfoGold) names, while a channel fills the screen with it: green makes the channel a favourite or
 // not, yellow opens Multi-View (or the sound and the subtitles, when Multi-View is off in Settings → Features).
 // With any other card, in the list, and for every other key, the keys do as before (MainActivity).
 fun MainActivity.barKey(e: KeyEvent): Boolean {
     val k = e.keyCode
     if (k != KeyEvent.KEYCODE_PROG_GREEN && k != KeyEvent.KEYCODE_PROG_YELLOW) return false
-    if (Looks.barOf(this) != "keys") return false
+    if (Looks.barOf(this) !in listOf("keys", "gold")) return false
     if (findViewById<View?>(R.id.panel)?.visibility == View.VISIBLE) return false
     val c = onAir() ?: return false
     if (k == KeyEvent.KEYCODE_PROG_GREEN) {
@@ -439,6 +439,7 @@ fun MainActivity.barKey(e: KeyEvent): Boolean {
         if (i < 0) return false
         fav(i)
         InfoKeys.now?.get()?.marks()
+        InfoGold.now?.get()?.marks()
     } else if (Features.on(this, Features.MULTI)) MultiView.show(this, shown) { playChannel(it) }
     else TrackMenu.show(this, exo())
     return true
