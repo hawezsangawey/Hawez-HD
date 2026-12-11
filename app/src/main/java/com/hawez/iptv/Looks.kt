@@ -127,7 +127,7 @@ object Looks {
 
     // The kinds of channel card that can be chosen, kept as "bar" in Settings. The first, "keys", is the main one:
     // the full card with the remote's keys under it (InfoKeys.kt).
-    val bars = listOf(Pair("keys", "کارت بە دوگمەکان"), Pair("card", "کارتی تەواو"), Pair("recv", "ڕەسیڤەر"), Pair("glass", "شووشەیی"), Pair("thin", "هێڵی باریک"), Pair("thinh", "باریک بە H"))
+    val bars = listOf(Pair("keys", "کارت بە دوگمەکان"), Pair("card", "کارتی تەواو"), Pair("gold", "ڕەسیڤەری ڕەش و زێڕ"), Pair("recv", "ڕەسیڤەر"), Pair("glass", "شووشەیی"), Pair("thin", "هێڵی باریک"), Pair("thinh", "باریک بە H"))
 
     // The card in use: the one chosen in Settings, or the main one when none was chosen (or one no longer here).
     fun barOf(c: Context): String {
