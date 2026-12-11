@@ -48,6 +48,7 @@ fun infoFor(a: Activity, box: LinearLayout): InfoView {
     return when (val kind = Looks.barOf(a)) {
         "keys" -> InfoKeys(a, box)
         "card" -> InfoCard(a, box)
+        "gold" -> InfoGold(a, box)
         else -> InfoLine(a, box, kind)
     }
 }
