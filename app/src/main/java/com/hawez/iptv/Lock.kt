@@ -36,13 +36,21 @@ object Lock {
         if (pin.isEmpty()) setClosed(c, emptySet())
     }
 
+    // Channels closed one by one, from Edit mode (Editor.kt): their stream addresses.
+    fun chans(c: Context): Set<String> = prefs(c).getStringSet("locked_ch", emptySet()) ?: emptySet()
+
+    fun setChans(c: Context, urls: Set<String>) = prefs(c).edit().putStringSet("locked_ch", HashSet(urls)).apply()
+
     // Whether a channel of this category may play now.
     fun lets(c: Context, group: String): Boolean = open || pin(c).isEmpty() || group !in closed(c)
 
+    // Whether this channel may play now: its category open, and the channel itself not closed.
+    fun lets(c: Context, ch: Channel): Boolean = lets(c, ch.group) && (open || pin(c).isEmpty() || ch.url !in chans(c))
+
     // True when the channel may play now. Otherwise asks for the PIN, and plays it ("then") once it is given.
-    fun pass(a: Activity, group: String, then: () -> Unit): Boolean {
-        if (lets(a, group)) return true
-        ask(a, "ئەم پۆلە داخراوە، PIN بنووسە") { typed ->
+    fun pass(a: Activity, ch: Channel, then: () -> Unit): Boolean {
+        if (lets(a, ch)) return true
+        ask(a, if (lets(a, ch.group)) "ئەم کەناڵە داخراوە، PIN بنووسە" else "ئەم پۆلە داخراوە، PIN بنووسە") { typed ->
             val ok = typed == pin(a)
             if (ok) {
                 open = true
