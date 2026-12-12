@@ -418,7 +418,7 @@ abstract class PlayerScreen : AppCompatActivity() {
         val lang = pr.getString("lang", "") ?: ""
         player?.let { it.trackSelectionParameters = it.trackSelectionParameters.buildUpon().setPreferredAudioLanguage(lang.ifEmpty { null }).build() }
         // A new look or kind of card: the list and card are drawn again (Looks.kt).
-        val now = (pr.getString("look", "") ?: "") + "/" + (pr.getString("bar", "") ?: "")
+        val now = (pr.getString("look", "") ?: "") + "/" + (pr.getString("bar", "") ?: "") + "/" + Style2.of(this)
         if (now != built) {
             if (built.isNotEmpty()) {
                 info = infoFor(this, infoBar as LinearLayout)
