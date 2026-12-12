@@ -81,9 +81,9 @@ class MainActivity : PlayerScreen() {
         recycler.itemAnimator = null
         recycler.adapter = adapter
         adapter.onLong = { fav(it) }
-        search = SearchBar(this, recycler, { query = it; showFound() }) {
+        search = SearchBar(this, recycler, { query = it; showFound() }, {
             recycler.post { recycler.findViewHolderForAdapterPosition(0)?.itemView?.requestFocus() }
-        }
+        }) { Voice.open(this) }
 
         Fonts.watch(findViewById(android.R.id.content))
         recycler.addOnChildAttachStateChangeListener(object : RecyclerView.OnChildAttachStateChangeListener {
@@ -140,6 +140,9 @@ class MainActivity : PlayerScreen() {
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {
         // Red: short for the categories, held for «ڕاپۆرتی کێشە» (Report.kt).
         if (!editMode && Report.key(this, e) { onRed() }) return true
+        // The remote's microphone or search key: «گەڕانی دەنگی» (Voice.kt).
+        if (e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0 && !editMode &&
+            (e.keyCode == KeyEvent.KEYCODE_SEARCH || e.keyCode == KeyEvent.KEYCODE_VOICE_ASSIST)) { Voice.open(this); return true }
         if (e.action == KeyEvent.ACTION_DOWN) {
             if (icone.key(e) || s2.key(e) || barKey(e)) return true
             when (e.keyCode) {
@@ -173,6 +176,27 @@ class MainActivity : PlayerScreen() {
             }
         }
         return super.dispatchKeyEvent(e)
+    }
+
+    override fun onSearchRequested(): Boolean {
+        Voice.open(this)
+        return true
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onRequestPermissionsResult(code: Int, perms: Array<out String>, res: IntArray) {
+        super.onRequestPermissionsResult(code, perms, res)
+        Voice.answered(this, code, res.isNotEmpty() && res[0] == android.content.pm.PackageManager.PERMISSION_GRANTED)
+    }
+
+    fun say(s: String) = toast(s)
+
+    // A channel found by voice: its category is "all" when the one open does not hold it; then it fills the screen.
+    fun playFound(c: Channel) {
+        if (query.isNotEmpty()) endSearch()
+        if (placeIn(shown, c) < 0) { gi = 0; applyGroup() }
+        playChannel(c)
+        setFullscreen(true)
     }
 
     private fun hasSource(): Boolean {
