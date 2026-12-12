@@ -318,6 +318,7 @@ class MainActivity : PlayerScreen() {
 
     private fun setData(ch: List<Channel>) {
         original = ch
+        Fresh.learn(this, ch)
         master = ChannelOrder.apply(orderFile, Profiles.allowed(this, ch))
         playing?.let { old ->
             val now = ch.firstOrNull { it.url == old.url }
@@ -334,6 +335,7 @@ class MainActivity : PlayerScreen() {
     fun rebuild() {
         all = ed.keep(master.filter { isRadio(it) == radioMode })
         adapter.favs = Lists.favs(this)
+        adapter.fresh = Fresh.ages(this, all)
         groups = listOf(getString(if (radioMode) R.string.all_radios else R.string.all_channels)) +
             Lists.extra(this, all) + all.map { it.group }.distinct()
         gi = 0
@@ -396,6 +398,7 @@ class MainActivity : PlayerScreen() {
             adapter.hit = ""
         }
         tvGroup.text = groups[gi]
+        adapter.ages = groups[gi] == Fresh.NEW
         selected.clear()
         shown = computeShown()
         adapter.submit(shown)
