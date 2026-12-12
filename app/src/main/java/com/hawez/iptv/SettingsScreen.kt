@@ -17,6 +17,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.Window
 import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -38,9 +39,10 @@ fun daysLeft(expires: String, nowMs: Long): Int? {
     return ((end.time - today) / 86_400_000L).toInt()
 }
 
-// Settings, over the whole screen in the look of the channel list: the sections in a list on the right,
-// and the one chosen on the left. Moving to a section with the remote opens it. The sections for the lock,
-// the network and the contacts are in SettingsPages.kt.
+// Settings, over the whole screen in deep blue: «ڕێکخستن» and the clock on top, the sections as tabs between
+// them (the one open white), the page under them, and what the remote's keys do at the bottom. Moving to a tab
+// with the remote opens it. The sections for the lock, the network and the contacts are in SettingsPages.kt;
+// the look (styles and colours) in SettingsLook.kt.
 // "onLook" is told each time something changes that the screen behind shows (the card, the picture).
 class SettingsScreen(
     internal val a: Activity,
@@ -58,15 +60,15 @@ class SettingsScreen(
     internal val big = minOf(a.resources.displayMetrics.widthPixels, a.resources.displayMetrics.heightPixels) / dp >= 480
     internal val dialog = Dialog(a)
     private val page = LinearLayout(a)
-    private val items = ArrayList<LinearLayout>()
+    private val items = ArrayList<TextView>()
     private val pages = SettingsPages(this)
     private var at = -1
     // Draws the screen again in the look chosen (Looks.kt); set by show().
     internal var paint: () -> Unit = {}
 
     private val sections = listOf(
-        Pair(0, "ئەژمێر و بەشداری"), Pair(1, "لێدەر و پەخش"), Pair(2, "ڕووکار"), Pair(10, "تایبەتمەندییەکان"), Pair(3, "قفڵی منداڵان"),
-        Pair(4, "تۆڕ و تاقیکردنەوەی خێرایی"), Pair(5, "نوێکردنەوەی ئەپ"), Pair(6, "پەیوەندی"), Pair(7, "دەربارە")
+        Pair(2, "ڕووکار"), Pair(1, "لێدەر و دەنگ"), Pair(10, "تایبەتمەندی"), Pair(3, "منداڵان"), Pair(0, "ئەژمێر"),
+        Pair(4, "تۆڕ"), Pair(5, "نوێکردنەوە"), Pair(6, "پەیوەندی"), Pair(7, "دەربارە")
     )
 
     internal fun px(v: Float) = (v * dp).toInt()
@@ -178,74 +180,51 @@ class SettingsScreen(
 
     fun show() {
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
-        val root = FrameLayout(a)
-        val glows = ArrayList<ImageView>()
-        for (g in listOf(Gravity.TOP or Gravity.RIGHT, Gravity.BOTTOM or Gravity.LEFT)) {
-            val glow = ImageView(a)
-            glows.add(glow)
-            glow.setImageResource(R.drawable.glow)
-            glow.scaleType = ImageView.ScaleType.FIT_XY
-            glow.alpha = 0.5f
-            root.addView(glow, FrameLayout.LayoutParams(px(520f), px(520f), g).also { it.setMargins(-px(160f), -px(160f), -px(160f), -px(180f)) })
-        }
-        val win = LinearLayout(a)
-        win.orientation = LinearLayout.HORIZONTAL
-        win.layoutDirection = View.LAYOUT_DIRECTION_RTL
-        root.addView(win, FrameLayout.LayoutParams(fill, fill).also { val m = px(if (big) 20f else 10f); it.setMargins(m, m, m, m) })
+        val root = LinearLayout(a)
+        root.orientation = LinearLayout.VERTICAL
+        root.layoutDirection = View.LAYOUT_DIRECTION_RTL
+        root.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.parseColor("#0D2C80"), Color.parseColor("#0A2268"), Color.parseColor("#061640")))
+        root.setPadding(px(if (big) 28f else 12f), px(if (big) 16f else 10f), px(if (big) 28f else 12f), px(8f))
 
-        // The list of sections.
-        val nav = LinearLayout(a)
-        nav.orientation = LinearLayout.VERTICAL
-        paint = {
-            val l = Looks.now(a)
-            root.background = Looks.screen(a)
-            glows[0].setColorFilter(l.glowA)
-            glows[1].setColorFilter(l.glowB)
-            nav.background = Looks.card(a, 24f, false)
-        }
-        paint()
-        nav.setPadding(px(12f), px(12f), px(12f), px(12f))
-        val head = LinearLayout(a)
-        head.gravity = Gravity.CENTER_VERTICAL
-        val mark = ImageView(a)
-        mark.setImageResource(R.drawable.logo_h)
-        head.addView(mark, LinearLayout.LayoutParams(px(30f), px(28f)))
-        head.addView(text("Settings", 22f, "#FFFFFF", true), LinearLayout.LayoutParams(wrap, wrap).also { it.marginStart = px(10f) })
-        nav.addView(head, lp())
-        // The place of each section in the list, and its kind (its sign and its page).
+        // On top, from the right: the name, the tabs, the clock.
+        val top = LinearLayout(a)
+        top.gravity = Gravity.CENTER_VERTICAL
+        top.addView(text("ڕێکخستن", 26f, "#FFFFFF", true))
+        val tabs = LinearLayout(a)
+        tabs.gravity = Gravity.CENTER_VERTICAL
+        tabs.background = shape("#24FFFFFF", 99f)
+        tabs.setPadding(px(5f), px(5f), px(5f), px(5f))
         for ((i, p) in sections.withIndex()) {
-            val s = p.second
-            val item = LinearLayout(a)
-            item.gravity = Gravity.CENTER_VERTICAL
-            item.setPadding(px(12f), px(if (big) 8f else 6f), px(12f), px(if (big) 8f else 6f))
-            val sign = ImageView(a)
-            sign.setImageDrawable(Sign(p.first))
-            item.addView(sign, LinearLayout.LayoutParams(px(20f), px(20f)))
-            val word = text(s, 15f)
-            word.maxLines = 1
-            item.addView(word, LinearLayout.LayoutParams(wrap, wrap).also { it.marginStart = px(10f) })
-            item.setOnFocusChangeListener { _, has -> if (has) open(i) }
-            item.setOnClickListener { open(i) }
-            items.add(item)
-            nav.addView(item, lp(top = 5f))
+            val tab = text(p.second, 15f)
+            tab.maxLines = 1
+            tab.setPadding(px(if (big) 16f else 10f), px(7f), px(if (big) 16f else 10f), px(7f))
+            tab.setOnFocusChangeListener { _, has -> if (has) open(i) }
+            tab.setOnClickListener { open(i) }
+            items.add(tab)
+            tabs.addView(tab, LinearLayout.LayoutParams(wrap, wrap).also { if (i > 0) it.marginStart = px(2f) })
         }
-        val version = try { a.packageManager.getPackageInfo(a.packageName, 0).versionName ?: "" } catch (_: Exception) { "" }
-        nav.addView(View(a), lp(h = 0, weight = 1f))
-        val ver = text("Hawez HD · وەشان $version", 12f, "#99FFFFFF")
-        ver.gravity = Gravity.CENTER
-        nav.addView(ver, lp())
-        val navScroll = ScrollView(a)
-        navScroll.isFillViewport = true
-        navScroll.addView(nav, ViewGroup.LayoutParams(fill, wrap))
-        win.addView(navScroll, LinearLayout.LayoutParams(px(if (big) 260f else 190f), fill))
+        val middle = LinearLayout(a)
+        middle.gravity = Gravity.CENTER
+        middle.addView(tabs)
+        val roll = HorizontalScrollView(a)
+        roll.isHorizontalScrollBarEnabled = false
+        roll.isFillViewport = true
+        roll.addView(middle, ViewGroup.LayoutParams(fill, wrap))
+        top.addView(roll, LinearLayout.LayoutParams(0, wrap, 1f).also { it.marginStart = px(16f); it.marginEnd = px(16f) })
+        val clock = text(SimpleDateFormat(if (prefs.getBoolean("clock12", false)) "h:mm" else "HH:mm", Locale.US).format(java.util.Date()), 24f, "#FFFFFF", true)
+        top.addView(clock)
+        root.addView(top, lp())
 
-        // The section chosen.
+        // The page of the tab open.
         page.orientation = LinearLayout.VERTICAL
-        page.setPadding(px(20f), px(16f), px(20f), px(16f))
+        page.setPadding(px(8f), px(10f), px(8f), px(10f))
         val scroll = ScrollView(a)
-        scroll.background = shape("#B8060E26", 24f, "#33FFFFFF")
         scroll.addView(page, ViewGroup.LayoutParams(fill, wrap))
-        win.addView(scroll, LinearLayout.LayoutParams(0, fill, 1f).also { it.marginStart = px(14f) })
+        root.addView(scroll, lp(h = 0, top = 12f, weight = 1f))
+        val version = try { a.packageManager.getPackageInfo(a.packageName, 0).versionName ?: "" } catch (_: Exception) { "" }
+        val keys = text("◀ ▶ بەشەکان   ·   ▲ ▼ جووڵە   ·   OK هەڵبژاردن   ·   BACK گەڕانەوە   ·   Hawez HD $version", 13f, "#9FB0D8")
+        keys.gravity = Gravity.CENTER
+        root.addView(keys, lp(top = 6f))
 
         dialog.setContentView(root)
         dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
@@ -256,32 +235,29 @@ class SettingsScreen(
         items[0].requestFocus()
     }
 
-    // Opens a section: its item turns yellow and its page is drawn.
+    // Opens a section: its tab turns white and its page is drawn.
     private fun open(i: Int) {
         if (i == at) return
         at = i
-        for ((k, item) in items.withIndex()) {
+        for ((k, tab) in items.withIndex()) {
             val on = k == i
-            focusable(item, shape(if (on) "#FFD400" else "#0FFFFFFF", 14f, if (on) "#FFD400" else "#1AFFFFFF"),
-                shape(if (on) "#FFD400" else "#33FFFFFF", 14f, "#FFFFFF", 2.5f))
-            val sign = item.getChildAt(0) as ImageView
-            (sign.drawable as Sign).color = Color.parseColor(if (on) "#0A1A44" else "#FFE066")
-            sign.invalidate()
-            (item.getChildAt(1) as TextView).setTextColor(Color.parseColor(if (on) "#0A1A44" else "#FFFFFF"))
+            focusable(tab, shape(if (on) "#FFFFFF" else "#00000000", 99f), shape(if (on) "#FFFFFF" else "#33FFFFFF", 99f, "#FFE066", 2.5f))
+            tab.setTextColor(Color.parseColor(if (on) "#0A1A44" else "#D5DEF5"))
+            tab.typeface = if (on) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+            Fonts.fit(tab)
         }
         pages.stop()
         page.removeAllViews()
-        title(sections[i].second)
         when (sections[i].first) {
-            0 -> account()
-            1 -> player()
-            2 -> look()
-            3 -> pages.lock()
-            4 -> pages.network()
-            5 -> pages.update()
-            6 -> pages.contact()
+            0 -> { title("ئەژمێر و بەشداری"); account() }
+            1 -> { title("لێدەر و دەنگ"); player() }
+            2 -> lookGallery()
+            3 -> { title("قفڵی منداڵان"); pages.lock() }
+            4 -> { title("تۆڕ و تاقیکردنەوەی خێرایی"); pages.network() }
+            5 -> { title("نوێکردنەوەی ئەپ"); pages.update() }
+            6 -> { title("پەیوەندی"); pages.contact() }
             10 -> features()
-            else -> pages.about()
+            else -> { title("دەربارە"); pages.about() }
         }
     }
 
@@ -374,8 +350,8 @@ class SettingsScreen(
         note("گۆڕینی Buffer دوای داخستن و کردنەوەی ئەپەکە کار دەکات.")
     }
 
-    private fun look() {
-        lookChoices()
+    // The rest of the look page, under the styles and the colours (SettingsLook.kt).
+    internal fun lookRest() {
         choice("شێوەی Resolution لەسەر کارتی کەناڵ", "res_style", listOf("p", "name"), listOf("1080p", "FHD 1080p"), "p")
         choice("ماوەی دەرکەوتنی کارتی کەناڵ", "info_s", listOf("3", "5", "8"), listOf("٣ چرکە", "٥ چرکە", "٨ چرکە"), "5")
         yesNo("کاتژمێری ١٢ کاتژمێری", "clock12", false)
