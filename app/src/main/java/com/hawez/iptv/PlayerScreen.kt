@@ -343,7 +343,7 @@ abstract class PlayerScreen : AppCompatActivity() {
         markView.load(c.mark)
     }
 
-    // Puts the logo in its corner of the picture, sized by the picture's width. On a screen wider
+    // Puts the logo in its place on the picture, sized by the picture's width. On a screen wider
     // than the picture (a phone, for one) that corner is not the corner of the screen.
     private fun placeMark() {
         val c = marked ?: return
@@ -360,14 +360,8 @@ abstract class PlayerScreen : AppCompatActivity() {
             // Not laid out yet: a first guess, corrected as soon as the size is known.
             (when (c.markSize) { "s" -> 56; "l" -> 132; else -> 88 } * dp).toInt()
         }
-        val pos = if (c.markPos.length == 2) c.markPos else "tl"
-        val gravity = (if (pos[0] == 'b') Gravity.BOTTOM else Gravity.TOP) or
-            (if (pos[1] == 'r') Gravity.RIGHT else Gravity.LEFT)
-        val side = gap.first + (14 * dp).toInt()
-        val edge = markEdge(pos, gap, dp)
-        val lp = FrameLayout.LayoutParams(width, ViewGroup.LayoutParams.WRAP_CONTENT, gravity)
-        lp.setMargins(side, edge, side, edge)
-        markView.layoutParams = lp
+        // In its corner, or where the panel placed it by hand (MarkPlace.kt).
+        markView.layoutParams = markPlace(c.markPos, width, gap, videoBox.width, videoBox.height, dp)
         markView.maxHeight = width
     }
 
