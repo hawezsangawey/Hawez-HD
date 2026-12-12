@@ -25,13 +25,13 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 
-// For a remote with no coloured keys: OK held for three seconds while a channel fills the screen opens a small
-// window with the four colours around OK, as the keys are on a remote: ▲ red (the categories), ▶ green
-// (a favourite), ▼ yellow (Multi-View, or the sound and the subtitles), ◀ blue (Settings). An arrow does what
-// that key does, as if it was pressed; OK or Back close the window. While OK is held, a ring at the bottom fills
-// up. OK let go sooner does what it always did: the press is given on to the app (MainActivity) as it came.
+// For a remote with no coloured keys: OK held for two seconds while a channel fills the screen opens a small
+// window with four colours around OK: ▲ red, the subtitles; ▶ green, the sound tracks (both in TrackMenu,
+// Tracks.kt); ▼ yellow (Multi-View, or the sound and the subtitles) and ◀ blue (Settings), as those keys of a
+// remote. OK or Back close the window. While OK is held, a ring at the bottom fills up. OK let go sooner does
+// what it always did: the press is given on to the app (MainActivity) as it came.
 object OkHold {
-    private const val HOLD_MS = 3000L
+    private const val HOLD_MS = 2000L
     private const val SHOW_MS = 400L
     private val h = Handler(Looper.getMainLooper())
     private var held = false
@@ -165,9 +165,10 @@ object OkHold {
         val dp = a.resources.displayMetrics.density
         fun px(v: Float) = (v * dp).toInt()
         val yellow = if (Features.on(a, Features.MULTI)) "Multi-View" else "دەنگ و زمان"
+        // Red and green are not keys here: 0 opens the subtitles, 1 the sound tracks.
         val keys = listOf(
-            Triple(KeyEvent.KEYCODE_PROG_RED, "▲ پۆلەکان", Pair(0xFFE5484D.toInt(), Color.WHITE)),
-            Triple(KeyEvent.KEYCODE_PROG_GREEN, "▶ ♥ دڵخواز", Pair(0xFF2EB872.toInt(), Color.WHITE)),
+            Triple(0, "▲ Subtitle", Pair(0xFFE5484D.toInt(), Color.WHITE)),
+            Triple(1, "▶ Audio", Pair(0xFF2EB872.toInt(), Color.WHITE)),
             Triple(KeyEvent.KEYCODE_PROG_YELLOW, "▼ $yellow", Pair(0xFFF5C518.toInt(), 0xFF2B2200.toInt())),
             Triple(KeyEvent.KEYCODE_PROG_BLUE, "◀ ڕێکخستن", Pair(0xFF2F7BF5.toInt(), Color.WHITE))
         )
@@ -223,11 +224,19 @@ object OkHold {
             }
             if (i < 0) return@setOnKeyListener false
             d.dismiss()
-            // The colour key, pressed and let go, as the remote would send it.
+            // The subtitles or the sound tracks of the channel on air; else the colour key, pressed and let go,
+            // as the remote would send it.
             val c = keys[i].first
             a.window.decorView.post {
-                a.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, c))
-                a.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, c))
+                val p = (a as? PlayerScreen)?.exo()
+                when (c) {
+                    0 -> TrackMenu.show(a, p, androidx.media3.common.C.TRACK_TYPE_TEXT)
+                    1 -> TrackMenu.show(a, p, androidx.media3.common.C.TRACK_TYPE_AUDIO)
+                    else -> {
+                        a.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, c))
+                        a.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, c))
+                    }
+                }
             }
             true
         }
