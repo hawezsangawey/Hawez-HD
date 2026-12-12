@@ -16,7 +16,8 @@ import java.util.Locale
 fun isRadio(c: Channel): Boolean = c.radio
 
 // The order of the channels chosen in Edit mode (one stream address per line). Pinned channels (hz-pin)
-// always come first, in the list's own order, and nothing moves them.
+// always come first in their own category, in the list's own order, and nothing moves them. In «هەموو کەناڵەکان»
+// they stay among their category's channels: the places of a category are filled with its pinned ones first.
 object ChannelOrder {
     fun apply(file: File, list: List<Channel>): List<Channel> {
         var out = list
@@ -27,7 +28,9 @@ object ChannelOrder {
                 out = list.sortedBy { idx[it.url] ?: Int.MAX_VALUE }
             } catch (_: Exception) {}
         }
-        return list.filter { it.pin } + out.filter { !it.pin }
+        val fill = HashMap<String, Iterator<Channel>>()
+        for ((g, l) in out.groupBy { it.group }) fill[g] = (list.filter { it.pin && it.group == g } + l.filter { !it.pin }).iterator()
+        return out.map { fill.getValue(it.group).next() }
     }
 
     fun save(file: File, master: List<Channel>) {
@@ -160,7 +163,7 @@ class ChannelAdapter(
             }
         )
         if (c.logo.isEmpty()) h.logo.setImageDrawable(null) else h.logo.load(c.logo)
-        val mark = (if (c.pin) "📌 " else "") + (if (c.url in locked) "🔒 " else "") + (if (c.url in favs) "★ " else "")
+        val mark = (if (c.url in locked) "🔒 " else "") + (if (c.url in favs) "★ " else "")
         h.itemView.alpha = if (c.url in hidden) 0.4f else 1f
         val b = android.text.SpannableStringBuilder(mark)
         fresh[c.url]?.let { a ->
