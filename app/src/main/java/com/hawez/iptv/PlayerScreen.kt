@@ -282,6 +282,10 @@ abstract class PlayerScreen : AppCompatActivity() {
     protected fun startStream(c: Channel) {
         turn = LinkTurn(listOf(c.url) + c.alts)
         bitrate = 0L
+        // A new channel's subtitles are off, unless Settings say otherwise; the sound menu turns them on.
+        val subs = prefs().getBoolean("subs_auto", false)
+        player?.let { it.trackSelectionParameters = it.trackSelectionParameters.buildUpon()
+            .clearOverridesOfType(C.TRACK_TYPE_TEXT).setTrackTypeDisabled(C.TRACK_TYPE_TEXT, !subs).build() }
         Watch.play(this, c)
         HomeRow.watched(this, c)
         // The channel's server is told what its owner asked for, or the usual (for a web page: Embed.kt).
