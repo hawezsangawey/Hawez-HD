@@ -125,6 +125,8 @@ class MainActivity : PlayerScreen() {
         barQ.progress = q
         tvS.text = "$s%"
         tvQ.text = "$q%"
+        // A line too slow for the picture on air is told in a small card (WeakNet.kt).
+        WeakNet.check(this, q, player?.videoSize?.height ?: 0, playing?.url)
     }
 
     override fun onStop() {
