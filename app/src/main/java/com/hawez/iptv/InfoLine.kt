@@ -45,6 +45,8 @@ fun infoFor(a: Activity, box: LinearLayout): InfoView {
         it.setMargins((16 * d).toInt(), 0, (16 * d).toInt(), (16 * d).toInt())
         box.layoutParams = it
     }
+    // The second kind of style brings its own bar (Style2Bar.kt).
+    Style2.of(a).let { if (it.isNotEmpty()) return Style2Bar(a, box, it) }
     return when (val kind = Looks.barOf(a)) {
         "keys" -> InfoKeys(a, box)
         "card" -> InfoCard(a, box)
