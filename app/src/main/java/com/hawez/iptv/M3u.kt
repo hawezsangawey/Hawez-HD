@@ -22,7 +22,9 @@ data class Channel(
     val drm: String = "",
     val lic: String = "",
     // Its picture made by a program, not the video chip (SoftDecode.kt): hz-soft="1", which the admin panel writes.
-    val soft: Boolean = false
+    val soft: Boolean = false,
+    // Pinned by the owner (hz-pin="1", from the admin panel): always first, and Edit mode cannot move it.
+    val pin: Boolean = false
 )
 
 object Store {
@@ -42,6 +44,7 @@ object M3u {
     private val posRe = Regex("hz-pos=\"([^\"]*)\"")
     private val sizeRe = Regex("hz-size=\"([^\"]*)\"")
     private val softRe = Regex("hz-soft=\"(1|true)\"", RegexOption.IGNORE_CASE)
+    private val pinRe = Regex("hz-pin=\"(1|true)\"", RegexOption.IGNORE_CASE)
     private const val BG = "#HAWEZ-RADIO-BG:"
     // How to reach the seller, for the Contact page of Settings: "wa=...&tg=...&vb=...&h=...&p=...",
     // each value written as in a link. The admin panel writes it.
@@ -90,6 +93,7 @@ object M3u {
         var drm = ""
         var lic = ""
         var soft = false
+        var pin = false
         // Many lists write the DRM lines before the #EXTINF line of their channel: they wait for it here.
         var waitDrm = ""
         var waitLic = ""
@@ -117,6 +121,7 @@ object M3u {
                 size = sizeRe.find(s)?.groupValues?.get(1) ?: ""
                 tid = idRe.find(s)?.groupValues?.get(1)?.trim() ?: ""
                 soft = softRe.containsMatchIn(s)
+                pin = pinRe.containsMatchIn(s)
                 alts = ArrayList()
                 agent = ""
                 referer = ""
@@ -154,7 +159,7 @@ object M3u {
                         }
                     }
                 }
-                out.add(Channel(name, link, logo, group.ifEmpty { defaultGroup }, radio, mark, pos, size, alts, agent, referer, tid, drm, lic, soft))
+                out.add(Channel(name, link, logo, group.ifEmpty { defaultGroup }, radio, mark, pos, size, alts, agent, referer, tid, drm, lic, soft, pin))
                 name = null
             }
         }
