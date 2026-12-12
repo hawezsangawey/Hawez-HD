@@ -16,9 +16,10 @@ object Features {
     val MULTI = One("f_multi", "Multi-View (چەند کەناڵ پێکەوە)", true)
     val SHIFT = One("f_shift", "Timeshift (وەستاندن و گەڕانەوە)", false)
     val SCORES = One("f_scores", "شریتی ئەنجامە ڕاستەوخۆکان", false)
+    val STILL = One("f_still", "هێشتا سەیر دەکەیت؟", true)
 
     // In the order Settings shows them.
-    val all = listOf(PREVIEW, FAST, ALERTS, MULTI, SHIFT, SCORES, HOME, PROFILES)
+    val all = listOf(PREVIEW, FAST, ALERTS, MULTI, SHIFT, SCORES, HOME, STILL, PROFILES)
 
     fun on(c: Context, f: One) = c.getSharedPreferences("kurdtv", Context.MODE_PRIVATE).getBoolean(f.key, f.on)
 }
@@ -33,6 +34,7 @@ internal fun SettingsScreen.features() {
         Features.SHIFT.key to "بە دوگمەکانی ⏯ ⏪ ⏩ یان لە MENU: وەستاندنی کەناڵی ڕاستەوخۆ و گەڕانەوە بۆ دواوە، تەنها لەو کەناڵانەی سێرڤەرەکەیان ڕێگە دەدات.",
         Features.SCORES.key to "کاتێک یاری هەیە، هێڵێکی ڕۆیشتوو لە سەرەوەی شاشە ئەنجامەکانی پانێڵ نیشان دەدات.",
         Features.HOME.key to "کەناڵە دڵخوازەکان وەک ڕیزێک لە شاشەی سەرەکی Android TV؛ لە Google TV دوایین کەناڵ لە «بەردەوامبوون لە سەیرکردن».",
+        Features.STILL.key to "ئەگەر ٤ کاتژمێر کەناڵێک لێبدرێت و هیچ دوگمەیەک نەگیرێت، ئەپەکە دەپرسێت هێشتا سەیر دەکەیت؛ ئەگەر لە ماوەی یەک خولەکدا وەڵام نەدرێتەوە، پەخش دەوەستێت تا ئینتەرنێت و کارەبا بەفیڕۆ نەچێت.",
         Features.PROFILES.key to "هەر ئەندامێک دڵخواز و دوایین کەناڵەکانی خۆی هەیە. کاتێک دوو پرۆفایل یان زیاتر هەبێت، ئەپەکە لە سەرەتادا دەپرسێت کێ سەیر دەکات."
     )
     // The sign, the name and a short line of each tile.
@@ -44,6 +46,7 @@ internal fun SettingsScreen.features() {
         Features.SHIFT.key to Triple("«", "Timeshift", "ڕاگرتن و گەڕانەوە بۆ دواوە"),
         Features.SCORES.key to Triple("☰", "هێڵی ئەنجامەکان", "ئەنجامی ڕاستەوخۆ لە سەرەوە"),
         Features.HOME.key to Triple("⌂", "ڕیز لە شاشەی تیڤی", "کەناڵەکان لە سەرەتای تیڤی"),
+        Features.STILL.key to Triple("☾", "هێشتا سەیر دەکەیت؟", "دوای ٤ کاتژمێر بێ دوگمە دەپرسێت"),
         Features.PROFILES.key to Triple("☺", "پرۆفایلی خێزان", "بۆ هەر ئەندامێکی خێزان")
     )
     // The family profiles: in a children's profile they cannot be changed, only another one chosen (with the PIN).
