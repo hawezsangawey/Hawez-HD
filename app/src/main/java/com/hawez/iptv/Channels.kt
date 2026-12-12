@@ -111,6 +111,9 @@ class ChannelAdapter(
     // In Edit mode: the hidden channels (shown faded) and those locked by PIN (Editor.kt).
     var hidden: Set<String> = emptySet()
     var locked: Set<String> = emptySet()
+    // The channels new this week, with how many days ago each came (Fresh.kt); "ages" shows the days too.
+    var fresh: Map<String, Int> = emptyMap()
+    var ages = false
 
     class VH(v: View) : RecyclerView.ViewHolder(v) {
         val num: TextView = v.findViewById(R.id.num)
@@ -159,7 +162,12 @@ class ChannelAdapter(
         if (c.logo.isEmpty()) h.logo.setImageDrawable(null) else h.logo.load(c.logo)
         val mark = (if (c.pin) "📌 " else "") + (if (c.url in locked) "🔒 " else "") + (if (c.url in favs) "★ " else "")
         h.itemView.alpha = if (c.url in hidden) 0.4f else 1f
-        h.badge.text = mark + if (c.name.contains("HD", ignoreCase = true)) "\$HD" else "\$"
+        val b = android.text.SpannableStringBuilder(mark)
+        fresh[c.url]?.let { a ->
+            b.append("NEW", Pill(h.itemView.resources.displayMetrics.density), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE).append(" ")
+            if (ages) b.append(Fresh.ageText(a)).append(" ")
+        }
+        h.badge.text = b.append(if (c.name.contains("HD", ignoreCase = true)) "\$HD" else "\$")
         h.itemView.setOnFocusChangeListener { _, has ->
             if (has) {
                 val p = h.bindingAdapterPosition
