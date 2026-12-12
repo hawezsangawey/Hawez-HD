@@ -15,9 +15,9 @@ import java.io.File
 
 // The channel list side; the video side is PlayerScreen.kt.
 class MainActivity : PlayerScreen() {
-    private lateinit var recycler: RecyclerView
-    private lateinit var tvGroup: TextView
-    private lateinit var tvInfo: TextView
+    lateinit var recycler: RecyclerView
+    lateinit var tvGroup: TextView
+    lateinit var tvInfo: TextView
     private lateinit var barS: ProgressBar
     private lateinit var barQ: ProgressBar
     private lateinit var tvS: TextView
@@ -28,13 +28,13 @@ class MainActivity : PlayerScreen() {
     private lateinit var lblYellow: TextView
     private lateinit var lblBlue: TextView
     private var fullscreen = false
-    private var radioMode = false
-    private var editMode = false
-    private val selected = HashSet<String>()
-    private val adapter = ChannelAdapter(selected, { updateFooter(it) }, { onRowClick(it) })
-    private var original: List<Channel> = emptyList()
-    private var master: List<Channel> = emptyList()
-    private var all: List<Channel> = emptyList()
+    var radioMode = false
+    var editMode = false
+    val selected = HashSet<String>()
+    val adapter = ChannelAdapter(selected, { updateFooter(it) }, { onRowClick(it) })
+    var original: List<Channel> = emptyList()
+    var master: List<Channel> = emptyList()
+    var all: List<Channel> = emptyList()
     var groups: List<String> = emptyList()
     var shown: List<Channel> = emptyList()
     var gi = 0
@@ -49,7 +49,9 @@ class MainActivity : PlayerScreen() {
     private val icone by lazy { IconeList(this, { shown }, { playing }, { playChannel(it) }, { changeGroup(it) }, { "${tvGroup.text}" }) }
     private val phone by lazy { PhoneLook(this) }
     private val cacheFile by lazy { File(filesDir, "playlist.m3u") }
-    private val orderFile by lazy { File(filesDir, "order.txt") }
+    val orderFile by lazy { File(filesDir, "order.txt") }
+    // Edit mode and its second list (Editor.kt).
+    val ed by lazy { Editor(this) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -126,7 +128,7 @@ class MainActivity : PlayerScreen() {
     }
 
     override fun onStop() {
-        if (editMode) saveOrder()
+        if (editMode) ed.save()
         preview.stop()
         super.onStop()
     }
@@ -151,17 +153,7 @@ class MainActivity : PlayerScreen() {
                     KeyEvent.KEYCODE_MENU -> { TrackMenu.show(this, player); return true }
                 }
             } else if (editMode) {
-                when (e.keyCode) {
-                    KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> {
-                        val f = currentFocus
-                        if (f != null && recycler.findContainingViewHolder(f) != null) {
-                            moveSelected(if (e.keyCode == KeyEvent.KEYCODE_DPAD_LEFT) -1 else 1)
-                            return true
-                        }
-                    }
-                    KeyEvent.KEYCODE_CHANNEL_UP -> { moveSelected(-1); return true }
-                    KeyEvent.KEYCODE_CHANNEL_DOWN -> { moveSelected(1); return true }
-                }
+                if (ed.key(e)) return true
             } else {
                 when (e.keyCode) {
                     KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> {
@@ -199,18 +191,18 @@ class MainActivity : PlayerScreen() {
     }
 
     private fun onRed() {
-        if (editMode) moveSelected(-1) else showPackages()
+        if (editMode) ed.move(-1) else showPackages()
     }
 
     private fun onGreen() {
-        if (editMode) moveSelected(1) else toggleRadio()
+        if (editMode) ed.move(1) else toggleRadio()
     }
 
     private fun onBlue() {
-        if (editMode) clearSelection() else showSettings()
+        if (editMode) ed.clear() else showSettings()
     }
 
-    private fun updateChips() {
+    fun updateChips() {
         lblRed.setText(if (editMode) R.string.move_up else R.string.packages)
         lblGreen.setText(if (editMode) R.string.move_down else R.string.radio_tv)
         lblYellow.setText(if (editMode) R.string.edit_done else R.string.edit)
@@ -248,82 +240,11 @@ class MainActivity : PlayerScreen() {
         toast(getString(if (radioMode) R.string.mode_radio else R.string.mode_tv))
     }
 
-    private fun toggleEdit() {
-        if (editMode) {
-            exitEdit()
-            return
-        }
-        endSearch()
-        if (shown.isEmpty()) return
-        editMode = true
-        setFullscreen(false)
-        selected.clear()
-        adapter.refresh()
-        updateEditUi()
-        toast(getString(R.string.edit_on))
-    }
+    private fun toggleEdit() = ed.toggle()
 
-    private fun exitEdit() {
-        editMode = false
-        selected.clear()
-        adapter.refresh()
-        saveOrder()
-        updateEditUi()
-        toast(getString(R.string.edit_off))
-    }
+    private fun exitEdit() = ed.exit()
 
-    private fun updateEditUi() {
-        updateChips()
-        tvGroup.setTextColor(if (editMode) Color.parseColor("#FFE066") else Color.WHITE)
-        if (editMode) tvInfo.text = editInfo()
-        else if (shown.isNotEmpty()) updateFooter(0)
-        else tvInfo.text = ""
-    }
-
-    private fun editInfo(): String =
-        if (selected.isEmpty()) getString(R.string.edit_hint)
-        else getString(R.string.edit_selected, selected.size)
-
-    private fun clearSelection() {
-        if (selected.isEmpty()) return
-        selected.clear()
-        adapter.refresh()
-        tvInfo.text = editInfo()
-    }
-
-    // Moves the selected channels up (-1) or down (1).
-    private fun moveSelected(d: Int) {
-        if (!editMode) return
-        val focusedView = recycler.focusedChild
-        val focused = if (focusedView == null) null
-        else shown.getOrNull(recycler.getChildAdapterPosition(focusedView))
-
-        master = ChannelOrder.move(master, shown, selected, d) ?: return
-        all = master.filter { isRadio(it) == radioMode }
-        shown = computeShown()
-        adapter.reorder(shown)
-
-        val anchor = if (focused != null && focused.url in selected) focused
-        else if (d < 0) shown.firstOrNull { it.url in selected }
-        else shown.lastOrNull { it.url in selected }
-        val target = shown.indexOfFirst { it === anchor }
-        if (target >= 0) {
-            recycler.scrollToPosition(target)
-            if (focusedView != null) {
-                recycler.post { recycler.findViewHolderForAdapterPosition(target)?.itemView?.requestFocus() }
-            }
-        }
-    }
-
-    private fun saveOrder() = ChannelOrder.save(orderFile, master)
-
-    private fun resetOrder() {
-        orderFile.delete()
-        if (editMode) exitEdit()
-        master = original
-        rebuild()
-        toast(getString(R.string.order_reset))
-    }
+    private fun resetOrder() = ed.reset()
 
     private fun load() {
         val code = prefs().getString("code", "") ?: ""
@@ -373,8 +294,8 @@ class MainActivity : PlayerScreen() {
         Epg.load(M3u.epgUrl, ch)
     }
 
-    private fun rebuild() {
-        all = master.filter { isRadio(it) == radioMode }
+    fun rebuild() {
+        all = ed.keep(master.filter { isRadio(it) == radioMode })
         adapter.favs = Lists.favs(this)
         groups = listOf(getString(if (radioMode) R.string.all_radios else R.string.all_channels)) +
             Lists.extra(this, all) + all.map { it.group }.distinct()
@@ -383,7 +304,7 @@ class MainActivity : PlayerScreen() {
     }
 
     // The open category, or what is searched.
-    private fun computeShown(): List<Channel> = when {
+    fun computeShown(): List<Channel> = when {
         query.isNotEmpty() -> all.filter { found(it.name, query) }
         gi == 0 -> all
         else -> Lists.pick(this, all, groups[gi]) ?: all.filter { it.group == groups[gi] }
@@ -398,7 +319,7 @@ class MainActivity : PlayerScreen() {
         if (shown.isNotEmpty()) updateFooter(0) else tvInfo.text = ""
     }
 
-    private fun endSearch() {
+    fun endSearch() {
         if (query.isEmpty()) return
         query = ""
         search.clear(false)
@@ -415,7 +336,7 @@ class MainActivity : PlayerScreen() {
     }
 
     // The special groups again, in the same category.
-    private fun regroup() {
+    fun regroup() {
         if (groups.isEmpty()) return
         adapter.favs = Lists.favs(this)
         val cur = groups[gi]
@@ -455,14 +376,14 @@ class MainActivity : PlayerScreen() {
         if (playing != null || player == null || shown.isEmpty()) return
         // The channel watched last (Settings); locked categories are passed over.
         val last = if (prefs().getBoolean("resume", true)) prefs().getString("last", "") else ""
-        val c = shown.firstOrNull { it.url == last && Lock.lets(this, it.group) } ?: shown.firstOrNull { Lock.lets(this, it.group) }
+        val c = shown.firstOrNull { it.url == last && Lock.lets(this, it) } ?: shown.firstOrNull { Lock.lets(this, it) }
         if (c != null) playChannel(c)
     }
 
     private fun placeOf(c: Channel): Int = placeIn(shown, c).let { if (it < 0) 0 else it }
 
     fun playChannel(c: Channel) {
-        if (!Lock.pass(this, c.group) { playChannel(c) }) return
+        if (!Lock.pass(this, c) { playChannel(c) }) return
         if (playing != null && playing?.url != c.url) prev = playing
         playing = c
         prefs().edit().putString("last", c.url).apply()
@@ -477,16 +398,11 @@ class MainActivity : PlayerScreen() {
 
     private fun onRowClick(pos: Int) {
         val c = shown.getOrNull(pos) ?: return
-        if (editMode) {
-            if (!selected.remove(c.url)) selected.add(c.url)
-            adapter.refresh()
-            tvInfo.text = editInfo()
-            return
-        }
+        if (editMode) return ed.pick(c)
         if (playing?.url == c.url) setFullscreen(true) else playChannel(c)
     }
 
-    private fun setFullscreen(b: Boolean) {
+    fun setFullscreen(b: Boolean) {
         if (b) icone.close() else if (!editMode && icone.open()) { fullscreen = true; panel.visibility = View.GONE; return }
         fullscreen = b
         preview.stop()
@@ -512,11 +428,11 @@ class MainActivity : PlayerScreen() {
         playChannel(shown[next])
     }
 
-    private fun updateFooter(pos: Int) {
+    fun updateFooter(pos: Int) {
         if (pos !in shown.indices) return
         val c = shown[pos]
         if (!editMode) preview.focus(c, playing)
-        tvInfo.text = if (editMode) editInfo()
+        tvInfo.text = if (editMode) ed.info()
         else "${c.name}  |  ${groups[gi]}  |  ${pos + 1}/${shown.size}"
     }
 }
