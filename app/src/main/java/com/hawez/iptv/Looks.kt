@@ -161,6 +161,16 @@ internal fun SettingsScreen.lookChoices() {
         onLook()
         paint()
     }), 8f)
+    // The style: the usual list and card, or one of the second kind, which brings its own list and bar
+    // (Style2Bar.kt); not on a phone.
+    if (!PhoneLook.phone(a)) {
+        val st = Style2.styles
+        val now = Style2.of(a)
+        add(wide(option("ستایل", st.map { it.second }, st.indexOfFirst { it.first == now }.coerceAtLeast(0)) {
+            prefs.edit().putString("style", st[it].first).apply()
+            onLook()
+        }), 8f)
+    }
     val bars = Looks.bars
     val bar = Looks.barOf(a)
     add(wide(option("شێوەی شریتی زانیاری", bars.map { it.second }, bars.indexOfFirst { it.first == bar }.coerceAtLeast(0)) {
