@@ -48,7 +48,7 @@ object MultiView {
     }
 
     fun show(a: PlayerScreen, all: List<Channel>, play: (Channel) -> Unit) {
-        val list = all.filter { !isRadio(it) && Lock.lets(a, it.group) }
+        val list = all.filter { !isRadio(it) && Lock.lets(a, it) }
         if (list.isEmpty()) return
         val n = count(a)
         // The channel on air first, then the favourites, then the channels after it in the list.
