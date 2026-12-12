@@ -39,7 +39,10 @@ class StyleMini(private val kind: String, private val dp: Float) : Drawable() {
 
     override fun draw(c: Canvas) {
         canvas = c
+        // A picture of a television screen: as wide as 16 to 9 at most inside the space it is given.
         val b = RectF(bounds)
+        val h = minOf(b.height(), b.width() * 9f / 16f)
+        b.inset(0f, (b.height() - h) / 2f)
         p.shader = LinearGradient(b.left, b.top, b.right, b.bottom, 0xFF2E7D32.toInt(), 0xFF0F3D17.toInt(), Shader.TileMode.CLAMP)
         c.drawRoundRect(b, 14 * dp, 14 * dp, p)
         p.shader = null
@@ -153,7 +156,7 @@ internal fun SettingsScreen.lookGallery() {
         focusable(frame, shape(if (on) "#FFFFFF" else "#00000000", 18f), shape(if (on) "#FFFFFF" else "#00000000", 18f, "#FFE066", 3f))
         val pic = View(a)
         pic.background = StyleMini(key, dp)
-        frame.addView(pic, FrameLayout.LayoutParams(px(if (big) 180f else 120f), px(if (big) 104f else 70f)))
+        frame.addView(pic, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         lift(frame)
         frame.setOnClickListener {
             if (on) return@setOnClickListener
@@ -161,10 +164,13 @@ internal fun SettingsScreen.lookGallery() {
             onLook()
             again()
         }
-        col.addView(frame)
+        // Every size is given here, so the card keeps its shape (wide, like a television) on every screen.
+        val w = px(if (big) 188f else 128f)
+        col.addView(frame, LinearLayout.LayoutParams(w, px(if (big) 112f else 78f)))
         val label = text(name, if (on) 17f else 15f, if (on) "#FFFFFF" else "#D5DEF5", on)
         label.gravity = Gravity.CENTER
-        col.addView(label, lp(wrap, wrap, 10f))
+        label.maxLines = 1
+        col.addView(label, lp(w, wrap, 10f))
         cards.addView(col, LinearLayout.LayoutParams(wrap, wrap).also { it.marginStart = px(if (big) 18f else 8f); it.marginEnd = px(if (big) 18f else 8f) })
     }
     add(scrollable(cards), 0f)
