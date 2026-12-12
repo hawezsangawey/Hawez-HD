@@ -45,7 +45,7 @@ class Preview(private val a: Activity) {
     // The remote rests on "c"; "playing" is the channel on air.
     fun focus(c: Channel, playing: Channel?) {
         wait.removeCallbacks(start)
-        if (!Features.on(a, Features.PREVIEW) || c.url == playing?.url || isRadio(c) || !Lock.lets(a, c.group)) {
+        if (!Features.on(a, Features.PREVIEW) || c.url == playing?.url || isRadio(c) || !Lock.lets(a, c)) {
             stop()
             return
         }
