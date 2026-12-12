@@ -138,6 +138,8 @@ class MainActivity : PlayerScreen() {
     }
 
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {
+        // Red: short for the categories, held for «ڕاپۆرتی کێشە» (Report.kt).
+        if (!editMode && Report.key(this, e) { onRed() }) return true
         if (e.action == KeyEvent.ACTION_DOWN) {
             if (icone.key(e) || s2.key(e) || barKey(e)) return true
             when (e.keyCode) {
@@ -412,7 +414,7 @@ class MainActivity : PlayerScreen() {
         preview.stop()
         panel.visibility = if (b) View.GONE else View.VISIBLE
         if (b) {
-            playing?.let { showInfo(it, placeOf(it)) }
+            playing?.let { showInfo(it, placeOf(it)); Report.hint(this) }
         } else {
             hideInfoNow()
             volume.hideNow()
