@@ -145,6 +145,8 @@ class MainActivity : PlayerScreen() {
     }
 
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {
+        // OK held three seconds with a channel on the whole screen: the colour keys in a window (OkHold.kt).
+        if (OkHold.key(this, e, fullscreen && !editMode)) return true
         // Red: short for the categories, held for «ڕاپۆرتی کێشە» (Report.kt).
         if (!editMode && Report.key(this, e) { onRed() }) return true
         // The remote's microphone or search key: «گەڕانی دەنگی» (Voice.kt).
