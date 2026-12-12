@@ -7,10 +7,7 @@ import android.graphics.Color
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.StateListDrawable
-import android.view.Gravity
-import android.view.View
 import android.view.ViewGroup
-import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import androidx.recyclerview.widget.RecyclerView
@@ -65,9 +62,14 @@ object Looks {
             c("#2EE59D"), c("#04140E"))
     )
 
+    // The colours «ستایلی بنەڕەت» is offered in (Settings → Look), with their names there and the two colours of
+    // their round sample. A look kept from before, no longer offered, is shown as the app's own.
+    val offered = listOf(Triple("classic", "شین", Pair("#1C3E96", "#FFE066")), Triple("black", "ڕەش", Pair("#050505", "#FFFFFF")),
+        Triple("kurdistan", "کوردستان", Pair("#C8102E", "#FDB913")), Triple("neon", "نیۆن", Pair("#06123A", "#19D3FF")))
+
     fun now(ctx: Context): Skin {
         val k = ctx.getSharedPreferences("kurdtv", Context.MODE_PRIVATE).getString("look", "classic")
-        return all.firstOrNull { it.key == k } ?: all[0]
+        return all.firstOrNull { it.key == k && offered.any { o -> o.first == k } } ?: all[0]
     }
 
     private fun dp(ctx: Context) = ctx.resources.displayMetrics.density
@@ -125,67 +127,12 @@ object Looks {
         a.findViewById<RecyclerView?>(R.id.list)?.adapter?.let { it.notifyItemRangeChanged(0, it.itemCount) }
     }
 
-    // The kinds of channel card that can be chosen, kept as "bar" in Settings. The first, "keys", is the main one:
-    // the full card with the remote's keys under it (InfoKeys.kt).
+    // The kinds of channel card, kept as "bar". The first, "keys", is the main one: the full card with the remote's
+    // keys under it (InfoKeys.kt). Each style now brings its own card, and «ستایلی بنەڕەت» has "keys"; the others
+    // are kept here, no longer offered.
     val bars = listOf(Pair("keys", "کارت بە دوگمەکان"), Pair("card", "کارتی تەواو"), Pair("gold", "ڕەسیڤەری ڕەش و زێڕ"), Pair("recv", "ڕەسیڤەر"), Pair("glass", "شووشەیی"), Pair("thin", "هێڵی باریک"), Pair("thinh", "باریک بە H"))
 
     // The card in use: the one chosen in Settings, or the main one when none was chosen (or one no longer here).
-    fun barOf(c: Context): String {
-        val b = c.getSharedPreferences("kurdtv", Context.MODE_PRIVATE).getString("bar", "keys") ?: "keys"
-        return if (bars.any { it.first == b }) b else "keys"
-    }
-}
-
-// The two choices of the look in Settings: the look of the app and the kind of channel card. Their chips
-// can be more than the page is wide, so they roll sideways under their names.
-internal fun SettingsScreen.lookChoices() {
-    // The language of the app first (Lang.kt).
-    langChoice()
-    fun wide(r: LinearLayout): View {
-        r.orientation = LinearLayout.VERTICAL
-        r.gravity = Gravity.START
-        val label = r.getChildAt(0)
-        val seg = r.getChildAt(1)
-        r.removeView(seg)
-        label.layoutParams = lp()
-        val roll = HorizontalScrollView(a)
-        roll.isHorizontalScrollBarEnabled = false
-        roll.addView(seg)
-        r.addView(roll, lp(top = 6f))
-        return r
-    }
-    val looks = Looks.all
-    val at = looks.indexOf(Looks.now(a)).coerceAtLeast(0)
-    add(wide(option("ڕووکاری ئەپ", looks.map { it.name }, at) {
-        prefs.edit().putString("look", looks[it].key).apply()
-        onLook()
-        paint()
-    }), 8f)
-    // The style: the usual list and card, or one of the second kind, which brings its own list and bar
-    // (Style2Bar.kt); not on a phone.
-    if (!PhoneLook.phone(a)) {
-        val st = Style2.styles
-        val now = Style2.of(a)
-        add(wide(option("ستایل", st.map { it.second }, st.indexOfFirst { it.first == now }.coerceAtLeast(0)) {
-            prefs.edit().putString("style", st[it].first).apply()
-            onLook()
-        }), 8f)
-    }
-    val bars = Looks.bars
-    val bar = Looks.barOf(a)
-    add(wide(option("شێوەی شریتی زانیاری", bars.map { it.second }, bars.indexOfFirst { it.first == bar }.coerceAtLeast(0)) {
-        prefs.edit().putString("bar", bars[it].first).apply()
-        onLook()
-    }), 8f)
-    // The look of the app on a phone held upright (PhoneLook.kt), on a phone only. The screen is made anew in it.
-    if (PhoneLook.phone(a)) {
-        val ph = PhoneLook.STYLES
-        val now = prefs.getString("phone_look", "") ?: ""
-        val name = when (Lang.code(a)) { "ar" -> "واجهة الهاتف"; "en" -> "Phone look"; else -> "ڕووکاری مۆبایل" }
-        add(wide(option(name, ph.map { it.second }, ph.indexOfFirst { it.first == now }.coerceAtLeast(0)) {
-            prefs.edit().putString("phone_look", ph[it].first).apply()
-            dialog.dismiss()
-            a.recreate()
-        }), 8f)
-    }
+    @Suppress("UNUSED_PARAMETER")
+    fun barOf(c: Context): String = "keys"
 }
