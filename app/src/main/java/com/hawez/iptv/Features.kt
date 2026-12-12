@@ -23,7 +23,7 @@ object Features {
     fun on(c: Context, f: One) = c.getSharedPreferences("kurdtv", Context.MODE_PRIVATE).getBoolean(f.key, f.on)
 }
 
-// Settings → Features: a yes or no for each, and a line on what it does.
+// Settings → Features: a tile with a switch for each (SettingsLook.kt), and more on the one the remote is on.
 internal fun SettingsScreen.features() {
     val says = mapOf(
         Features.PREVIEW.key to "کاتێک لە لیستدا لەسەر کەناڵێک دەوەستیت، وێنەیەکی بچووکی ڕاستەوخۆی (بێ دەنگ) لە لای وێنەکەوە دەردەکەوێت. ئینتەرنێتی زیاتر بەکاردەهێنێت.",
@@ -35,18 +35,20 @@ internal fun SettingsScreen.features() {
         Features.HOME.key to "کەناڵە دڵخوازەکان وەک ڕیزێک لە شاشەی سەرەکی Android TV؛ لە Google TV دوایین کەناڵ لە «بەردەوامبوون لە سەیرکردن».",
         Features.PROFILES.key to "هەر ئەندامێک دڵخواز و دوایین کەناڵەکانی خۆی هەیە. کاتێک دوو پرۆفایل یان زیاتر هەبێت، ئەپەکە لە سەرەتادا دەپرسێت کێ سەیر دەکات."
     )
-    for (f in Features.all) {
-        // In a children's profile the profiles cannot be changed here: only another one chosen (with the PIN).
-        if (f === Features.PROFILES && Profiles.now(a).kids) {
-            add(button("گۆڕینی پرۆفایل", 'y') { dialog.dismiss(); Profiles.pick(a) }, 12f)
-            continue
-        }
-        add(option(f.name, listOf("نەخێر", "بەڵێ"), if (Features.on(a, f)) 1 else 0) {
-            prefs.edit().putBoolean(f.key, it == 1).apply()
-            onLook()
-            if (f === Features.PROFILES) again()
-        }, 8f)
-        says[f.key]?.let { add(text(it, 13f, "#AAB6D3"), 4f) }
-        if (f === Features.PROFILES) profiles()
-    }
+    // The sign, the name and a short line of each tile.
+    val names = mapOf(
+        Features.PREVIEW.key to Triple("◉", "پێشبینین لە لیست", "ڤیدیۆی بچووک لە لیستی کەناڵەکان"),
+        Features.FAST.key to Triple("ϟ", "گۆڕینی خێرا", "کەناڵی دواتر ئامادە دەکات"),
+        Features.ALERTS.key to Triple("◎", "ئاگاداری یاری", "پێش دەستپێکی یاری ئاگادارت دەکاتەوە"),
+        Features.MULTI.key to Triple("▦", "Multi-View", "چوار کەناڵ پێکەوە · دوگمەی زەرد"),
+        Features.SHIFT.key to Triple("«", "Timeshift", "ڕاگرتن و گەڕانەوە بۆ دواوە"),
+        Features.SCORES.key to Triple("☰", "هێڵی ئەنجامەکان", "ئەنجامی ڕاستەوخۆ لە سەرەوە"),
+        Features.HOME.key to Triple("⌂", "ڕیز لە شاشەی تیڤی", "کەناڵەکان لە سەرەتای تیڤی"),
+        Features.PROFILES.key to Triple("☺", "پرۆفایلی خێزان", "بۆ هەر ئەندامێکی خێزان")
+    )
+    // The family profiles: in a children's profile they cannot be changed, only another one chosen (with the PIN).
+    val kids = Profiles.now(a).kids
+    featureTiles(Features.all.filter { !kids || it !== Features.PROFILES }, names, says) { if (it === Features.PROFILES) again() }
+    if (kids) add(button("گۆڕینی پرۆفایل", 'y') { dialog.dismiss(); Profiles.pick(a) }, 12f)
+    else if (Features.on(a, Features.PROFILES)) profiles()
 }
