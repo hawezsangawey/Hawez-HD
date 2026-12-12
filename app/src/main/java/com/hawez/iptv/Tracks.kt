@@ -47,11 +47,12 @@ fun trackName(lang: String?, label: String?, channels: Int, n: Int): String {
 }
 
 // The menu of sound tracks and subtitles of the channel on air (the sound key or MENU of the remote).
+// "only" keeps one of the two: C.TRACK_TYPE_AUDIO or C.TRACK_TYPE_TEXT (OK held, OkHold.kt); 0 shows both.
 object TrackMenu {
     private class Row(val name: String, val on: Boolean, val pick: () -> Unit)
 
     @OptIn(UnstableApi::class)
-    fun show(a: Activity, p: Player?) {
+    fun show(a: Activity, p: Player?, only: Int = 0) {
         if (p == null) return
         val audio = ArrayList<Row>()
         val text = ArrayList<Row>()
@@ -75,7 +76,11 @@ object TrackMenu {
             }
         }
         // Stopping and going back in a live channel, when Settings → Features has it (Shift.kt).
-        val shift = Shift.rows(a, p).map { Row(it.first, false, it.second) }
+        val shift = if (only != 0) emptyList() else Shift.rows(a, p).map { Row(it.first, false, it.second) }
+        if (only == C.TRACK_TYPE_AUDIO) text.clear()
+        if (only == C.TRACK_TYPE_TEXT) audio.clear()
+        if (only == C.TRACK_TYPE_TEXT && text.isEmpty()) { Toastish.say(a, "ئەم کەناڵە ژێرنووسی نییە"); return }
+        if (only == C.TRACK_TYPE_AUDIO && audio.size < 2) { Toastish.say(a, "ئەم کەناڵە تەنها یەک دەنگی هەیە"); return }
         if (audio.size < 2 && text.isEmpty() && shift.isEmpty()) { Toastish.say(a, "ئەم کەناڵە تەنها یەک دەنگی هەیە"); return }
         if (text.isNotEmpty()) text.add(0, Row("کوژاوە", !textOn, {
             p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
