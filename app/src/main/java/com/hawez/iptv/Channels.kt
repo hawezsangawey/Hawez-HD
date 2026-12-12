@@ -15,17 +15,19 @@ import java.util.Locale
 // The admin panel does that for everything in its radio list. Names and categories never decide.
 fun isRadio(c: Channel): Boolean = c.radio
 
-// The order of the channels chosen in Edit mode (one stream address per line).
+// The order of the channels chosen in Edit mode (one stream address per line). Pinned channels (hz-pin)
+// always come first, in the list's own order, and nothing moves them.
 object ChannelOrder {
     fun apply(file: File, list: List<Channel>): List<Channel> {
-        if (!file.exists()) return list
-        return try {
-            val idx = HashMap<String, Int>()
-            file.readLines().forEachIndexed { i, u -> if (!idx.containsKey(u)) idx[u] = i }
-            list.sortedBy { idx[it.url] ?: Int.MAX_VALUE }
-        } catch (e: Exception) {
-            list
+        var out = list
+        if (file.exists()) {
+            try {
+                val idx = HashMap<String, Int>()
+                file.readLines().forEachIndexed { i, u -> if (!idx.containsKey(u)) idx[u] = i }
+                out = list.sortedBy { idx[it.url] ?: Int.MAX_VALUE }
+            } catch (_: Exception) {}
         }
+        return list.filter { it.pin } + out.filter { !it.pin }
     }
 
     fun save(file: File, master: List<Channel>) {
@@ -35,12 +37,8 @@ object ChannelOrder {
         }.start()
     }
 
-    // Moves every selected channel of "shown" one step up (d = -1) or down (d = 1).
-    // Returns the new full list, or null when nothing can move.
-    fun move(master: List<Channel>, shown: List<Channel>, selected: Set<String>, d: Int): List<Channel>? {
-        if (selected.isEmpty() || shown.size < 2) return null
-
-        // Where each shown channel sits inside the full list.
+    // Where each channel of "shown" sits inside the full list, or null.
+    private fun slots(master: List<Channel>, shown: List<Channel>): IntArray? {
         val slots = IntArray(shown.size)
         var k = 0
         for (i in master.indices) {
@@ -49,34 +47,50 @@ object ChannelOrder {
                 k++
             }
         }
-        if (k != shown.size) return null
+        return if (k == shown.size) slots else null
+    }
 
+    private fun put(master: List<Channel>, slots: IntArray, list: List<Channel>): List<Channel> {
+        val m = master.toMutableList()
+        for (i in list.indices) m[slots[i]] = list[i]
+        return m
+    }
+
+    // Moves every selected channel of "shown" one step up (d = -1) or down (d = 1); never past a pinned one.
+    // Returns the new full list, or null when nothing can move.
+    fun move(master: List<Channel>, shown: List<Channel>, selected: Set<String>, d: Int): List<Channel>? {
+        if (selected.isEmpty() || shown.size < 2) return null
+        val slots = slots(master, shown) ?: return null
         val list = shown.toMutableList()
+        fun free(c: Channel) = c.url !in selected && !c.pin
         var moved = false
         if (d < 0) {
             for (i in 1 until list.size) {
-                if (list[i].url in selected && list[i - 1].url !in selected) {
-                    val t = list[i - 1]
-                    list[i - 1] = list[i]
-                    list[i] = t
+                if (list[i].url in selected && !list[i].pin && free(list[i - 1])) {
+                    val t = list[i - 1]; list[i - 1] = list[i]; list[i] = t
                     moved = true
                 }
             }
         } else {
             for (i in list.size - 2 downTo 0) {
-                if (list[i].url in selected && list[i + 1].url !in selected) {
-                    val t = list[i + 1]
-                    list[i + 1] = list[i]
-                    list[i] = t
+                if (list[i].url in selected && !list[i].pin && free(list[i + 1])) {
+                    val t = list[i + 1]; list[i + 1] = list[i]; list[i] = t
                     moved = true
                 }
             }
         }
-        if (!moved) return null
+        return if (moved) put(master, slots, list) else null
+    }
 
-        val m = master.toMutableList()
-        for (i in list.indices) m[slots[i]] = list[i]
-        return m
+    // Puts the selected channels of "shown" together at place "at" (0 = the top), after the pinned ones.
+    fun place(master: List<Channel>, shown: List<Channel>, selected: Set<String>, at: Int): List<Channel>? {
+        val slots = slots(master, shown) ?: return null
+        val sel = shown.filter { it.url in selected && !it.pin }
+        if (sel.isEmpty()) return null
+        val rest = shown.filter { it !in sel }
+        val top = rest.takeWhile { it.pin }.size
+        val i = at.coerceIn(top, rest.size)
+        return put(master, slots, rest.subList(0, i) + sel + rest.subList(i, rest.size))
     }
 }
 
@@ -94,6 +108,9 @@ class ChannelAdapter(
     // A long press of OK on a row (a favourite is added or taken away), and the favourites, marked ★.
     var onLong: ((Int) -> Unit)? = null
     var favs: Set<String> = emptySet()
+    // In Edit mode: the hidden channels (shown faded) and those locked by PIN (Editor.kt).
+    var hidden: Set<String> = emptySet()
+    var locked: Set<String> = emptySet()
 
     class VH(v: View) : RecyclerView.ViewHolder(v) {
         val num: TextView = v.findViewById(R.id.num)
@@ -140,7 +157,8 @@ class ChannelAdapter(
             }
         )
         if (c.logo.isEmpty()) h.logo.setImageDrawable(null) else h.logo.load(c.logo)
-        val mark = if (c.url in favs) "★ " else ""
+        val mark = (if (c.pin) "📌 " else "") + (if (c.url in locked) "🔒 " else "") + (if (c.url in favs) "★ " else "")
+        h.itemView.alpha = if (c.url in hidden) 0.4f else 1f
         h.badge.text = mark + if (c.name.contains("HD", ignoreCase = true)) "\$HD" else "\$"
         h.itemView.setOnFocusChangeListener { _, has ->
             if (has) {
