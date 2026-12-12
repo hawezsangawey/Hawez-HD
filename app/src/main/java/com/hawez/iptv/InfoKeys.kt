@@ -21,12 +21,9 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
-// The channel card "keys" (Settings → the info bar → «کارت بە دوگمەکان»). On top, from the left: the number
-// (with the channels above and below it), the logo, the name with LIVE and a green heart for a favourite, and
-// every label of the picture and the sound, always there: pale, and lit when the channel has it; then the clock
-// and the Hawez name. Under it the guide (now, how long is left, next) beside the network and the S and Q bars.
-// Under a line, what the remote's keys do while a channel fills the screen: the four colours (green makes the
-// channel a favourite, yellow opens Multi-View), 0 back to the channel before, named, then OK, ◀ ▶, MENU and ⏸.
+// The channel card "keys" («کارت بە دوگمەکان»). On top: the number, the logo, the name with LIVE and a heart
+// for a favourite, the labels of the picture and the sound (lit when the channel has them), the clock, the
+// Hawez name. Under it the guide beside the network and S and Q; under a line, what the remote's keys do.
 // A phone has no remote and less room: there the keys and the Hawez name are left out.
 class InfoKeys(private val a: Activity, private val box: LinearLayout) : InfoView {
     private val dp = a.resources.displayMetrics.density
@@ -189,6 +186,11 @@ class InfoKeys(private val a: Activity, private val box: LinearLayout) : InfoVie
         time.addView(clock)
         time.addView(date, LinearLayout.LayoutParams(wrap, wrap).also { it.topMargin = px(3f) })
         add(top, time, 12f)
+        // The clock keeps the room it needs on every screen; the name beside it gives way.
+        date.text = "چوارشەممە ٢٨/١٢"
+        Fonts.fit(date)
+        time.layoutParams.width = maxOf(clock.paint.measureText("88:88"), date.paint.measureText(date.text.toString())).toInt() + px(6f)
+        date.text = ""
         if (big) {
             val sep = View(a)
             sep.setBackgroundColor(0x59FFFFFF)
