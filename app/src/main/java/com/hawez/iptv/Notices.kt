@@ -26,8 +26,8 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
-// A notice from the panel, as the server gives it (/notes).
-class Notice(val id: String, val title: String, val text: String, val img: String, val color: String, val style: String, val once: Boolean)
+// A notice from the panel, as the server gives it (/notes). "pm": a private message to this code alone.
+class Notice(val id: String, val title: String, val text: String, val img: String, val color: String, val style: String, val once: Boolean, val pm: Boolean = false)
 
 // Reads the server's answer; what cannot be read is left out.
 fun readNotices(answer: String): List<Notice> = try {
@@ -36,7 +36,7 @@ fun readNotices(answer: String): List<Notice> = try {
         val o = a.optJSONObject(i) ?: return@mapNotNull null
         val id = o.optString("id", "")
         if (id.isEmpty()) null else Notice(id, o.optString("title", ""), o.optString("text", ""), o.optString("img", ""),
-            o.optString("color", "#FFD400").ifEmpty { "#FFD400" }, o.optString("style", "pop"), o.optBoolean("once", false))
+            o.optString("color", "#FFD400").ifEmpty { "#FFD400" }, o.optString("style", "pop"), o.optBoolean("once", false), o.optBoolean("pm", false))
     }
 } catch (_: Exception) { emptyList() }
 
@@ -110,9 +110,10 @@ object Notices {
             main.postDelayed({ next() }, 800)
         }
         try {
-            when (n.style) {
-                "top" -> top(act, n, done)
-                "tick" -> tick(act, n, done)
+            when {
+                n.pm -> mine(act, n, done)
+                n.style == "top" -> top(act, n, done)
+                n.style == "tick" -> tick(act, n, done)
                 else -> pop(act, n, done)
             }
         } catch (_: Exception) { done() }
@@ -223,6 +224,56 @@ object Notices {
         dialog.setOnDismissListener { done() }
         dialog.show()
         val w = minOf(act.resources.displayMetrics.widthPixels - (32 * d).toInt(), ((if (big(act)) 560 else 420) * d).toInt())
+        dialog.window?.setLayout(w, ViewGroup.LayoutParams.WRAP_CONTENT)
+        ok.requestFocus()
+    }
+
+    // A private message, sent from the panel to this code alone: «پەیامێک بۆ تۆ» beside the Hawez H, the words,
+    // and a yellow OK, in a deep blue card in the middle.
+    private fun mine(act: Activity, n: Notice, done: () -> Unit) {
+        val d = dp(act)
+        fun px(v: Float) = (v * d).toInt()
+        val dialog = Dialog(act)
+        dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+        val card = LinearLayout(act)
+        card.orientation = LinearLayout.VERTICAL
+        card.layoutDirection = View.LAYOUT_DIRECTION_RTL
+        card.background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(0xF50B1E5C.toInt(), 0xF50D2A7E.toInt())).also {
+            it.cornerRadius = 26 * d
+            it.setStroke(px(1.5f), 0x4DFFFFFF)
+        }
+        card.setPadding(px(22f), px(18f), px(22f), px(18f))
+        val head = LinearLayout(act)
+        head.gravity = Gravity.CENTER_VERTICAL
+        val mark = ImageView(act)
+        mark.setImageResource(R.drawable.logo_h)
+        mark.setPadding(px(9f), px(9f), px(9f), px(9f))
+        mark.background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(0xFF9B3FB5.toInt(), 0xFF3A3FB0.toInt())).also { it.cornerRadius = 14 * d }
+        head.addView(mark, LinearLayout.LayoutParams(px(50f), px(50f)))
+        head.addView(text(act, n.title.ifEmpty { "پەیامێک بۆ تۆ" }, 22f, Color.WHITE, true), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).also { it.marginStart = px(12f) })
+        card.addView(head)
+        if (n.text.isNotEmpty()) {
+            val words = text(act, n.text, 18f, Color.parseColor("#E6ECFA"))
+            words.setLineSpacing(0f, 1.3f)
+            words.textDirection = View.TEXT_DIRECTION_FIRST_STRONG
+            card.addView(words, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).also { it.topMargin = px(14f) })
+        }
+        val ok = text(act, "OK", 18f, Color.parseColor("#0A1A44"), true)
+        ok.gravity = Gravity.CENTER
+        ok.background = GradientDrawable().also { it.setColor(Color.parseColor("#FFE066")); it.cornerRadius = 16 * d; it.setStroke(px(3f), Color.WHITE) }
+        ok.setPadding(px(26f), px(10f), px(26f), px(10f))
+        ok.isFocusable = true
+        ok.isClickable = true
+        ok.setOnClickListener { dialog.dismiss() }
+        card.addView(ok, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).also {
+            it.topMargin = px(16f)
+            it.gravity = Gravity.END
+        })
+        dialog.setContentView(card)
+        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        dialog.setOnDismissListener { done() }
+        dialog.show()
+        val w = minOf(act.resources.displayMetrics.widthPixels - px(32f), px(if (big(act)) 540f else 400f))
         dialog.window?.setLayout(w, ViewGroup.LayoutParams.WRAP_CONTENT)
         ok.requestFocus()
     }
