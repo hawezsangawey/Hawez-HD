@@ -113,6 +113,13 @@ class MainActivity : PlayerScreen() {
             try { setData(M3u.parse(cacheFile.readText(), getString(R.string.other_group))) } catch (_: Exception) {}
         }
         if (hasSource()) load() else join()
+        Still.start(this)
+    }
+
+    // Any key or touch: someone is watching (Still.kt).
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        Still.touch()
     }
 
     // A new app gets its own code first (Join.kt).
