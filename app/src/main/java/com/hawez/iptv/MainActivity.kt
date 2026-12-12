@@ -436,6 +436,7 @@ class MainActivity : PlayerScreen() {
         adapter.setPlaying(c.url)
         updateRadioBox(c)
         if (fullscreen) showInfo(c, placeOf(c))
+        Shoulder.place(this, c, fullscreen)
     }
 
     private fun onRowClick(pos: Int) {
@@ -460,6 +461,8 @@ class MainActivity : PlayerScreen() {
                 recycler.post { recycler.findViewHolderForAdapterPosition(i)?.itemView?.requestFocus() }
             }
         }
+        // The religious shoulder on the channels the panel chose, only on the whole screen (Shoulder.kt).
+        Shoulder.place(this, playing, b)
     }
 
     private fun step(d: Int) {
