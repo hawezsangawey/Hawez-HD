@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- The microphone, for «گەڕانی دەنگی» (Voice.kt); asked for the first time it is used. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <!-- For the S bar: which network the device is on, and how strong its Wi-Fi signal is. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
@@ -32,6 +35,10 @@
         <package android:name="com.egorovandreyrm.pcapremote" />
         <package android:name="lv.n3o.shark" />
         <package android:name="su.sniff.cepter" />
+        <!-- The speech recogniser of the device (Voice.kt). -->
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
     </queries>
 
     <application
