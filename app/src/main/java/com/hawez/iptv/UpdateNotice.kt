@@ -136,6 +136,9 @@ class UpdateNotice private constructor(private val a: Activity, private val up: 
     private lateinit var bar: ProgressBar
     private lateinit var buttons: LinearLayout
     private lateinit var go: TextView
+    // «هەنگاوەکان», when it is the look chosen, and the step it is at (0 the download, 1 the installing).
+    private var steps: UpdateSteps? = null
+    private var step = 0
 
     // True once the notice is closed: a download still running then stops by itself.
     @Volatile private var gone = false
@@ -191,10 +194,8 @@ class UpdateNotice private constructor(private val a: Activity, private val up: 
         return p
     }
 
-    private fun show() {
-        open = this
-        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
-
+    // The glass card with its two glows: the older look.
+    private fun card(): View {
         val root = FrameLayout(a)
         root.setBackgroundResource(R.drawable.bg_screen)
         val pink = FrameLayout.LayoutParams(px(520), px(520), Gravity.TOP or Gravity.LEFT)
@@ -217,11 +218,22 @@ class UpdateNotice private constructor(private val a: Activity, private val up: 
         card.addView(logo, LinearLayout.LayoutParams(px(high * 256 / 238), px(high)))
         card.addView(text(a.getString(R.string.update_title), if (big) 26f else 20f, "#FFE066", true), below(12))
         card.addView(text(a.getString(R.string.update_text), if (big) 21f else 16f, "#FFFFFF"), below(6))
+        card.addView(state, below(12))
+        card.addView(bar, below(6))
+        card.addView(buttons, below(16))
+
+        val width = minOf(a.resources.displayMetrics.widthPixels - px(32), px(if (big) 560 else 420))
+        root.addView(card, FrameLayout.LayoutParams(width, wrap, Gravity.CENTER))
+        return root
+    }
+
+    private fun show() {
+        open = this
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
 
         // While the new version is coming: how far it is, as a line and in words.
         state = text("", if (big) 16f else 14f, "#CCFFFFFF")
         state.visibility = View.GONE
-        card.addView(state, below(12))
         bar = ProgressBar(a, null, android.R.attr.progressBarStyleHorizontal)
         bar.max = 100
         val yellow = ColorStateList.valueOf(Color.parseColor("#FFD400"))
@@ -229,7 +241,6 @@ class UpdateNotice private constructor(private val a: Activity, private val up: 
         bar.indeterminateTintList = yellow
         bar.progressBackgroundTintList = ColorStateList.valueOf(Color.parseColor("#40FFFFFF"))
         bar.visibility = View.GONE
-        card.addView(bar, below(6))
 
         buttons = LinearLayout(a)
         buttons.orientation = LinearLayout.HORIZONTAL
@@ -243,10 +254,13 @@ class UpdateNotice private constructor(private val a: Activity, private val up: 
             laterAt.marginStart = px(10)
             buttons.addView(later, laterAt)
         }
-        card.addView(buttons, below(16))
 
-        val width = minOf(a.resources.displayMetrics.widthPixels - px(32), px(if (big) 560 else 420))
-        root.addView(card, FrameLayout.LayoutParams(width, wrap, Gravity.CENTER))
+        // «هەنگاوەکان» (UpdateSteps.kt), or the glass card, as chosen in Settings.
+        val root = if (UpdateSteps.chosen(a)) {
+            val s = UpdateSteps(a, big, up.version)
+            steps = s
+            s.build(a.getString(R.string.update_text), state, bar, buttons)
+        } else card()
 
         dialog.setContentView(root)
         dialog.setCanceledOnTouchOutside(false)
@@ -279,6 +293,8 @@ class UpdateNotice private constructor(private val a: Activity, private val up: 
     // The button was pressed: the new version is downloaded, then given to the system, which asks the user
     // for a yes on a screen of its own. UpdateDone hears how that went.
     private fun start() {
+        step = 0
+        steps?.at(0)
         buttons.visibility = View.GONE
         bar.visibility = View.VISIBLE
         progress(0)
@@ -287,6 +303,8 @@ class UpdateNotice private constructor(private val a: Activity, private val up: 
             a.runOnUiThread {
                 if (!gone) {
                     if (ok) {
+                        step = 1
+                        steps?.at(1)
                         bar.isIndeterminate = true
                         say(a.getString(R.string.update_wait))
                     } else {
@@ -299,6 +317,7 @@ class UpdateNotice private constructor(private val a: Activity, private val up: 
 
     private fun fail() {
         if (gone) return
+        steps?.at(step, true)
         bar.visibility = View.GONE
         buttons.visibility = View.VISIBLE
         say(a.getString(R.string.update_failed), true)
