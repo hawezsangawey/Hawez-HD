@@ -20,7 +20,8 @@ fun placeIn(list: List<Channel>, c: Channel?): Int {
 }
 
 // The two groups the viewer makes himself: the favourite channels (a long press of OK on a channel)
-// and the channels watched last. They stand right after "All" in the list of categories.
+// and the channels watched last. They stand right after "All" in the list of categories, and after them
+// «✨ نوێ», the channels new this week (Fresh.kt).
 object Lists {
     const val FAV = "★ دڵخوازەکان"
     const val RECENT = "🕘 دوایین سەیرکراوەکان"
@@ -54,7 +55,8 @@ object Lists {
     }
 
     // The special groups that have something in them, for this list (TV or radio).
-    fun extra(c: Context, all: List<Channel>): List<String> = extraFor(all, favs(c), if (recentOn(c)) recent(c) else emptyList())
+    fun extra(c: Context, all: List<Channel>): List<String> =
+        extraFor(all, favs(c), if (recentOn(c)) recent(c) else emptyList()) + if (Fresh.ages(c, all).isEmpty()) emptyList() else listOf(Fresh.NEW)
 
     fun extraFor(all: List<Channel>, favs: Set<String>, recent: List<String>): List<String> {
         val out = ArrayList<String>()
@@ -64,7 +66,8 @@ object Lists {
     }
 
     // The channels of a special group, or null when the group is an ordinary one.
-    fun pick(c: Context, all: List<Channel>, g: String): List<Channel>? = pickFor(all, g, favs(c), recent(c))
+    fun pick(c: Context, all: List<Channel>, g: String): List<Channel>? =
+        if (g == Fresh.NEW) Fresh.pick(c, all) else pickFor(all, g, favs(c), recent(c))
 
     fun pickFor(all: List<Channel>, g: String, favs: Set<String>, recent: List<String>): List<Channel>? = when (g) {
         FAV -> all.filter { it.url in favs }
