@@ -54,8 +54,9 @@ fun marked(name: String, typed: String): CharSequence {
 fun found(name: String, typed: String): Boolean = words(typed).all { name.contains(it, ignoreCase = true) }
 
 // The slim search input of the channel list, between the four buttons and the list. "changed" is told what
-// is typed, at each letter; "done" is called when the keyboard's search key is pressed.
-class SearchBar(private val a: Activity, before: View, private val changed: (String) -> Unit, private val done: () -> Unit) {
+// is typed, at each letter; "done" is called when the keyboard's search key is pressed; "voice", when given, is
+// called from the 🎤 at its end (Voice.kt).
+class SearchBar(private val a: Activity, before: View, private val changed: (String) -> Unit, private val done: () -> Unit, voice: (() -> Unit)? = null) {
     private val dp = a.resources.displayMetrics.density
     private val input = EditText(a)
     private val count = TextView(a)
@@ -111,6 +112,19 @@ class SearchBar(private val a: Activity, before: View, private val changed: (Str
         clear.visibility = View.GONE
         clear.setOnClickListener { clear(true); input.requestFocus() }
         row.addView(clear)
+
+        if (voice != null) {
+            val mic = TextView(a)
+            mic.text = "🎤"
+            mic.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            mic.setPadding(px(10f), px(4f), px(4f), px(4f))
+            mic.isFocusable = true
+            mic.isClickable = true
+            mic.setOnFocusChangeListener { v, has -> v.alpha = if (has) 1f else 0.75f; lit(has) }
+            mic.alpha = 0.75f
+            mic.setOnClickListener { voice() }
+            row.addView(mic)
+        }
 
         input.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, n: Int, after: Int) {}
