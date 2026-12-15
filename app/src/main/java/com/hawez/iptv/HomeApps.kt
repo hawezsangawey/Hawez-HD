@@ -35,7 +35,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 // The apps of the TV for «Hawez Home» (Home.kt): every app that can be opened, from the TV's list (with its banner)
-// and the phone-style list, once each; in the order the user set (HomeOrder), then by name, without the hidden ones
+// and the phone-style list, once each, with Hawez Web (Web.kt) of this app; in the order the user set (HomeOrder), then by name, without the hidden ones
 // unless "hidden" is asked; and the window «هەموو ئەپەکان» with all of them, the hidden ones dimmed.
 object HomeApps {
     fun list(c: Context, hidden: Boolean = false): List<ResolveInfo> {
@@ -45,7 +45,7 @@ object HomeApps {
         val off = HomeOrder.hidden(c)
         val order = HomeOrder.order(c)
         return (of(Intent.CATEGORY_LEANBACK_LAUNCHER) + of(Intent.CATEGORY_LAUNCHER))
-            .filter { it.activityInfo.packageName != c.packageName && seen.add(it.activityInfo.packageName) }
+            .filter { (it.activityInfo.packageName != c.packageName || it.activityInfo.name.endsWith(".WebActivity")) && seen.add(it.activityInfo.packageName) }
             .filter { hidden || it.activityInfo.packageName !in off }
             .sortedWith(compareBy({ order.indexOf(it.activityInfo.packageName).let { i -> if (i < 0) Int.MAX_VALUE else i } },
                 { it.loadLabel(pm).toString().lowercase() }))
@@ -156,6 +156,19 @@ class HomeIcon(kind: String, var color: Int = Color.WHITE) : Drawable() {
             "gear" -> { p.addCircle(12f, 12f, 3f, Path.Direction.CW); p.addCircle(12f, 12f, 6.5f, Path.Direction.CW); rays(6.5f, 9.5f) }
             "sun" -> { p.addCircle(12f, 12f, 4f, Path.Direction.CW); rays(6.5f, 9f) }
             "kid" -> { p.addCircle(12f, 8f, 4f, Path.Direction.CW); p.addArc(RectF(5f, 14f, 19f, 28f), 180f, 180f) }
+            // For Hawez Web (Web.kt).
+            "back" -> line(15f, 5f, 8f, 12f, 15f, 19f)
+            "fwd" -> line(9f, 5f, 16f, 12f, 9f, 19f)
+            "reload" -> { p.addArc(RectF(4f, 4f, 20f, 20f), 0f, 315f); line(20f, 4f, 20f, 9f, 15f, 9f) }
+            "home" -> { line(4f, 11f, 12f, 4f, 20f, 11f, 20f, 20f, 4f, 20f, 4f, 11f); line(10f, 20f, 10f, 14f, 14f, 14f, 14f, 20f) }
+            "tabs" -> { box(3f, 7f, 17f, 19f, 2f); line(7f, 4f, 19f, 4f); line(21f, 6f, 21f, 16f) }
+            "menu" -> { line(4f, 7f, 20f, 7f); line(4f, 12f, 20f, 12f); line(4f, 17f, 20f, 17f) }
+            "lock" -> { box(5f, 11f, 19f, 20f, 2f); p.addArc(RectF(8f, 4f, 16f, 12f), 180f, 180f); line(8f, 8f, 8f, 11f); line(16f, 8f, 16f, 11f) }
+            "search" -> { p.addCircle(11f, 11f, 7f, Path.Direction.CW); line(16f, 16f, 21f, 21f) }
+            "mark" -> line(6f, 3f, 18f, 3f, 18f, 21f, 12f, 17f, 6f, 21f, 6f, 3f)
+            "plus" -> { line(12f, 5f, 12f, 19f); line(5f, 12f, 19f, 12f) }
+            "down" -> { line(12f, 4f, 12f, 15f); line(7f, 10f, 12f, 15f, 17f, 10f); line(5f, 20f, 19f, 20f) }
+            "mouse" -> line(5f, 3f, 19f, 10f, 13f, 12f, 11f, 18f, 5f, 3f)
             else -> { box(4f, 4f, 10f, 10f, 1.5f); box(14f, 4f, 20f, 10f, 1.5f); box(4f, 14f, 10f, 20f, 1.5f); box(14f, 14f, 20f, 20f, 1.5f) }
         }
     }
