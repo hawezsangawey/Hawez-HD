@@ -436,7 +436,7 @@ class MainActivity : PlayerScreen() {
         adapter.setPlaying(c.url)
         updateRadioBox(c)
         if (fullscreen) showInfo(c, placeOf(c))
-        Shoulder.place(this, c, fullscreen)
+        Shoulder.place(this, c, fullscreen || !phone.on)
     }
 
     private fun onRowClick(pos: Int) {
@@ -461,8 +461,9 @@ class MainActivity : PlayerScreen() {
                 recycler.post { recycler.findViewHolderForAdapterPosition(i)?.itemView?.requestFocus() }
             }
         }
-        // The religious shoulder on the channels the panel chose, only on the whole screen (Shoulder.kt).
-        Shoulder.place(this, playing, b)
+        // The religious shoulder on the channels the panel chose: on the whole screen, and under the channel list
+        // on a TV (OK), not on a phone's own screens (Shoulder.kt).
+        Shoulder.place(this, playing, b || !phone.on)
     }
 
     private fun step(d: Int) {
