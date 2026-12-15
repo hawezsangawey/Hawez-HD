@@ -101,24 +101,45 @@ object ShoulderLook {
     }
 
     // A line under the picture (Shoulder.kt): its tag on the right («📿 زیکر»…) and, for the notices, the clock on the
-    // left, over the words, which run from edge to edge under them ("inset" keeps a card's words clear of the tag).
-    fun lane(a: Context, u: Float, tag: TextView, run: View, deep: Boolean, end: View? = null, inset: Boolean = false): FrameLayout {
+    // left in a small gold-edged shape, over the words, which run from edge to edge under them and come out right at
+    // the clock's edge ("inset" keeps a card's words clear of the tag).
+    fun lane(a: Context, u: Float, tag: View, run: View, deep: Boolean, end: TextView? = null, inset: Boolean = false): FrameLayout {
         fun px(v: Float) = (v * u).toInt()
         val l = FrameLayout(a)
         val fill = if (deep) DEEP else 0xFF0A3A2C.toInt()
         l.background = round(fill, 12 * u, if (deep) 0x73C9A44C else 0x8CC9A44C.toInt(), px(1f).coerceAtLeast(1))
         clip(l, 12 * u)
         l.addView(run, FrameLayout.LayoutParams(-1, -1).also { if (inset) { it.rightMargin = px(116f); it.leftMargin = px(12f) } })
-        tag.gravity = Gravity.CENTER
+        if (tag is TextView) tag.gravity = Gravity.CENTER
         tag.elevation = 2 * u
         l.addView(tag, FrameLayout.LayoutParams(px(104f), -1, Gravity.RIGHT))
         if (end != null) {
-            end.background = round(fill, 0f)
-            end.elevation = 2 * u
-            l.addView(end, FrameLayout.LayoutParams(-2, -1, Gravity.LEFT))
+            val hold = FrameLayout(a)
+            hold.background = round(fill, 0f)
+            hold.elevation = 2 * u
+            hold.setPadding(px(6f), px(3f), 0, px(3f))
+            end.background = round(0x1FE9C76A, 8 * u, 0xB3C9A44C.toInt(), px(1f).coerceAtLeast(1))
+            end.setPadding(px(9f), 0, px(9f), 0)
+            hold.addView(end, FrameLayout.LayoutParams(-2, -1))
+            l.addView(hold, FrameLayout.LayoutParams(-2, -1, Gravity.LEFT))
         }
         Fonts.watch(tag)
         return l
+    }
+
+    // The notices' tag: the Hawez H in its purple square, and «هاوێز», on gold.
+    fun hawezTag(c: Context, u: Float): android.widget.LinearLayout {
+        val t = android.widget.LinearLayout(c)
+        t.layoutDirection = View.LAYOUT_DIRECTION_RTL
+        t.gravity = Gravity.CENTER
+        t.background = goldBar(0f)
+        val mark = ImageView(c)
+        mark.setImageResource(R.drawable.logo_h)
+        mark.setPadding((3 * u).toInt(), (3 * u).toInt(), (3 * u).toInt(), (3 * u).toInt())
+        mark.background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(0xFF9B3FB5.toInt(), 0xFF3A3FB0.toInt())).also { it.cornerRadius = 5 * u }
+        t.addView(mark, android.widget.LinearLayout.LayoutParams((19 * u).toInt(), (19 * u).toInt()))
+        t.addView(text(c, 13 * u, GREEN, true).also { it.text = "هاوێز" }, android.widget.LinearLayout.LayoutParams(-2, -2).also { it.marginStart = (6 * u).toInt() })
+        return t
     }
 
     // The largest size, "max" at most, at which a line of words, its vowel marks too, takes no more than three
