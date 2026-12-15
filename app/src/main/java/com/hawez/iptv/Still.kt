@@ -126,6 +126,9 @@ object Still {
                 stop.visibility = View.GONE
                 for (t in listOf(title, says, go)) Fonts.fit(t)
                 go.requestFocus()
+                // The receiver's sleep: the big clock on black (Standby.kt); a key wakes the channel again.
+                dialog.window?.decorView?.visibility = View.INVISIBLE
+                Standby.show(a) { if (dialog.isShowing) dialog.dismiss() }
             }
         }
         go.setOnClickListener { dialog.dismiss() }
