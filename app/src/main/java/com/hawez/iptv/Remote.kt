@@ -29,7 +29,7 @@ fun numberPlace(typed: String, size: Int): Int {
 
 // The keys of the remote beyond the arrows: the number keys go to a channel by its number (it is taken
 // 1.5 seconds after the last digit, or at once with OK), 0 alone and LAST go back to the channel before,
-// 0 held opens the last channels, INFO the channel's card, and the sound key the menu of sound and subtitles.
+// 0 held opens the last channels, 9 held or TV the nine-channel window, INFO the channel's card, and the sound key the menu of sound and subtitles.
 class Remote(
     private val a: Activity,
     private val list: () -> List<Channel>,
@@ -58,6 +58,11 @@ class Remote(
                 else if (e.repeatCount == 1) (a as? MainActivity)?.let { Recall.show(it) }
                 return true
             }
+            // 9 held: «لیستی ٩ کەناڵ» (Grid9.kt), in place of the 9 typed.
+            if (d == 9 && e.repeatCount >= 1) {
+                if (e.repeatCount == 1 && typed == "9") { h.removeCallbacks(take); typed = ""; hide(); (a as? MainActivity)?.let { Grid9.show(it) } }
+                return true
+            }
             if (typed.length < 4) typed += d
             show(typed)
             h.removeCallbacks(take)
@@ -69,6 +74,7 @@ class Remote(
                 if (typing()) { h.removeCallbacks(take); commit(); true } else false
             KeyEvent.KEYCODE_LAST_CHANNEL -> { back(); true }
             KeyEvent.KEYCODE_INFO -> { info(); true }
+            KeyEvent.KEYCODE_TV -> { (a as? MainActivity)?.let { Grid9.show(it) }; true }
             KeyEvent.KEYCODE_MEDIA_AUDIO_TRACK, KeyEvent.KEYCODE_CAPTIONS -> { tracks(); true }
             else -> false
         }
