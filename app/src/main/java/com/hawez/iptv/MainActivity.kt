@@ -99,7 +99,7 @@ class MainActivity : PlayerScreen() {
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (editMode) exitEdit()
+                if (editMode) ed.back()
                 else if (query.isNotEmpty()) endSearch()
                 else if (!fullscreen && playing != null && !phone.on) setFullscreen(true)
                 else if (ExitGuard.press(this@MainActivity)) finish()
@@ -239,15 +239,15 @@ class MainActivity : PlayerScreen() {
     }
 
     private fun onRed() {
-        if (editMode) ed.move(-1) else showPackages()
+        if (editMode) ed.red() else showPackages()
     }
 
     private fun onGreen() {
-        if (editMode) ed.move(1) else toggleRadio()
+        if (editMode) ed.green() else toggleRadio()
     }
 
     private fun onBlue() {
-        if (editMode) ed.clear() else showSettings()
+        if (editMode) ed.blue() else showSettings()
     }
 
     fun updateChips() {
