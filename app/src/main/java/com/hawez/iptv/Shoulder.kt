@@ -6,7 +6,6 @@ import android.graphics.Color
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -26,11 +25,11 @@ import com.hawez.iptv.ShoulderLook.text
 // «شانی ئاینی»: on the channels the panel chose (shoulder.js), the picture is made smaller into the top right, and
 // round it (ShoulderLook.kt): on the left, in a glass card, the prayer times of the panel's city with the Hijri date,
 // a small gold crescent counting down to the next call, the panel's adverts (AdBox) and the Telegram channel; under
-// the picture three running lines: the dhikr, verses and hadith of the panel (a kind other than dhikr is named in
-// gold before its words), its prayers («دوعا», a line of their own, however long), and its notices («ئاگاداری»)
-// with the clock. With no prayers, their line goes and the picture is taller. At a prayer's time, for a minute, the
-// dhikr line says it is the time of that call. Only the picture is made smaller: the info bar keeps its size, over
-// everything. It stays while the channel list is open over the picture (OK), not only on the whole screen.
+// the picture the panel's dhikr, verses and hadith one at a time in a card (CgLine) named by their kind, its prayers
+// («دوعا») in a running line, however long, and its notices («ئاگاداری») running with the clock. With no prayers,
+// their line goes. At a prayer's time, for a minute, the card says it is the time of that call. Only the picture
+// is made smaller: the info bar keeps its size, over everything. It stays while the channel list is open over the
+// picture (OK), not only on the whole screen.
 // The panel's settings are asked for every half hour, its notices every ten minutes.
 object Shoulder {
     private val NAMES = listOf("بەیانی", "خۆرهەڵاتن", "نیوەڕۆ", "عەسر", "ئێوارە", "خەوتنان")
@@ -47,6 +46,8 @@ object Shoulder {
     private var owner: Activity? = null
     private var u = 1f
     private var duaOn = true
+    private var line = 0
+    private var lineAt = 0L
     private lateinit var rows: List<Pair<TextView, TextView>>
     private lateinit var date: TextView
     private lateinit var moon: Crescent
@@ -57,7 +58,7 @@ object Shoulder {
     private lateinit var tg: LinearLayout
     private lateinit var tgName: TextView
     private lateinit var zTag: TextView
-    private lateinit var zRun: RunLine
+    private lateinit var cg: CgLine
     private lateinit var dLane: View
     private lateinit var dRun: RunLine
     private lateinit var nRun: RunLine
@@ -125,22 +126,6 @@ object Shoulder {
                     .filter { it.isNotEmpty() }.joinToString("   ◆   ")
             } catch (_: Exception) { notesAt = 0L }
         }.start()
-    }
-
-    // A running line under the picture: its tag on the right («📿 زیکر»…), the words, and the clock for the notices.
-    private fun lane(a: Activity, tag: TextView, run: RunLine, deep: Boolean, end: View? = null): LinearLayout {
-        fun px(v: Float) = (v * u).toInt()
-        val l = LinearLayout(a)
-        l.layoutDirection = View.LAYOUT_DIRECTION_RTL
-        l.background = if (deep) ShoulderLook.round(ShoulderLook.DEEP, 12 * u, 0x73C9A44C, px(1f).coerceAtLeast(1))
-        else ShoulderLook.round(0xFF0A3A2C.toInt(), 12 * u, 0x8CC9A44C.toInt(), px(1f).coerceAtLeast(1))
-        ShoulderLook.clip(l, 12 * u)
-        tag.gravity = Gravity.CENTER
-        l.addView(tag, LinearLayout.LayoutParams(px(104f), -1))
-        l.addView(run, LinearLayout.LayoutParams(0, -1, 1f).also { it.marginStart = px(12f); it.marginEnd = px(12f) })
-        if (end != null) l.addView(end, LinearLayout.LayoutParams(-2, -1))
-        Fonts.watch(tag)
-        return l
     }
 
     private fun open(a: Activity) {
@@ -217,29 +202,27 @@ object Shoulder {
         side.addView(tg, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = px(8f) })
 
         // ---- under the picture: dhikr, prayers, notices
-        zTag = text(a, sz(15f), GREEN)
+        zTag = text(a, sz(14f), GREEN)
         zTag.background = ShoulderLook.goldBar(0f)
-        zRun = RunLine(a, 60 * u)
-        zRun.words.setTextSize(TypedValue.COMPLEX_UNIT_PX, sz(22f))
-        zRun.words.setTextColor(ShoulderLook.CREAM)
-        val dTag = text(a, sz(15f), 0xFFF2D27A.toInt())
+        cg = CgLine(a, u, sz(22f))
+        val dTag = text(a, sz(14f), 0xFFF2D27A.toInt())
         dTag.text = "🤲 دوعا"
         dTag.background = ShoulderLook.greenBar()
         dRun = RunLine(a, 55 * u)
-        dRun.words.setTextSize(TypedValue.COMPLEX_UNIT_PX, sz(22f))
+        dRun.max = sz(18f)
         dRun.words.setTextColor(ShoulderLook.CREAM)
         dRun.words.typeface = ShoulderLook.arabic(a)
-        val nTag = text(a, sz(15f), GREEN)
+        val nTag = text(a, sz(14f), GREEN)
         nTag.text = "📢 ئاگاداری"
         nTag.background = ShoulderLook.goldBar(0f)
         nRun = RunLine(a, 70 * u)
-        nRun.words.setTextSize(TypedValue.COMPLEX_UNIT_PX, sz(16f))
+        nRun.max = sz(15f)
         nRun.words.setTextColor(ShoulderLook.CREAM)
-        clock = text(a, sz(17f), GOLD, true)
+        clock = text(a, sz(16f), GOLD, true)
         clock.gravity = Gravity.CENTER
         clock.setPadding(px(14f), 0, px(14f), 0)
-        dLane = lane(a, dTag, dRun, false)
-        lanes = listOf(lane(a, zTag, zRun, false), dLane, lane(a, nTag, nRun, true, clock))
+        dLane = ShoulderLook.lane(a, u, dTag, dRun, false)
+        lanes = listOf(ShoulderLook.lane(a, u, zTag, cg, false, inset = true), dLane, ShoulderLook.lane(a, u, nTag, nRun, true, clock))
 
         root.addView(side)
         for (l in lanes) root.addView(l)
@@ -254,14 +237,16 @@ object Shoulder {
         shown = true
         owner = a
         duaOn = true
+        line = 0
+        lineAt = 0L
         for (t in listOf(date, leftFor) + rows.map { it.first }) Fonts.watch(t)
         Fonts.watch(head)
         askNotes(a)
         tick(a)
     }
 
-    // In units of 960 × 540, inside a box of 96% in the middle. Without prayers, their line goes and the picture
-    // takes its room.
+    // In units of 960 × 540, inside a box of 96% in the middle: the picture beside the prayer times (720 × 405, as
+    // 16:9), and under it the card of the dhikr, the prayers and the notices. Without prayers, their line goes.
     private fun lay(vb: ViewGroup, side: View, w: Int, hh: Int) {
         if (w <= 0 || hh <= 0) return
         val ux = w * 0.96f / 960f
@@ -271,14 +256,15 @@ object Shoulder {
         fun x(v: Float) = (ix + v * ux).toInt()
         fun y(v: Float) = (iy + v * uy).toInt()
         ShoulderLook.place(side, x(10f), y(10f), (196 * ux).toInt(), (520 * uy).toInt())
-        val tops = if (duaOn) listOf(398f, 446f, 494f) else listOf(446f, 0f, 494f)
+        val tops = if (duaOn) listOf(420f, 464f, 500f) else listOf(430f, 0f, 500f)
+        val tall = if (duaOn) listOf(40f, 32f, 30f) else listOf(60f, 0f, 30f)
         for ((i, l) in lanes.withIndex()) {
             if (i == 1) l.visibility = if (duaOn) View.VISIBLE else View.GONE
-            if (i != 1 || duaOn) ShoulderLook.place(l, x(216f), y(tops[i]), (734 * ux).toInt(), ((if (i == 2) 36 else 40) * uy).toInt())
+            if (i != 1 || duaOn) ShoulderLook.place(l, x(216f), y(tops[i]), (734 * ux).toInt(), (tall[i] * uy).toInt())
         }
         // The picture: every part of its box but the info bar, smaller.
         val tw = 734 * ux
-        val th = (if (duaOn) 382 else 430) * uy
+        val th = 405 * uy
         val s = minOf(tw / w, th / hh)
         val tx = x(216f) + (tw - w * s) / 2
         val ty = y(10f).toFloat()
@@ -298,7 +284,7 @@ object Shoulder {
         h.removeCallbacksAndMessages(null)
         if (!shown) return
         shown = false
-        if (::zRun.isInitialized) for (r in listOf(zRun, dRun, nRun)) r.stop()
+        if (::dRun.isInitialized) for (r in listOf(dRun, nRun)) r.stop()
         view?.let { (it.parent as? ViewGroup)?.removeView(it) }
         view = null
         owner = null
@@ -322,8 +308,10 @@ object Shoulder {
     private fun tick(a: Activity) {
         if (!shown) return
         val o = cfg(a) ?: return
-        val cal = Calendar.getInstance()
-        val tz = TimeZone.getDefault().getOffset(cal.timeInMillis) / 3_600_000.0
+        // The time of the city's own zone (shoulder.js), not the device's: a box set to another zone keeps the right times.
+        val zone = TimeZone.getTimeZone(o.optString("tz", "Asia/Baghdad"))
+        val cal = Calendar.getInstance(zone)
+        val tz = zone.getOffset(cal.timeInMillis) / 3_600_000.0
         val city = o.optJSONObject("city")
         val adj = o.optJSONArray("adj")
         val t = Pray.times(cal.get(Calendar.YEAR), cal.get(Calendar.MONTH) + 1, cal.get(Calendar.DAY_OF_MONTH),
@@ -353,7 +341,7 @@ object Shoulder {
         val prev = calls.lastOrNull { t[it] <= nowH }?.let { t[it] } ?: (t[5] - 24)
         val span = (nowH + until) - prev
         moon.set(if (span > 0) ((nowH - prev) / span).toFloat() else 0f)
-        val day = Calendar.getInstance()
+        val day = Calendar.getInstance(zone)
         day.add(Calendar.DAY_OF_MONTH, o.optInt("hijri"))
         val hj = Pray.hijri(day.get(Calendar.YEAR), day.get(Calendar.MONTH) + 1, day.get(Calendar.DAY_OF_MONTH))
         date.text = (city?.optString("name") ?: "") + " · " + kurdishDigits(hj[2].toString()) + " " + Pray.MONTHS[(hj[1] - 1).coerceIn(0, 11)] + " " + kurdishDigits(hj[0].toString())
@@ -367,19 +355,27 @@ object Shoulder {
         gap.visibility = if (ad.visibility == View.VISIBLE) View.GONE else View.VISIBLE
         ad.tick(SystemClock.elapsedRealtime())
 
-        // The dhikr line; at a call, for a minute, the call instead.
+        // The card: one line of the panel (not its prayers) at a time, for its seconds; at a call, for a minute, the call.
+        val items = o.optJSONArray("items")
+        val all = (0 until (items?.length() ?: 0)).mapNotNull { items!!.optJSONObject(it) }.filter { it.optString("x").isNotEmpty() }
+        val zs = all.filter { it.optString("k") != "dua" }
         val call = calls.firstOrNull { nowH >= t[it] && nowH - t[it] < 1 / 60.0 }
         if (o.optBoolean("adhan", true) && call != null) {
             zTag.text = "🕌 بانگ"
-            say(zRun, "اللَّهُ أَكْبَرُ" + STAR + "ئێستا کاتی بانگی " + NAMES[call] + "ە" + STAR + "اللَّهُ أَكْبَرُ")
-        } else {
-            zTag.text = "📿 زیکر"
-            say(zRun, ShoulderLook.zikr(o, STAR))
+            cg.show("اللَّهُ أَكْبَرُ · ئێستا کاتی بانگی " + NAMES[call] + "ە")
+            lineAt = 0L
+        } else if (zs.isNotEmpty()) {
+            val now = SystemClock.elapsedRealtime()
+            if (lineAt == 0L || now - lineAt >= o.optInt("every", 12) * 1000L) {
+                if (lineAt != 0L) line = (line + 1) % zs.size
+                lineAt = now
+                val it = zs[line % zs.size]
+                zTag.text = "📿 " + (ShoulderLook.KINDS[it.optString("k")] ?: "زیکر")
+                cg.show(it.optString("x"))
+            }
         }
         // The prayers; with none, their line goes.
-        val items = o.optJSONArray("items")
-        val duas = (0 until (items?.length() ?: 0)).mapNotNull { items!!.optJSONObject(it) }.filter { it.optString("k") == "dua" }
-            .map { it.optString("x") }.filter { it.isNotEmpty() }
+        val duas = all.filter { it.optString("k") == "dua" }.map { it.optString("x") }
         if (duas.isNotEmpty() != duaOn) {
             duaOn = duas.isNotEmpty()
             view?.let { v -> box?.let { b -> lay(b, (v as ViewGroup).getChildAt(0), v.width, v.height) } }
