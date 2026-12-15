@@ -144,6 +144,7 @@ class HomeIcon(kind: String, var color: Int = Color.WHITE) : Drawable() {
             "wifi" -> { for (r in listOf(4f, 8.5f, 13f)) p.addArc(RectF(12 - r, 20 - r, 12 + r, 20 + r), 225f, 90f); p.addCircle(12f, 19.5f, 0.6f, Path.Direction.CW) }
             "gear" -> { p.addCircle(12f, 12f, 3f, Path.Direction.CW); p.addCircle(12f, 12f, 6.5f, Path.Direction.CW); rays(6.5f, 9.5f) }
             "sun" -> { p.addCircle(12f, 12f, 4f, Path.Direction.CW); rays(6.5f, 9f) }
+            "kid" -> { p.addCircle(12f, 8f, 4f, Path.Direction.CW); p.addArc(RectF(5f, 14f, 19f, 28f), 180f, 180f) }
             else -> { box(4f, 4f, 10f, 10f, 1.5f); box(14f, 4f, 20f, 10f, 1.5f); box(4f, 14f, 10f, 20f, 1.5f); box(14f, 14f, 20f, 20f, 1.5f) }
         }
     }
