@@ -213,7 +213,24 @@ class HomeSettings(val a: HomeActivity) {
             val i = zooms.indexOfFirst { it.first == p.getString("zoom", "fit") }.coerceAtLeast(0)
             p.edit().putString("zoom", zooms[((i + by) % 3 + 3) % 3].first).apply(); v.text = "◀ ${z()} ▶"
         })
-        row("Screensaver", "", { system(Settings.ACTION_DREAM_SETTINGS) })
+        // The LIVE window of the home screen (HomeLive.kt): the picture, its sound, and the screensaver's minutes.
+        lateinit var lv: TextView
+        lateinit var ls: TextView
+        fun yes(b: Boolean) = if (b) "✓" else "✕"
+        lv = row("ڤیدیۆی ڕاستەوخۆ لە شاشەی سەرەکی", yes(HomeLive.on(a)), {
+            p.edit().putBoolean("home_live", !HomeLive.on(a)).apply(); lv.text = yes(HomeLive.on(a))
+        })
+        ls = row("دەنگی ڤیدیۆکە", yes(HomeLive.sound(a)), {
+            p.edit().putBoolean("home_live_sound", !HomeLive.sound(a)).apply(); ls.text = yes(HomeLive.sound(a))
+        })
+        val mins = listOf(5, 10, 30, 60, 0)
+        lateinit var sv: TextView
+        fun m() = HomeLive.saver(a).let { if (it == 0) "◀ هەرگیز ▶" else "◀ $it خولەک ▶" }
+        sv = row("Screensaver ی Hawez", m(), side = { by ->
+            val i = mins.indexOf(HomeLive.saver(a)).coerceAtLeast(0)
+            p.edit().putInt("home_saver", mins[((i + by) % mins.size + mins.size) % mins.size]).apply(); sv.text = m()
+        })
+        row("Screensaver ی ئەندرۆید", "", { system(Settings.ACTION_DREAM_SETTINGS) })
         row("ڕێکخستنی شاشەی ئەندرۆید", "", { system(Settings.ACTION_DISPLAY_SETTINGS) })
     }
 
