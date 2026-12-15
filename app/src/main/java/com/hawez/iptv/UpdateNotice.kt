@@ -404,14 +404,15 @@ class UpdateDone : BroadcastReceiver() {
     }
 }
 
-// Starts with the app. Each time one of the app's screens comes to the front, a newer version is looked for.
+// Starts with the app. Each time one of the app's screens comes to the front, a newer version is looked for,
+// and the Cache is kept from filling the storage (CacheGuard.kt).
 class App : Application() {
     override fun onCreate() {
         super.onCreate()
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             override fun onActivityCreated(activity: Activity, state: Bundle?) {}
             override fun onActivityStarted(activity: Activity) {}
-            override fun onActivityResumed(activity: Activity) = UpdateNotice.look(activity)
+            override fun onActivityResumed(activity: Activity) { UpdateNotice.look(activity); CacheGuard.check(activity) }
             override fun onActivityPaused(activity: Activity) {}
             override fun onActivityStopped(activity: Activity) {}
             override fun onActivitySaveInstanceState(activity: Activity, state: Bundle) {}
