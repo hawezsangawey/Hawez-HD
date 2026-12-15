@@ -25,12 +25,8 @@ import android.view.ViewOutlineProvider
 import coil.load
 import android.widget.TextView
 
-// The look of «شانی ئاینی» (Shoulder.kt), design «A»: deep green with a faint gold pattern, the prayer times in a
-// glass card on the left with a small gold crescent counting down to the next call, the panel's adverts and the
-// Telegram channel under them; under the picture the dhikr one at a time in a card (CgLine), the prayers (دوعا) in a
-// running line, and the running line of the notices.
-// Every size is in "u": one 960th of the screen's width (one 540th of its height for heights), so it looks the same
-// on every screen. Everything is kept 2% inside the screen's edges, as some TVs cut a little of them away.
+// The look of «شانی ئاینی» (Shoulder.kt): deep green with a faint gold pattern, glass, gold. Every size is in "u",
+// one 960th of the screen's width, so it looks the same on every screen.
 object ShoulderLook {
     const val GOLD = 0xFFC9A44C.toInt()
     const val GOLD_HI = 0xFFE9C76A.toInt()
@@ -142,12 +138,12 @@ object ShoulderLook {
         return t
     }
 
-    // The largest size, "max" at most, at which a line of words, its vowel marks too, takes no more than three
-    // quarters of "h" pixels: it sits in the middle of its line with room above and under it.
-    fun fitH(t: TextView, max: Float, h: Int) {
+    // The largest size, "max" at most, at which a line of words, its vowel marks too, takes no more than "part"
+    // of "h" pixels: it sits in the middle of its line with room above and under it.
+    fun fitH(t: TextView, max: Float, h: Int, part: Float = 0.75f) {
         var px = max
         t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, px)
-        while (h > 0 && px > 8 && t.paint.fontMetrics.let { it.bottom - it.top } > h * 0.75f) { px *= 0.94f; t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, px) }
+        while (h > 0 && px > 8 && t.paint.fontMetrics.let { it.bottom - it.top } > h * part) { px *= 0.94f; t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, px) }
     }
 
     // The kinds of the panel's lines, as the dhikr card names them.
@@ -249,13 +245,15 @@ class TgMark(c: Context) : View(c) {
     }
 }
 
-// A line that runs across its lane without stopping, from the left edge to the right, as Kurdish is read.
-// The words are drawn once and moved, so it runs smoothly at the screen's own rate (Android's marquee does not).
+// A line that runs across its lane without stopping, from left to right; the words are drawn once and moved.
 class RunLine(c: Context, private val speed: Float) : FrameLayout(c) {
     val words: TextView = TextView(c)
     private var run: ValueAnimator? = null
-    // The largest size of the words; they are made smaller when they would not keep inside the line.
+    // The largest size of the words; they are made smaller when they would not keep inside the line. The part of the
+    // line's height the letters may take, and how many pixels they are moved down from its middle (up when less than 0).
     var max = 0f
+    var fill = 0.8f
+    var lift = 0f
     init {
         clipChildren = true
         layoutDirection = LAYOUT_DIRECTION_LTR
@@ -268,8 +266,13 @@ class RunLine(c: Context, private val speed: Float) : FrameLayout(c) {
         words.text = s
         post { start() }
     }
+    // The line is put at its place after it is made: the words are placed again for its new size.
+    override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
+        super.onSizeChanged(w, h, ow, oh)
+        if (words.text.isNotEmpty()) post { start() }
+    }
     // The letters themselves, marks and all (an Arabic font's own height is much taller than its letters), are kept
-    // to four fifths of the line's height and put in its middle.
+    // to "fill" of the line's height and put in its middle.
     private fun start() {
         run?.cancel()
         val wide = width.toFloat()
@@ -281,7 +284,7 @@ class RunLine(c: Context, private val speed: Float) : FrameLayout(c) {
         while (true) {
             words.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, px)
             words.paint.getTextBounds(t, 0, t.length, ink)
-            if (px <= 8f || ink.height() <= high * 0.8f) break
+            if (px <= 8f || ink.height() <= high * fill) break
             px *= 0.94f
         }
         words.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED)
@@ -289,7 +292,7 @@ class RunLine(c: Context, private val speed: Float) : FrameLayout(c) {
         (words.layoutParams as LayoutParams).let { it.width = words.measuredWidth; it.height = words.measuredHeight }
         words.requestLayout()
         val base = words.paddingTop - words.paint.fontMetricsInt.top
-        words.translationY = high / 2f - (base + (ink.top + ink.bottom) / 2f)
+        words.translationY = high / 2f - (base + (ink.top + ink.bottom) / 2f) + lift
         val a = ValueAnimator.ofFloat(-len, wide)
         a.duration = ((wide + len) / speed * 1000).toLong().coerceAtLeast(12000)
         a.repeatCount = ValueAnimator.INFINITE
@@ -302,9 +305,8 @@ class RunLine(c: Context, private val speed: Float) : FrameLayout(c) {
     override fun onDetachedFromWindow() { stop(); super.onDetachedFromWindow() }
 }
 
-// The panel's adverts under the prayer times: its pictures, one after another, each for its own seconds, with a
-// small «ڕیکلام» on it and a dot for each. When it has come, the next picture slides in from the right over the old
-// one, which moves a little away and fades, and settles from a slight zoom. A picture once come is kept by the app.
+// The panel's adverts under the prayer times, one after another, each for its own seconds, with «ڕیکلام» and a dot
+// for each. The next slides in from the right over the old one, which moves away and fades.
 class AdBox(c: Context, private val u: Float) : FrameLayout(c) {
     private val pics = listOf(ImageView(c), ImageView(c))
     private var front = 0
@@ -389,7 +391,7 @@ class AdBox(c: Context, private val u: Float) : FrameLayout(c) {
 
 // The card of the dhikr: one line of the panel at a time, as large as fits on one line ("max" pixels at most); a new
 // one comes up from under the old one, which goes up and away. Lines with vowel marks take the Arabic font.
-class CgLine(c: Context, private val u: Float, private val max: Float) : FrameLayout(c) {
+class CgLine(c: Context, private val u: Float, private val max: Float, private val part: Float = 0.75f) : FrameLayout(c) {
     val words: TextView = ShoulderLook.text(c, max, ShoulderLook.CREAM, true)
     private var said = ""
 
@@ -409,7 +411,7 @@ class CgLine(c: Context, private val u: Float, private val max: Float) : FrameLa
         if (!ar) Fonts.fit(words)
         var px = max
         words.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, px)
-        ShoulderLook.fitH(words, max, height)
+        ShoulderLook.fitH(words, max, height, part)
         px = words.textSize
         val room = width - 8 * u
         while (room > 0 && px > 10 * u && words.paint.measureText(x) > room) { px -= u; words.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, px) }
