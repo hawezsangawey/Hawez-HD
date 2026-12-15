@@ -147,11 +147,11 @@ class MainActivity : PlayerScreen() {
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {
         // First setup on the screen: the keys are its own (Setup.kt).
         if (Setup.open) return super.dispatchKeyEvent(e)
-        // OK held three seconds on the whole screen: the colour keys (OkHold.kt).
+        // OK held: the colour keys (OkHold.kt).
         if (OkHold.key(this, e, fullscreen && !editMode)) return true
         // Red: short for the categories, held for «ڕاپۆرتی کێشە» (Report.kt).
         if (!editMode && Report.key(this, e) { onRed() }) return true
-        // The remote's microphone or search key: «گەڕانی دەنگی» (Voice.kt).
+        // Mic or search key: «گەڕانی دەنگی» (Voice.kt).
         if (e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0 && !editMode &&
             (e.keyCode == KeyEvent.KEYCODE_SEARCH || e.keyCode == KeyEvent.KEYCODE_VOICE_ASSIST)) { Voice.open(this); return true }
         if (e.action == KeyEvent.ACTION_DOWN) {
@@ -353,6 +353,7 @@ class MainActivity : PlayerScreen() {
             Lists.extra(this, all) + all.map { it.group }.distinct()
         gi = 0
         applyGroup()
+        HomeGo.take(this)
     }
 
     // The open category, or what is searched.
