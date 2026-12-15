@@ -91,32 +91,53 @@ object TrackMenu {
         fun px(v: Float) = (v * d).toInt()
         val dialog = Dialog(a)
         dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+        // The blue look (Looks.kt): a receiver window, a blue title bar over a yellow line, a yellow row in focus.
+        val recv = Looks.now(a).key == "blue"
         val card = LinearLayout(a)
         card.orientation = LinearLayout.VERTICAL
-        val g = GradientDrawable(GradientDrawable.Orientation.TL_BR,
-            intArrayOf(Color.parseColor("#F0963C96"), Color.parseColor("#F01C3E96"), Color.parseColor("#F00E64A0")))
-        g.cornerRadius = 22 * d
-        g.setStroke(px(1.5f), Color.parseColor("#66FFFFFF"))
+        val g = if (recv) GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(Color.parseColor("#F50E1E48"), Color.parseColor("#F5060E26"))).also { it.cornerRadius = 8 * d; it.setStroke(px(1f), Color.parseColor("#5978AAFF")) }
+        else GradientDrawable(GradientDrawable.Orientation.TL_BR,
+            intArrayOf(Color.parseColor("#F0963C96"), Color.parseColor("#F01C3E96"), Color.parseColor("#F00E64A0"))).also {
+            it.cornerRadius = 22 * d; it.setStroke(px(1.5f), Color.parseColor("#66FFFFFF")) }
         card.background = g
-        card.setPadding(px(18f), px(16f), px(18f), px(16f))
+        val body = if (recv) LinearLayout(a) else card
+        if (recv) {
+            val bar = word(a, "🔊  Audio / Subtitle  ·  دەنگ و ژێرنووس", 17f, "#FFFFFF", true)
+            bar.setPadding(px(18f), px(12f), px(18f), px(12f))
+            bar.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.parseColor("#2A5BD7"), Color.parseColor("#173A9A")))
+                .also { it.cornerRadii = floatArrayOf(8 * d, 8 * d, 8 * d, 8 * d, 0f, 0f, 0f, 0f) }
+            card.addView(bar, LinearLayout.LayoutParams(-1, -2))
+            card.addView(android.view.View(a).also { it.setBackgroundColor(Color.parseColor("#FFD400")) }, LinearLayout.LayoutParams(-1, px(2f)))
+            body.orientation = LinearLayout.VERTICAL
+            body.setPadding(px(14f), px(6f), px(14f), px(10f))
+            card.addView(body, LinearLayout.LayoutParams(-1, -2))
+        } else card.setPadding(px(18f), px(16f), px(18f), px(16f))
         var first: TextView? = null
-        fun head(s: String) = card.addView(word(a, s, 15f, "#AAB6D3", true), LinearLayout.LayoutParams(-1, -2).also { it.topMargin = px(8f) })
+        fun head(s: String) = body.addView(word(a, s, 15f, if (recv) "#8FB0FF" else "#AAB6D3", true), LinearLayout.LayoutParams(-1, -2).also { it.topMargin = px(8f) })
         fun rows(l: List<Row>) = l.forEach { r ->
-            val t = word(a, (if (r.on) "✓  " else "     ") + r.name, 18f, if (r.on) "#FFD400" else "#FFFFFF", r.on)
+            val col = if (r.on) "#FFD400" else "#FFFFFF"
+            val t = word(a, (if (r.on) "✓  " else "     ") + r.name, 18f, col, r.on)
             t.setPadding(px(14f), px(10f), px(14f), px(10f))
             t.isFocusable = true
             t.isClickable = true
-            val off = GradientDrawable().also { it.cornerRadius = 12 * d; it.setColor(Color.TRANSPARENT) }
-            val on = GradientDrawable().also { it.cornerRadius = 12 * d; it.setColor(Color.parseColor("#33FFFFFF")); it.setStroke(px(2f), Color.WHITE) }
+            val off = GradientDrawable().also { it.cornerRadius = (if (recv) 4 else 12) * d; it.setColor(Color.TRANSPARENT) }
+            val on = if (recv) GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.parseColor("#FFD400"), Color.parseColor("#F5B800"))).also { it.cornerRadius = 4 * d }
+            else GradientDrawable().also { it.cornerRadius = 12 * d; it.setColor(Color.parseColor("#33FFFFFF")); it.setStroke(px(2f), Color.WHITE) }
             t.background = off
-            t.setOnFocusChangeListener { v, has -> v.background = if (has) on else off }
+            t.setOnFocusChangeListener { v, has ->
+                v.background = if (has) on else off
+                if (recv) t.setTextColor(Color.parseColor(if (has) "#0A1A44" else col))
+            }
             t.setOnClickListener { try { r.pick() } catch (_: Exception) {}; dialog.dismiss() }
-            card.addView(t, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = px(4f) })
+            body.addView(t, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = px(4f) })
             if (first == null || r.on) first = t
         }
         if (shift.isNotEmpty()) { head("⏯ Timeshift"); rows(shift) }
         if (audio.isNotEmpty()) { head("🔊 دەنگ"); rows(audio) }
         if (text.isNotEmpty()) { head("💬 ژێرنووس"); rows(text) }
+        if (recv) body.addView(word(a, "OK  هەڵبژاردن     ·     BACK  گەڕانەوە", 13f, "#8FA3CF", false).also { it.gravity = Gravity.CENTER },
+            LinearLayout.LayoutParams(-1, -2).also { it.topMargin = px(10f) })
         val sc = ScrollView(a)
         sc.addView(card)
         dialog.setContentView(sc)
