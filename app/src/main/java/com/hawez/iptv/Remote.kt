@@ -29,7 +29,7 @@ fun numberPlace(typed: String, size: Int): Int {
 
 // The keys of the remote beyond the arrows: the number keys go to a channel by its number (it is taken
 // 1.5 seconds after the last digit, or at once with OK), 0 alone and LAST go back to the channel before,
-// and the sound key opens the menu of sound and subtitles.
+// 0 held opens the last channels, INFO the channel's card, and the sound key the menu of sound and subtitles.
 class Remote(
     private val a: Activity,
     private val list: () -> List<Channel>,
@@ -41,6 +41,9 @@ class Remote(
     private var typed = ""
     private var box: TextView? = null
     private val take = Runnable { commit() }
+    // 0 alone goes back to the channel before; held, it opens «دوایین کەناڵەکان» (Recall.kt).
+    private val prev = Runnable { back() }
+    private var infoAt = 0L
 
     fun typing() = typed.isNotEmpty()
 
@@ -49,7 +52,12 @@ class Remote(
         if (Shift.key(a, e)) return true
         val d = digitOf(e.keyCode)
         if (d >= 0) {
-            if (typed.isEmpty() && d == 0) { back(); return true }
+            if (typed.isEmpty() && d == 0) {
+                h.removeCallbacks(prev)
+                if (e.repeatCount == 0) h.postDelayed(prev, 650)
+                else if (e.repeatCount == 1) (a as? MainActivity)?.let { Recall.show(it) }
+                return true
+            }
             if (typed.length < 4) typed += d
             show(typed)
             h.removeCallbacks(take)
@@ -60,9 +68,19 @@ class Remote(
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER ->
                 if (typing()) { h.removeCallbacks(take); commit(); true } else false
             KeyEvent.KEYCODE_LAST_CHANNEL -> { back(); true }
+            KeyEvent.KEYCODE_INFO -> { info(); true }
             KeyEvent.KEYCODE_MEDIA_AUDIO_TRACK, KeyEvent.KEYCODE_CAPTIONS -> { tracks(); true }
             else -> false
         }
+    }
+
+    // INFO: the channel's card; INFO again within five seconds, the long one (Recall.kt).
+    private fun info() {
+        val m = a as? MainActivity ?: return
+        val now = System.currentTimeMillis()
+        val full = m.findViewById<View?>(R.id.panel)?.visibility != View.VISIBLE
+        if (now - infoAt < 5000 || !full) { infoAt = 0L; Recall.info(m) }
+        else { infoAt = now; m.setFullscreen(true) }
     }
 
     private fun commit() {
