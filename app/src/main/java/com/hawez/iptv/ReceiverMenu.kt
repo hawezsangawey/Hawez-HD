@@ -27,7 +27,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-// «مێنیووی سەرەکی»: the blue key opens it in place of Settings, as a satellite receiver's MENU. Ten big tiles;
+// «مێنیووی سەرەکی»: the blue key opens it in place of Settings, as a satellite receiver's MENU. Twelve big tiles;
 // the parts of Settings open from them at their own section (SettingsScreen.kt), and «زانیاری سیستەم» and
 // «ئامرازەکان» are windows of their own here. All in the receiver's blue: a navy window, a blue title bar with a
 // yellow line under it, the tile under the remote in yellow, and the keys at the bottom.
@@ -129,8 +129,10 @@ class ReceiverMenu(
             Triple("🔒", "منداڵان", "Parental") to { settings(3) },
             Triple("🧰", "ئامرازەکان", "Tools") to { tools() },
             Triple("📈", "سیگناڵ", "Signal Info") to { Plugins.signal(a) },
-            Triple("☁", "کەشوهەوا", "Weather") to { Plugins.weather(a) })
-        val cols = if (a.resources.displayMetrics.widthPixels / dp >= 600) 5 else 2
+            Triple("☁", "کەشوهەوا", "Weather") to { Plugins.weather(a) },
+            Triple("🎨", "ڕووکارەکان", "Skins") to { RxExtras.skins(a) },
+            Triple("⌨", "دوگمە خێراکان", "Hotkeys") to { RxExtras.keys(a) })
+        val cols = if (a.resources.displayMetrics.widthPixels / dp >= 600) 6 else 2
         var first: View? = null
         for (k in tiles.indices step cols) {
             val row = LinearLayout(a)
@@ -139,7 +141,7 @@ class ReceiverMenu(
                 val v = LinearLayout(a)
                 v.orientation = LinearLayout.VERTICAL
                 v.gravity = Gravity.CENTER
-                val n = text(name, 17f, Color.WHITE, true)
+                val n = text(name, 15f, Color.WHITE, true)
                 val e = text(en, 11f)
                 e.typeface = Typeface.SANS_SERIF
                 v.addView(text(icon, 34f))
