@@ -18,8 +18,8 @@ import java.net.URL
 import java.net.URLEncoder
 
 // What the server says besides the list (/status): the words to show while the service is under repair, and
-// the words for a device that was sent away from its code. Read once a list is in, then every half hour (every two
-// minutes while under repair): the server answers 100,000 asks a day on Cloudflare's free plan, for every device.
+// the words for a device that was sent away from its code. Read each time a list comes in, then every six hours
+// (every two minutes while under repair): the server answers 100,000 asks a day on Cloudflare's free plan.
 // Also: the reminders of the guide, and the extra rows of the red button.
 class Live(
     private val a: PlayerScreen,
@@ -39,7 +39,7 @@ class Live(
             remind()
             // Settings → Features: a match about to start, and the row of the TV's home screen.
             if (repair == null) { MatchAlert.check(a, all(), a.onAir(), play); HomeRow.sync(a, all()); Scores.tick(a) }
-            val every = if (repair != null) 2 * 60_000L else 30 * 60_000L
+            val every = if (repair != null) 2 * 60_000L else 6 * 60 * 60_000L
             if (SystemClock.elapsedRealtime() - asked >= every - 1000) check()
             h.postDelayed(this, 30_000L)
         }
