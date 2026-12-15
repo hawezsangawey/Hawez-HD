@@ -1,0 +1,224 @@
+package com.hawez.iptv
+
+import android.animation.ValueAnimator
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapShader
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.ColorFilter
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.PixelFormat
+import android.graphics.RectF
+import android.graphics.Shader
+import android.graphics.Typeface
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
+import android.view.Gravity
+import android.view.View
+import android.view.animation.LinearInterpolator
+import android.widget.FrameLayout
+import android.widget.TextView
+
+// The look of «شانی ئاینی» (Shoulder.kt), design «1C · 2»: deep green with a faint gold pattern, the prayer times in a
+// glass card on the left with a gold crescent counting down to the next call and the Telegram channel under it, the
+// line of dhikr in a card under the picture, and under that the running line of the panel's notices.
+// Every size is in "u": one 960th of the screen's width (one 540th of its height for heights), so it looks the same
+// on every screen. Everything is kept 2% inside the screen's edges, as some TVs cut a little of them away.
+object ShoulderLook {
+    const val GOLD = 0xFFC9A44C.toInt()
+    const val GOLD_HI = 0xFFE9C76A.toInt()
+    const val GOLD_LO = 0xFFB8902F.toInt()
+    const val GREEN = 0xFF06281F.toInt()
+    const val DEEP = 0xFF03170F.toInt()
+    const val CREAM = 0xFFF3EBD2.toInt()
+
+    fun goldBar(r: Float): GradientDrawable =
+        GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(GOLD_HI, GOLD_LO)).also { it.cornerRadius = r }
+
+    fun round(fill: Int, r: Float, stroke: Int = 0, sw: Int = 0): GradientDrawable =
+        GradientDrawable().also { it.setColor(fill); it.cornerRadius = r; if (sw > 0) it.setStroke(sw, stroke) }
+
+    // The glass card: a little light from the top left, a gold edge.
+    fun glass(r: Float, sw: Int): GradientDrawable =
+        GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(0x1FFFFFFF, 0x08FFFFFF)).also {
+            it.cornerRadius = r
+            it.setStroke(sw, 0x8CC9A44C.toInt())
+        }
+
+    // The card of the dhikr: gold on its left, fading into green.
+    fun card(r: Float, sw: Int): GradientDrawable =
+        GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(0x2EE9C76A, 0xF206281F.toInt(), 0xF206281F.toInt())).also {
+            it.cornerRadius = r
+            it.setStroke(sw, 0x99C9A44C.toInt())
+        }
+
+    // The font of the Quran and the dhikr (assets/quran/Amiri-Bold.ttf). Without it, the phone's own serif.
+    private var amiri: Typeface? = null
+    private var looked = false
+    fun arabic(c: Context): Typeface {
+        if (!looked) {
+            looked = true
+            amiri = try { Typeface.createFromAsset(c.assets, "quran/Amiri-Bold.ttf") } catch (_: Exception) { null }
+        }
+        return amiri ?: Typeface.create(Typeface.SERIF, Typeface.BOLD)
+    }
+
+    // Written with its vowel marks (Quran, hadith in Arabic): then it takes the Arabic font.
+    fun marked(s: CharSequence): Boolean = s.any { it.code in 0x064B..0x0652 || it.code == 0x0670 }
+
+    fun text(c: Context, px: Float, color: Int, bold: Boolean = false): TextView {
+        val t = TextView(c)
+        t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, px)
+        t.setTextColor(color)
+        t.includeFontPadding = false
+        t.setSingleLine(true)
+        if (bold) t.typeface = Typeface.DEFAULT_BOLD
+        return t
+    }
+
+    // A part of the shoulder put at its place, in pixels from the screen's top left.
+    fun place(v: android.view.View, x: Int, y: Int, w: Int, hh: Int) {
+        val lp = v.layoutParams as? FrameLayout.LayoutParams ?: FrameLayout.LayoutParams(w, hh)
+        if (lp.width == w && lp.height == hh && lp.leftMargin == x && lp.topMargin == y) return
+        lp.width = w
+        lp.height = hh
+        lp.leftMargin = x
+        lp.topMargin = y
+        lp.gravity = Gravity.TOP or Gravity.LEFT
+        v.post { v.layoutParams = lp }
+    }
+
+    // A time of day in hours as "HH:MM".
+    fun hm(x: Double): String {
+        val m = Math.round(((x % 24) + 24) % 24 * 60).toInt() % (24 * 60)
+        return String.format(java.util.Locale.US, "%02d:%02d", m / 60, m % 60)
+    }
+}
+
+// The green behind everything, with eight-pointed stars in faint gold, as tiles of "size" pixels.
+class StarBack(size: Int) : Drawable() {
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    init {
+        val s = size.coerceAtLeast(8)
+        val b = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
+        val c = Canvas(b)
+        c.drawColor(ShoulderLook.GREEN)
+        val k = s / 60f
+        val l = Paint(Paint.ANTI_ALIAS_FLAG)
+        l.style = Paint.Style.STROKE
+        l.strokeWidth = k
+        l.color = 0x1FC9A44C
+        val star = Path()
+        val pts = floatArrayOf(30f, 4f, 37.6f, 22.4f, 56f, 30f, 37.6f, 37.6f, 30f, 56f, 22.4f, 37.6f, 4f, 30f, 22.4f, 22.4f)
+        star.moveTo(pts[0] * k, pts[1] * k)
+        var i = 2
+        while (i < pts.size) { star.lineTo(pts[i] * k, pts[i + 1] * k); i += 2 }
+        star.close()
+        c.drawPath(star, l)
+        c.save()
+        c.rotate(45f, 30 * k, 30 * k)
+        c.drawRect(14 * k, 14 * k, 46 * k, 46 * k, l)
+        c.restore()
+        c.drawCircle(30 * k, 30 * k, 6 * k, l)
+        p.shader = BitmapShader(b, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
+    }
+    override fun draw(c: Canvas) { c.drawRect(bounds, p) }
+    override fun setAlpha(a: Int) { p.alpha = a }
+    override fun setColorFilter(f: ColorFilter?) { p.colorFilter = f }
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity() = PixelFormat.OPAQUE
+}
+
+// The crescent: a gold arc, open at the bottom, that fills from the last call to the next, with a soft glow.
+class Crescent(c: Context) : View(c) {
+    private var part = 0f
+    private val track = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val gold = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val box = RectF()
+    init {
+        setLayerType(LAYER_TYPE_SOFTWARE, null)
+        for (p in listOf(track, gold)) { p.style = Paint.Style.STROKE; p.strokeCap = Paint.Cap.ROUND }
+        track.color = 0x1FFFFFFF
+        gold.color = ShoulderLook.GOLD_HI
+    }
+    fun set(f: Float) {
+        val v = f.coerceIn(0f, 1f)
+        if (Math.abs(v - part) < 0.001f) return
+        part = v
+        invalidate()
+    }
+    override fun onDraw(cv: Canvas) {
+        val s = minOf(width, height).toFloat()
+        if (s <= 0f) return
+        val st = s * 0.085f
+        gold.strokeWidth = st
+        track.strokeWidth = st
+        gold.setShadowLayer(st * 0.7f, 0f, 0f, 0xB3E9C76A.toInt())
+        val r = s / 2 - st
+        box.set(width / 2f - r, height / 2f - r, width / 2f + r, height / 2f + r)
+        cv.drawArc(box, 140f, 260f, false, track)
+        if (part > 0f) cv.drawArc(box, 140f, 260f * part, false, gold)
+    }
+}
+
+// Telegram's mark: a blue circle with a white paper plane.
+class TgMark(c: Context) : View(c) {
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val plane = Path()
+    override fun onDraw(cv: Canvas) {
+        val s = minOf(width, height).toFloat()
+        if (s <= 0f) return
+        val k = s / 24f
+        p.color = 0xFF2AABEE.toInt()
+        cv.drawCircle(width / 2f, height / 2f, s / 2, p)
+        plane.reset()
+        val ox = (width - s) / 2
+        val oy = (height - s) / 2
+        val pts = floatArrayOf(5.5f, 11.8f, 16.5f, 7.5f, 17.3f, 8.4f, 15.4f, 17.2f, 14.4f, 17.7f, 11.6f, 15.6f, 10.2f, 16.9f, 9.6f, 17.2f, 9.8f, 14.3f, 15.1f, 9.5f, 8.5f, 13.6f, 5.7f, 12.7f)
+        plane.moveTo(ox + pts[0] * k, oy + pts[1] * k)
+        var i = 2
+        while (i < pts.size) { plane.lineTo(ox + pts[i] * k, oy + pts[i + 1] * k); i += 2 }
+        plane.close()
+        p.color = Color.WHITE
+        cv.drawPath(plane, p)
+    }
+}
+
+// A line that runs across its lane without stopping, from the left edge to the right, as Kurdish is read.
+// The words are drawn once and moved, so it runs smoothly at the screen's own rate (Android's marquee does not).
+class RunLine(c: Context, private val speed: Float) : FrameLayout(c) {
+    val words: TextView = TextView(c)
+    private var run: ValueAnimator? = null
+    init {
+        clipChildren = true
+        layoutDirection = LAYOUT_DIRECTION_LTR
+        words.setSingleLine(true)
+        words.includeFontPadding = false
+        addView(words, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.LEFT or Gravity.CENTER_VERTICAL))
+    }
+    fun say(s: String) {
+        if (words.text.toString() == s && run != null) return
+        words.text = s
+        post { start() }
+    }
+    private fun start() {
+        run?.cancel()
+        val wide = width.toFloat()
+        if (wide <= 0f) { post { start() }; return }
+        words.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED)
+        val len = words.measuredWidth.toFloat()
+        (words.layoutParams as LayoutParams).width = words.measuredWidth
+        words.requestLayout()
+        val a = ValueAnimator.ofFloat(-len, wide)
+        a.duration = ((wide + len) / speed * 1000).toLong().coerceAtLeast(3000)
+        a.repeatCount = ValueAnimator.INFINITE
+        a.interpolator = LinearInterpolator()
+        a.addUpdateListener { words.translationX = it.animatedValue as Float }
+        a.start()
+        run = a
+    }
+    fun stop() { run?.cancel(); run = null }
+    override fun onDetachedFromWindow() { stop(); super.onDetachedFromWindow() }
+}
