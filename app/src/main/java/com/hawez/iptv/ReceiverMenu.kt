@@ -214,6 +214,7 @@ class ReceiverMenu(
                 d.dismiss()
             },
             Triple("🩺", "تاقیکردنەوەی کەناڵەکان", "کەناڵەکانی ئەم پۆلە یەک بە یەک تاقی دەکاتەوە") to { d.dismiss(); ChannelTest.show(a) },
+            Triple("🖥", "شوێنی کارتی کەناڵ", "OSD Position: سەرەوە/خوارەوە، بەرزی و ڕوونی") to { d.dismiss(); Osd.show(a) },
             Triple("🌙", "Standby", "کاتژمێری گەورە؛ هەر دوگمەیەک دەیگەڕێنێتەوە") to { d.dismiss(); a.hold(true); Standby.show(a) { a.hold(false) }; Unit },
             Triple("📥", "نوێکردنەوەی لیستی کەناڵەکان", "لیستەکە دووبارە دادەبەزێت") to { d.dismiss(); refresh(); a.say("لیستەکە نوێ دەکرێتەوە…") },
             Triple("↺", "ڕیزبەندی بنەڕەت", "ڕیزبەندی کەناڵەکان دەگەڕێتەوە بۆ یەکەمجار") to { d.dismiss(); resetOrder() })
@@ -235,7 +236,7 @@ class ReceiverMenu(
             r.addView(text("◀", 16f))
             pick(r, listOf(name, sub), 12f, go)
             if (first == null) first = r
-            body.addView(r, LinearLayout.LayoutParams(-1, px(52f)).also { it.topMargin = px(5f) })
+            body.addView(r, LinearLayout.LayoutParams(-1, px(46f)).also { it.topMargin = px(4f) })
         }
         show(d)
         first?.requestFocus()
