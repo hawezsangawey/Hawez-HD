@@ -27,7 +27,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-// «مێنیووی سەرەکی»: the blue key opens it in place of Settings, as a satellite receiver's MENU. Eight big tiles;
+// «مێنیووی سەرەکی»: the blue key opens it in place of Settings, as a satellite receiver's MENU. Ten big tiles;
 // the parts of Settings open from them at their own section (SettingsScreen.kt), and «زانیاری سیستەم» and
 // «ئامرازەکان» are windows of their own here. All in the receiver's blue: a navy window, a blue title bar with a
 // yellow line under it, the tile under the remote in yellow, and the keys at the bottom.
@@ -127,8 +127,10 @@ class ReceiverMenu(
             Triple("ℹ", "زانیاری", "System Info") to { info() },
             Triple("⬆", "نوێکردنەوە", "Update") to { settings(6) },
             Triple("🔒", "منداڵان", "Parental") to { settings(3) },
-            Triple("🧰", "ئامرازەکان", "Tools") to { tools() })
-        val cols = if (a.resources.displayMetrics.widthPixels / dp >= 600) 4 else 2
+            Triple("🧰", "ئامرازەکان", "Tools") to { tools() },
+            Triple("📈", "سیگناڵ", "Signal Info") to { Plugins.signal(a) },
+            Triple("☁", "کەشوهەوا", "Weather") to { Plugins.weather(a) })
+        val cols = if (a.resources.displayMetrics.widthPixels / dp >= 600) 5 else 2
         var first: View? = null
         for (k in tiles.indices step cols) {
             val row = LinearLayout(a)
@@ -145,7 +147,7 @@ class ReceiverMenu(
                 v.addView(e)
                 pick(v, listOf(n, e), 16f, t.second)
                 if (first == null) first = v
-                row.addView(v, LinearLayout.LayoutParams(0, px(118f), 1f).also { if (i > 0) it.marginStart = px(14f) })
+                row.addView(v, LinearLayout.LayoutParams(0, px(104f), 1f).also { if (i > 0) it.marginStart = px(14f) })
             }
             body.addView(row, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = if (k == 0) 0 else px(14f) })
         }
