@@ -142,8 +142,7 @@ abstract class PlayerScreen : AppCompatActivity() {
             guard.stops()
             val s = Meters.signal(this@PlayerScreen)
             var q = Meters.quality(this@PlayerScreen, s)
-            // A stream that arrives at its own pace (radio, a plain link) cannot show how fast the line is:
-            // there the last reading from a stream in pieces stays, unless the new one is higher.
+            // A plain stream (radio) cannot tell the line's speed: the last reading stays unless higher.
             if (s > 0 && player?.currentManifest == null) q = maxOf(q, heldQ) else heldQ = q
             info.meters(s, q)
             tellInfo()
@@ -217,14 +216,13 @@ abstract class PlayerScreen : AppCompatActivity() {
             .build()
         p.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
-                // A channel with backup links moves on to the next one. When none is left the notice comes,
-                // and the links are tried again from time to time until the channel is back.
+                // Backup links in turn; when none is left, the notice, and the links tried again in a while.
                 // Stopped too long in a live channel (Shift.kt): back to live.
                 if (error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) { player?.seekToDefaultPosition(); player?.prepare(); return }
                 // A link whose kind could not be told: looked at, then played again (Kinds.kt).
                 if (Kinds.retry(error, turn.current, playing) { if (it == turn.current) playLink() }) return
                 val played = if (readyAt == 0L) 0L else SystemClock.elapsedRealtime() - readyAt
-                // A stream found in a web page that played a while, and whose time is up: the page is read again.
+                // A web page's stream whose time is up: the page is read again.
                 if (played > 10_000 && Embed.of(turn.current)) { playLink(); return }
                 if (turn.next(played)) playLink() else { down.show(); Problems.report(this@PlayerScreen, playing, error.errorCodeName) }
             }
@@ -318,6 +316,7 @@ abstract class PlayerScreen : AppCompatActivity() {
     protected fun updateRadioBox(c: Channel) {
         showMark(c)
         if (isRadio(c)) {
+            RadioViz.on(this, videoBox, c, videoBox.indexOfChild(down.view))
             radioBox.visibility = View.VISIBLE
             radioName.text = c.name
             if (c.logo.isEmpty()) radioLogo.setImageDrawable(null) else radioLogo.load(c.logo)
@@ -329,6 +328,7 @@ abstract class PlayerScreen : AppCompatActivity() {
                 radioBg.load(bg)
             }
         } else {
+            RadioViz.off()
             radioBox.visibility = View.GONE
             radioBg.visibility = View.GONE
         }
