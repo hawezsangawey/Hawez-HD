@@ -19,11 +19,19 @@ import android.view.Gravity
 import android.view.View
 import android.view.animation.LinearInterpolator
 import android.widget.FrameLayout
+import android.widget.ImageView
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
+import android.text.style.RelativeSizeSpan
+import android.graphics.Outline
+import android.view.ViewOutlineProvider
+import coil.load
 import android.widget.TextView
 
-// The look of «شانی ئاینی» (Shoulder.kt), design «1C · 2»: deep green with a faint gold pattern, the prayer times in a
-// glass card on the left with a gold crescent counting down to the next call and the Telegram channel under it, the
-// line of dhikr in a card under the picture, and under that the running line of the panel's notices.
+// The look of «شانی ئاینی» (Shoulder.kt), design «A»: deep green with a faint gold pattern, the prayer times in a
+// glass card on the left with a small gold crescent counting down to the next call, the panel's adverts and the
+// Telegram channel under them; under the picture three running lines: dhikr, prayers (دوعا) and the notices.
 // Every size is in "u": one 960th of the screen's width (one 540th of its height for heights), so it looks the same
 // on every screen. Everything is kept 2% inside the screen's edges, as some TVs cut a little of them away.
 object ShoulderLook {
@@ -45,13 +53,6 @@ object ShoulderLook {
         GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(0x1FFFFFFF, 0x08FFFFFF)).also {
             it.cornerRadius = r
             it.setStroke(sw, 0x8CC9A44C.toInt())
-        }
-
-    // The card of the dhikr: gold on its left, fading into green.
-    fun card(r: Float, sw: Int): GradientDrawable =
-        GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(0x2EE9C76A, 0xF206281F.toInt(), 0xF206281F.toInt())).also {
-            it.cornerRadius = r
-            it.setStroke(sw, 0x99C9A44C.toInt())
         }
 
     // The font of the Quran and the dhikr (assets/quran/Amiri-Bold.ttf). Without it, the phone's own serif.
@@ -88,6 +89,46 @@ object ShoulderLook {
         lp.topMargin = y
         lp.gravity = Gravity.TOP or Gravity.LEFT
         v.post { v.layoutParams = lp }
+    }
+
+    // The green of the prayers' tag (دوعا), as the gold bar is the dhikr's.
+    fun greenBar(): GradientDrawable =
+        GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(0xFF1E7A5A.toInt(), 0xFF0F4A36.toInt()))
+
+    // Its corners cut round, "r" pixels.
+    fun clip(v: View, r: Float) {
+        v.clipToOutline = true
+        v.outlineProvider = object : ViewOutlineProvider() {
+            override fun getOutline(w: View, o: Outline) { o.setRoundRect(0, 0, w.width, w.height, r) }
+        }
+    }
+
+    // The dhikr line's words: each line of the panel but its prayers; a verse, a hadith… named in gold before it, and
+    // where it comes from after it, smaller.
+    private val KINDS = mapOf("ayah" to "ئایەت", "hadith" to "فەرموودە", "name" to "ناوەکانی خوا")
+    fun zikr(o: org.json.JSONObject, star: String): CharSequence {
+        val b = SpannableStringBuilder()
+        val l = o.optJSONArray("items") ?: return b
+        for (i in 0 until l.length()) {
+            val it = l.optJSONObject(i) ?: continue
+            val k = it.optString("k")
+            val x = it.optString("x")
+            if (k == "dua" || x.isEmpty()) continue
+            if (b.isNotEmpty()) b.append(star)
+            val name = KINDS[k] ?: ""
+            if (name.isNotEmpty()) gold(b, "$name: ", 0.8f)
+            b.append(x)
+            val s = it.optString("s")
+            if (s.isNotEmpty()) gold(b, "  ($s)", 0.7f)
+        }
+        return b
+    }
+
+    private fun gold(b: SpannableStringBuilder, s: String, size: Float) {
+        val at = b.length
+        b.append(s)
+        b.setSpan(ForegroundColorSpan(GOLD_HI), at, b.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        b.setSpan(RelativeSizeSpan(size), at, b.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
     }
 
     // A time of day in hours as "HH:MM".
@@ -198,8 +239,8 @@ class RunLine(c: Context, private val speed: Float) : FrameLayout(c) {
         words.includeFontPadding = false
         addView(words, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.LEFT or Gravity.CENTER_VERTICAL))
     }
-    fun say(s: String) {
-        if (words.text.toString() == s && run != null) return
+    fun say(s: CharSequence) {
+        if (words.text.toString() == s.toString() && run != null) return
         words.text = s
         post { start() }
     }
@@ -221,4 +262,64 @@ class RunLine(c: Context, private val speed: Float) : FrameLayout(c) {
     }
     fun stop() { run?.cancel(); run = null }
     override fun onDetachedFromWindow() { stop(); super.onDetachedFromWindow() }
+}
+
+// The panel's adverts under the prayer times: its pictures, one after another, each for its own seconds, with a
+// small «ڕیکلام» on it and a dot for each. A picture is kept by the app once it came, so the next round is at once.
+class AdBox(c: Context, private val u: Float) : FrameLayout(c) {
+    private val pic = ImageView(c)
+    private val dots = android.widget.LinearLayout(c)
+    private var urls: List<String> = emptyList()
+    private var secs: List<Int> = emptyList()
+    private var at = 0
+    private var since = 0L
+
+    init {
+        pic.scaleType = ImageView.ScaleType.CENTER_CROP
+        addView(pic, LayoutParams(-1, -1))
+        val tag = ShoulderLook.text(c, 9 * u, Color.WHITE)
+        tag.text = "ڕیکلام"
+        Fonts.fit(tag)
+        tag.background = ShoulderLook.round(0x59000000, 6 * u)
+        tag.setPadding((6 * u).toInt(), (1 * u).toInt(), (6 * u).toInt(), (1 * u).toInt())
+        addView(tag, LayoutParams(-2, -2, Gravity.TOP or Gravity.LEFT).also { it.leftMargin = (6 * u).toInt(); it.topMargin = (6 * u).toInt() })
+        dots.layoutDirection = LAYOUT_DIRECTION_LTR
+        addView(dots, LayoutParams(-2, -2, Gravity.TOP or Gravity.RIGHT).also { it.rightMargin = (9 * u).toInt(); it.topMargin = (10 * u).toInt() })
+        foreground = ShoulderLook.round(0, 14 * u, 0x99C9A44C.toInt(), (1 * u).toInt().coerceAtLeast(1))
+        ShoulderLook.clip(this, 14 * u)
+        elevation = 6 * u
+    }
+
+    // The adverts of the panel ([{u, s}]); none: the box is not shown.
+    fun set(l: org.json.JSONArray?) {
+        val nu = ArrayList<String>()
+        val ns = ArrayList<Int>()
+        for (i in 0 until (l?.length() ?: 0)) {
+            val o = l!!.optJSONObject(i) ?: continue
+            val x = o.optString("u")
+            if (x.startsWith("https://")) { nu.add(x); ns.add(o.optInt("s", 8).coerceIn(3, 60)) }
+        }
+        visibility = if (nu.isEmpty()) GONE else VISIBLE
+        if (nu == urls) { secs = ns; return }
+        urls = nu
+        secs = ns
+        at = 0
+        since = 0L
+        dots.removeAllViews()
+        if (urls.size > 1) for (i in urls.indices) dots.addView(View(context), android.widget.LinearLayout.LayoutParams((4 * u).toInt(), (4 * u).toInt()).also { it.marginStart = (4 * u).toInt() })
+    }
+
+    // Every second (Shoulder.kt): the next picture when this one's time is up.
+    fun tick(now: Long) {
+        if (urls.isEmpty()) return
+        if (since != 0L && now - since < secs[at] * 1000L) return
+        if (since != 0L) at = (at + 1) % urls.size
+        since = now
+        pic.load(urls[at]) { crossfade(450) }
+        for (i in 0 until dots.childCount) {
+            val d = dots.getChildAt(i)
+            d.background = ShoulderLook.round(if (i == at) Color.WHITE else 0x80FFFFFF.toInt(), 2 * u)
+            d.layoutParams = d.layoutParams.also { it.width = ((if (i == at) 14 else 4) * u).toInt() }
+        }
+    }
 }
