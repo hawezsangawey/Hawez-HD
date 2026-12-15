@@ -22,15 +22,9 @@ import com.hawez.iptv.ShoulderLook.GOLD
 import com.hawez.iptv.ShoulderLook.GREEN
 import com.hawez.iptv.ShoulderLook.text
 
-// «شانی ئاینی»: on the channels the panel chose (shoulder.js), the picture is made smaller into the top right, and
-// round it (ShoulderLook.kt): on the left, in a glass card, the prayer times of the panel's city with the Hijri date,
-// a small gold crescent counting down to the next call, the panel's adverts (AdBox) and the Telegram channel; under
-// the picture the panel's dhikr, verses and hadith one at a time in a card (CgLine) named by their kind, its prayers
-// («دوعا») in a running line, however long, and its notices («ئاگاداری»: the shoulder's own from its part of the
-// panel, else the app's) running with the clock. With no prayers, their line goes. At a prayer's time, for a
-// minute, the card says it is the time of that call. Only the picture is made smaller: the info bar keeps its size,
-// over everything. It stays while the channel list is open over the picture (OK), not only on the whole screen.
-// The panel's settings are asked for every half hour, its notices every ten minutes.
+// «شانی ئاینی»: on the channels the panel chose (shoulder.js), the picture is made smaller into the top right; on
+// the left the prayer times, the countdown, the adverts and Telegram; under it the dhikr card, the prayers' line and
+// the notices' line with the clock (ShoulderLook.kt). The panel's settings are asked for every half hour.
 object Shoulder {
     private val NAMES = listOf("بەیانی", "خۆرهەڵاتن", "نیوەڕۆ", "عەسر", "ئێوارە", "خەوتنان")
     private const val STAR = "   ✦   "
@@ -204,17 +198,24 @@ object Shoulder {
         // ---- under the picture: dhikr, prayers, notices
         zTag = text(a, sz(13f), GREEN)
         zTag.background = ShoulderLook.goldBar(0f)
-        cg = CgLine(a, u, sz(18f))
+        // The panel's speeds, sizes (percent) and heights of the lines (shoulder.js).
+        val lk = cfg(a)?.optJSONObject("look")
+        fun lv(k: String, d: Int) = (lk?.optInt(k, d) ?: d).toFloat()
+        cg = CgLine(a, u, sz(18f) * lv("zz", 100) / 100, (0.75f * lv("zz", 100) / 100).coerceIn(0.4f, 1f))
         val dTag = text(a, sz(13f), 0xFFF2D27A.toInt())
         dTag.text = "🤲 دوعا"
         dTag.background = ShoulderLook.greenBar()
-        dRun = RunLine(a, 30 * u)
-        dRun.max = sz(15f)
+        dRun = RunLine(a, lv("ds", 30) * u)
+        dRun.max = sz(15f) * lv("dz", 100) / 100
+        dRun.fill = (0.8f * lv("dz", 100) / 100).coerceIn(0.4f, 1f)
+        dRun.lift = lv("dy", 0) * u
         dRun.words.setTextColor(ShoulderLook.CREAM)
         dRun.words.typeface = ShoulderLook.arabic(a)
         val nTag = ShoulderLook.hawezTag(a, u)
-        nRun = RunLine(a, 38 * u)
-        nRun.max = sz(13f)
+        nRun = RunLine(a, lv("ns", 38) * u)
+        nRun.max = sz(13f) * lv("nz", 100) / 100
+        nRun.fill = (0.8f * lv("nz", 100) / 100).coerceIn(0.4f, 1f)
+        nRun.lift = lv("ny", 0) * u
         nRun.words.setTextColor(ShoulderLook.CREAM)
         clock = text(a, sz(14f), GOLD, true)
         clock.gravity = Gravity.CENTER
