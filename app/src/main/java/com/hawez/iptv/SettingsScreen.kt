@@ -65,6 +65,8 @@ class SettingsScreen(
     private var at = -1
     // Draws the screen again in the look chosen (Looks.kt); set by show().
     internal var paint: () -> Unit = {}
+    // The section opened first: the receiver's menu opens Settings at the part chosen there (ReceiverMenu.kt).
+    var start = 0
 
     private val sections = listOf(
         Pair(2, "ڕووکار"), Pair(1, "لێدەر و دەنگ"), Pair(10, "تایبەتمەندی"), Pair(3, "منداڵان"), Pair(0, "ئەژمێر"),
@@ -231,8 +233,9 @@ class SettingsScreen(
         dialog.setOnDismissListener { pages.stop() }
         dialog.show()
         dialog.window?.setLayout(fill, fill)
-        open(0)
-        items[0].requestFocus()
+        val first = start.coerceIn(0, items.size - 1)
+        open(first)
+        items[first].requestFocus()
     }
 
     // Opens a section: its tab turns white and its page is drawn.
