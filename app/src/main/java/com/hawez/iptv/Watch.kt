@@ -9,10 +9,10 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 // How long each channel is watched, for the panel's list of the most watched channels and of who is watching
-// now. The minutes are added up here and sent to the server (/stat) every ten minutes, and when the app goes
+// now. The minutes are added up here and sent to the server (/stat) every half hour, and when the app goes
 // to the background. Only whole minutes go; what is left over waits for the next time.
 object Watch {
-    private const val EVERY = 10 * 60 * 1000L
+    private const val EVERY = 30 * 60 * 1000L
     private val mins = HashMap<String, Double>()
     private val main = Handler(Looper.getMainLooper())
     private var app: Context? = null
