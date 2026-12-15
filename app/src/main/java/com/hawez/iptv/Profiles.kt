@@ -67,6 +67,8 @@ object Profiles {
     // The channels the profile in use may see.
     fun allowed(c: Context, list: List<Channel>): List<Channel> {
         if (!now(c).kids) return list
+        // The channels the parents chose for the children in the launcher (HomeKids.kt) come first.
+        prefs(c).getStringSet("kids_channels", null)?.let { chosen -> return list.filter { it.url in chosen } }
         val closed = if (Lock.pin(c).isEmpty()) emptySet() else Lock.closed(c)
         return if (closed.isNotEmpty()) list.filter { it.group !in closed }
         else list.filter { ch -> KIDS_WORDS.any { ch.group.contains(it, true) } }
