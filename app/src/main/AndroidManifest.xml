@@ -96,6 +96,28 @@
             </intent-filter>
         </activity>
 
+        <!-- «Hawez Web»: the app's own browser for the TV (Web.kt), with its own picture in the TV's list of apps.
+             Links can be opened in it too. -->
+        <activity
+            android:name=".WebActivity"
+            android:exported="true"
+            android:label="Hawez Web"
+            android:banner="@drawable/banner_web"
+            android:launchMode="singleTask"
+            android:configChanges="orientation|screenSize|keyboardHidden|keyboard|navigation|smallestScreenSize|screenLayout">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="http" />
+                <data android:scheme="https" />
+            </intent-filter>
+        </activity>
+
         <activity
             android:name=".PlayerActivity"
             android:exported="false"
