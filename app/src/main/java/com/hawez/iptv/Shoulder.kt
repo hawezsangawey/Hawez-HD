@@ -26,10 +26,10 @@ import com.hawez.iptv.ShoulderLook.text
 // round it (ShoulderLook.kt): on the left, in a glass card, the prayer times of the panel's city with the Hijri date,
 // a small gold crescent counting down to the next call, the panel's adverts (AdBox) and the Telegram channel; under
 // the picture the panel's dhikr, verses and hadith one at a time in a card (CgLine) named by their kind, its prayers
-// («دوعا») in a running line, however long, and its notices («ئاگاداری») running with the clock. With no prayers,
-// their line goes. At a prayer's time, for a minute, the card says it is the time of that call. Only the picture
-// is made smaller: the info bar keeps its size, over everything. It stays while the channel list is open over the
-// picture (OK), not only on the whole screen.
+// («دوعا») in a running line, however long, and its notices («ئاگاداری»: the shoulder's own from its part of the
+// panel, else the app's) running with the clock. With no prayers, their line goes. At a prayer's time, for a
+// minute, the card says it is the time of that call. Only the picture is made smaller: the info bar keeps its size,
+// over everything. It stays while the channel list is open over the picture (OK), not only on the whole screen.
 // The panel's settings are asked for every half hour, its notices every ten minutes.
 object Shoulder {
     private val NAMES = listOf("بەیانی", "خۆرهەڵاتن", "نیوەڕۆ", "عەسر", "ئێوارە", "خەوتنان")
@@ -146,7 +146,7 @@ object Shoulder {
         side.orientation = LinearLayout.VERTICAL
         side.layoutDirection = View.LAYOUT_DIRECTION_RTL
         side.background = ShoulderLook.glass(sz(20f), px(1.5f).coerceAtLeast(1))
-        side.setPadding(px(11f), px(11f), px(11f), px(11f))
+        side.setPadding(px(9f), px(11f), px(9f), px(11f))
         val head = LinearLayout(a)
         head.gravity = Gravity.CENTER_VERTICAL
         head.addView(text(a, sz(20f), GOLD).also { it.text = "☪" })
@@ -158,7 +158,7 @@ object Shoulder {
             val r = LinearLayout(a)
             r.layoutDirection = View.LAYOUT_DIRECTION_RTL
             r.gravity = Gravity.CENTER_VERTICAL
-            r.setPadding(px(11f), px(6f), px(11f), px(6f))
+            r.setPadding(px(9f), px(6f), px(9f), px(6f))
             val name = text(a, sz(15f), Color.WHITE)
             name.text = n
             val time = text(a, sz(15f), Color.WHITE, true)
@@ -245,8 +245,9 @@ object Shoulder {
         tick(a)
     }
 
-    // In units of 960 × 540, inside a box of 96% in the middle: the picture beside the prayer times (720 × 405, as
-    // 16:9), and under it the card of the dhikr, the prayers and the notices. Without prayers, their line goes.
+    // In units of 960 × 540, inside a box of 96% in the middle: the prayer times on the left, the picture beside them
+    // up to the screen's corner, and under it the card of the dhikr, the prayers and the notices. Without prayers,
+    // their line goes.
     private fun lay(vb: ViewGroup, side: View, w: Int, hh: Int) {
         if (w <= 0 || hh <= 0) return
         val ux = w * 0.96f / 960f
@@ -255,28 +256,28 @@ object Shoulder {
         val iy = hh * 0.02f
         fun x(v: Float) = (ix + v * ux).toInt()
         fun y(v: Float) = (iy + v * uy).toInt()
-        ShoulderLook.place(side, x(10f), y(10f), (196 * ux).toInt(), (520 * uy).toInt())
-        val tops = if (duaOn) listOf(420f, 464f, 500f) else listOf(430f, 0f, 500f)
-        val tall = if (duaOn) listOf(40f, 32f, 30f) else listOf(60f, 0f, 30f)
+        ShoulderLook.place(side, x(10f), y(10f), (180 * ux).toInt(), (520 * uy).toInt())
+        val tops = if (duaOn) listOf(432f, 472f, 504f) else listOf(436f, 0f, 504f)
+        val tall = if (duaOn) listOf(36f, 28f, 26f) else listOf(62f, 0f, 26f)
         for ((i, l) in lanes.withIndex()) {
             if (i == 1) l.visibility = if (duaOn) View.VISIBLE else View.GONE
-            if (i != 1 || duaOn) ShoulderLook.place(l, x(216f), y(tops[i]), (734 * ux).toInt(), (tall[i] * uy).toInt())
+            if (i != 1 || duaOn) ShoulderLook.place(l, x(196f), y(tops[i]), (754 * ux).toInt(), (tall[i] * uy).toInt())
         }
-        // The picture: every part of its box but the info bar, smaller.
-        val tw = 734 * ux
-        val th = 405 * uy
-        val s = minOf(tw / w, th / hh)
-        val tx = x(216f) + (tw - w * s) / 2
-        val ty = y(10f).toFloat()
+        // The picture: every part of its box but the info bar, from the prayer times to the screen's right edge and
+        // from its top down to the lines (about 16:9; a picture may go to the edges, only words keep 2% inside them).
+        val tx = x(196f).toFloat()
+        val sx = (w - tx) / w
+        val sy = (y(428f).toFloat()) / hh
+        val ty = 0f
         for (i in 0 until vb.childCount) {
             val c = vb.getChildAt(i)
             if (c.id == R.id.infoBar) continue
             c.pivotX = 0f
             c.pivotY = 0f
-            c.scaleX = s
-            c.scaleY = s
-            c.translationX = tx + s * c.left - c.left
-            c.translationY = ty + s * c.top - c.top
+            c.scaleX = sx
+            c.scaleY = sy
+            c.translationX = tx + sx * c.left - c.left
+            c.translationY = ty + sy * c.top - c.top
         }
     }
 
@@ -381,9 +382,11 @@ object Shoulder {
             view?.let { v -> box?.let { b -> lay(b, (v as ViewGroup).getChildAt(0), v.width, v.height) } }
         }
         if (duaOn) say(dRun, duas.joinToString(STAR))
-        // The notices; with none, a word of the app's own.
-        askNotes(a)
-        say(nRun, notes.ifEmpty { "بەخێربێن بۆ Hawez HD" })
+        // The notices: the shoulder's own, written in its part of the panel; else the app's notices; else a word.
+        val news = o.optJSONArray("news")
+        val own = (0 until (news?.length() ?: 0)).map { news!!.optString(it).trim() }.filter { it.isNotEmpty() }
+        if (own.isEmpty()) askNotes(a)
+        say(nRun, if (own.isNotEmpty()) own.joinToString("   ◆   ") else notes.ifEmpty { "بەخێربێن بۆ Hawez HD" })
         h.postDelayed({ tick(a) }, 1000)
     }
 }
