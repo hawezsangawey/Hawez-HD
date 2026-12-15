@@ -30,6 +30,7 @@ import java.util.Locale
 // «Hawez Home»: the app as the TV's home screen (launcher), in the receiver's blue. Off until it is put on in
 // «ڕووکارەکان» (RxExtras.kt); then the HOME key comes here. On the right the apps of the TV with their own banner or
 // icon; in the middle six quick buttons and the channel watched last; under them the weather and the last channels.
+// Wi-Fi is in «ڕێکخستن» (HomeSettings.kt); the children's mode in HomeKids.kt.
 // The channels are read from the list the app keeps (playlist.m3u): nothing is asked of the server.
 class HomeActivity : AppCompatActivity() {
     private val y = Color.parseColor("#FFD400")
@@ -167,10 +168,10 @@ class HomeActivity : AppCompatActivity() {
         grid.orientation = LinearLayout.VERTICAL
         val quick = listOf(
             ("tv" to "کەناڵەکان") to { openApp() },
-            ("radio" to "ڕادیۆ") to { openApp() },
-            ("star" to "دڵخواز") to { openApp() },
+            ("radio" to "ڕادیۆ") to { HomeGo.open(this, "radio") },
+            ("star" to "دڵخواز") to { HomeGo.open(this, "fav") },
             ("grid" to "هەموو ئەپەکان") to { HomeApps.all(this) { launchApp(it) } },
-            ("wifi" to "Wi-Fi") to { openSettings(0) },
+            ("kid" to "منداڵان") to { HomeKids.enter(this) },
             ("gear" to "ڕێکخستن") to { openSettings(1) })
         for (r in 0 until 3) {
             val row = LinearLayout(this)
@@ -214,11 +215,19 @@ class HomeActivity : AppCompatActivity() {
         fillApps()
         fillChannels()
         if (first != 0) findViewById<View>(first)?.requestFocus()
+        if (HomeKids.on(this) && !HomeKids.showing()) HomeKids.show(this)
+        idle()
     }
+
+    // The screensaver: after ten minutes with no key, the big clock (Standby.kt); any key wakes it.
+    private val saver = Runnable { if (!isFinishing) Standby.show(this) {} }
+    private fun idle() { clock.removeCallbacks(saver); clock.postDelayed(saver, 10 * 60_000L) }
+    override fun onUserInteraction() { super.onUserInteraction(); idle() }
 
     override fun onPause() {
         super.onPause()
         clock.removeCallbacks(tick)
+        clock.removeCallbacks(saver)
     }
 
     // The launcher stays: Back does nothing here, HOME brings it to the front again.
