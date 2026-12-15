@@ -46,13 +46,17 @@ fun infoFor(a: Activity, box: LinearLayout): InfoView {
         box.layoutParams = it
     }
     // The second kind of style brings its own bar (Style2Bar.kt).
-    Style2.of(a).let { if (it.isNotEmpty()) return Style2Bar(a, box, it) }
-    return when (val kind = Looks.barOf(a)) {
+    val style = Style2.of(a)
+    val card: InfoView = if (style.isNotEmpty()) Style2Bar(a, box, style) else when (val kind = Looks.barOf(a)) {
         "keys" -> InfoKeys(a, box)
         "card" -> InfoCard(a, box)
         "gold" -> InfoGold(a, box)
         else -> InfoLine(a, box, kind)
     }
+    // Then where it was chosen to stand, «OSD Position» (Osd.kt).
+    Osd.forget(box)
+    Osd.place(a, box)
+    return card
 }
 
 // The smaller kinds of card, in the colours of the look chosen:
