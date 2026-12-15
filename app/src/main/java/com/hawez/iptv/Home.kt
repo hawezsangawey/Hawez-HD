@@ -27,11 +27,9 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-// «Hawez Home»: the app as the TV's home screen (launcher), in the receiver's blue. Off until it is put on in
-// «ڕووکارەکان» (RxExtras.kt); then the HOME key comes here. On the right the apps of the TV with their own banner or
-// icon; in the middle six quick buttons and the channel watched last; under them the weather and the last channels.
-// Wi-Fi is in «ڕێکخستن» (HomeSettings.kt); the children's mode in HomeKids.kt.
-// The channels are read from the list the app keeps (playlist.m3u): nothing is asked of the server.
+// «Hawez Home»: the app as the TV's launcher, in the receiver's blue; put on in «ڕووکارەکان» (RxExtras.kt). Apps on
+// the right; six quick buttons and the last channel, live (HomeLive.kt); the weather and the last channels.
+// Channels come from the list the app keeps (playlist.m3u): nothing is asked of the server.
 class HomeActivity : AppCompatActivity() {
     private val y = Color.parseColor("#FFD400")
     private val ink = Color.parseColor("#0A1A44")
@@ -43,12 +41,13 @@ class HomeActivity : AppCompatActivity() {
     private lateinit var lastBox: FrameLayout
     private lateinit var recent: LinearLayout
     private lateinit var apps: LinearLayout
+    private val liveTv by lazy { HomeLive(this) }
     private val tick = object : Runnable {
         override fun run() { clock.text = SimpleDateFormat("HH:mm", Locale.US).format(Date()); clock.postDelayed(this, 20_000) }
     }
 
     companion object {
-        // Whether the app is set to be the home screen; turns it on or off (the HOME entry of the manifest).
+        // The HOME entry of the manifest: on or off.
         fun on(c: Context) = c.packageManager.getComponentEnabledSetting(ComponentName(c, HomeActivity::class.java)) ==
             PackageManager.COMPONENT_ENABLED_STATE_ENABLED
 
@@ -56,7 +55,7 @@ class HomeActivity : AppCompatActivity() {
             if (yes) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DEFAULT,
             PackageManager.DONT_KILL_APP)
 
-        // Opens a channel of the list on the whole screen: it is kept as the last one and the app starts on it.
+        // A channel on the whole screen: kept as the last one, the app starts on it.
         fun play(c: Context, url: String) {
             c.getSharedPreferences("kurdtv", Context.MODE_PRIVATE).edit().putString("last", url).commit()
             c.startActivity(Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
@@ -220,15 +219,16 @@ class HomeActivity : AppCompatActivity() {
         idle()
     }
 
-    // The screensaver: after ten minutes with no key, the big clock (Standby.kt); any key wakes it.
-    private val saver = Runnable { if (!isFinishing) Standby.show(this) {} }
-    private fun idle() { clock.removeCallbacks(saver); clock.postDelayed(saver, 10 * 60_000L) }
+    // The screensaver: the big clock (Standby.kt) after the minutes set in «ڕێکخستن → شاشە»; any key wakes it.
+    private val saver = Runnable { if (!isFinishing) { liveTv.stop(); Standby.show(this) { fillChannels() } } }
+    private fun idle() { clock.removeCallbacks(saver); HomeLive.saver(this).let { if (it > 0) clock.postDelayed(saver, it * 60_000L) } }
     override fun onUserInteraction() { super.onUserInteraction(); idle() }
 
     override fun onPause() {
         super.onPause()
         clock.removeCallbacks(tick)
         clock.removeCallbacks(saver)
+        liveTv.stop()
     }
 
     // Back does nothing here.
@@ -257,7 +257,7 @@ class HomeActivity : AppCompatActivity() {
         try { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}
     }
 
-    // Under the rail, what the colour keys do there: red hides, green and yellow move, OK held or Menu: more.
+    // Under the rail: what the colour keys do there.
     private fun keys(): LinearLayout {
         val k = LinearLayout(this)
         k.gravity = Gravity.CENTER
@@ -341,6 +341,7 @@ class HomeActivity : AppCompatActivity() {
         line.addView(name)
         lastBox.addView(line, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.START).also { it.setMargins(px(12f), 0, px(12f), px(10f)) })
         focusable(lastBox, 10f, listOf(name)) { play(this, c.url) }
+        liveTv.show(lastBox, logo, c)
     }
 
     private fun showRecent(list: List<Channel>, all: List<Channel>) {
