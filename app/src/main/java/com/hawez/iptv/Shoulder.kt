@@ -212,15 +212,12 @@ object Shoulder {
         dRun.max = sz(15f)
         dRun.words.setTextColor(ShoulderLook.CREAM)
         dRun.words.typeface = ShoulderLook.arabic(a)
-        val nTag = text(a, sz(13f), GREEN)
-        nTag.text = "📢 ئاگاداری"
-        nTag.background = ShoulderLook.goldBar(0f)
+        val nTag = ShoulderLook.hawezTag(a, u)
         nRun = RunLine(a, 70 * u)
         nRun.max = sz(13f)
         nRun.words.setTextColor(ShoulderLook.CREAM)
         clock = text(a, sz(14f), GOLD, true)
         clock.gravity = Gravity.CENTER
-        clock.setPadding(px(14f), 0, px(14f), 0)
         dLane = ShoulderLook.lane(a, u, dTag, dRun, false)
         lanes = listOf(ShoulderLook.lane(a, u, zTag, cg, false, inset = true), dLane, ShoulderLook.lane(a, u, nTag, nRun, true, clock))
 
