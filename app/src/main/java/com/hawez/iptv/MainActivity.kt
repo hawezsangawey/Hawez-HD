@@ -47,7 +47,7 @@ class MainActivity : PlayerScreen() {
     private val live by lazy { Live(this, { master }, { playChannel(it); setFullscreen(true) }, { askCode(it) }) }
     private val preview by lazy { Preview(this) }
     private val icone by lazy { IconeList(this, { shown }, { playing }, { playChannel(it) }, { changeGroup(it) }, { "${tvGroup.text}" }) }
-    // The list and bar of «کەپسوولی ڕەنگین» and «شریتی زێڕین» (Style2List.kt).
+    // Style2List.kt.
     private val s2 by lazy { Style2List(this, { shown }, { playing }, { playChannel(it) }, { changeGroup(it) }, { "${tvGroup.text}" }) }
     private val phone by lazy { PhoneLook(this) }
     private val cacheFile by lazy { File(filesDir, "playlist.m3u") }
@@ -134,7 +134,7 @@ class MainActivity : PlayerScreen() {
         barQ.progress = q
         tvS.text = "$s%"
         tvQ.text = "$q%"
-        // A line too slow for the picture on air is told in a small card (WeakNet.kt).
+        // A line too slow for the picture: a small card (WeakNet.kt).
         WeakNet.check(this, q, player?.videoSize?.height ?: 0, playing?.url)
     }
 
@@ -271,9 +271,11 @@ class MainActivity : PlayerScreen() {
         }.show()
     }
 
-    fun showSettings() {
-        SettingsScreen(this, prefs(), { load() }, { askCode() }, { resetOrder() }, { applySettings(); regroup() }, { master.map { it.group }.distinct() }).show()
-    }
+    // Blue key: the receiver menu; a phone gets Settings.
+    fun showSettings() = if (phone.on) settings(0) else ReceiverMenu(this, { settings(it) }, { load() }, { resetOrder() }).show()
+
+    private fun settings(at: Int) = SettingsScreen(this, prefs(), { load() }, { askCode() }, { resetOrder() },
+        { applySettings(); regroup() }, { master.map { it.group }.distinct() }).also { it.start = at }.show()
 
     fun toggleRadio() {
         val target = !radioMode
@@ -425,7 +427,7 @@ class MainActivity : PlayerScreen() {
 
     private fun autoPlay() {
         if (playing != null || player == null || shown.isEmpty()) return
-        // The channel watched last (Settings); locked categories are passed over.
+        // The channel watched last; locked ones are passed over.
         val last = if (prefs().getBoolean("resume", true)) prefs().getString("last", "") else ""
         val c = shown.firstOrNull { it.url == last && Lock.lets(this, it) } ?: shown.firstOrNull { Lock.lets(this, it) }
         if (c != null) playChannel(c)
@@ -470,8 +472,7 @@ class MainActivity : PlayerScreen() {
                 recycler.post { recycler.findViewHolderForAdapterPosition(i)?.itemView?.requestFocus() }
             }
         }
-        // The religious shoulder on the channels the panel chose: on the whole screen, and under the channel list
-        // on a TV (OK), not on a phone's own screens (Shoulder.kt).
+        // The religious shoulder (Shoulder.kt): not on a phone's own screens.
         Shoulder.place(this, playing, b || !phone.on)
     }
 
