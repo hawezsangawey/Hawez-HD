@@ -261,25 +261,37 @@ class RunLine(c: Context, private val speed: Float) : FrameLayout(c) {
         layoutDirection = LAYOUT_DIRECTION_LTR
         words.setSingleLine(true)
         words.includeFontPadding = true
-        words.gravity = Gravity.CENTER_VERTICAL
-        addView(words, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT, Gravity.LEFT or Gravity.CENTER_VERTICAL))
+        addView(words, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.LEFT or Gravity.TOP))
     }
     fun say(s: CharSequence) {
         if (words.text.toString() == s.toString() && run != null) return
         words.text = s
         post { start() }
     }
+    // The letters themselves, marks and all (an Arabic font's own height is much taller than its letters), are kept
+    // to four fifths of the line's height and put in its middle.
     private fun start() {
         run?.cancel()
         val wide = width.toFloat()
-        if (wide <= 0f) { post { start() }; return }
-        if (max > 0f) ShoulderLook.fitH(words, max, height)
+        val high = height
+        if (wide <= 0f || high <= 0) { post { start() }; return }
+        val ink = android.graphics.Rect()
+        val t = words.text.toString()
+        var px = if (max > 0f) max else words.textSize
+        while (true) {
+            words.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, px)
+            words.paint.getTextBounds(t, 0, t.length, ink)
+            if (px <= 8f || ink.height() <= high * 0.8f) break
+            px *= 0.94f
+        }
         words.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED)
         val len = words.measuredWidth.toFloat()
-        (words.layoutParams as LayoutParams).width = words.measuredWidth
+        (words.layoutParams as LayoutParams).let { it.width = words.measuredWidth; it.height = words.measuredHeight }
         words.requestLayout()
+        val base = words.paddingTop - words.paint.fontMetricsInt.top
+        words.translationY = high / 2f - (base + (ink.top + ink.bottom) / 2f)
         val a = ValueAnimator.ofFloat(-len, wide)
-        a.duration = ((wide + len) / speed * 1000).toLong().coerceAtLeast(3000)
+        a.duration = ((wide + len) / speed * 1000).toLong().coerceAtLeast(12000)
         a.repeatCount = ValueAnimator.INFINITE
         a.interpolator = LinearInterpolator()
         a.addUpdateListener { words.translationX = it.animatedValue as Float }
