@@ -60,7 +60,7 @@ class MainActivity : PlayerScreen() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setContentView(R.layout.activity_main)
         bindPlayerViews()
-        if (savedInstanceState == null) { Splash.show(this); Profiles.ask(this) }
+        if (savedInstanceState == null) { Setup.show(this); Splash.show(this); Profiles.ask(this) }
 
         recycler = findViewById(R.id.list)
         tvGroup = findViewById(R.id.tvGroup)
@@ -112,7 +112,7 @@ class MainActivity : PlayerScreen() {
         if (cacheFile.exists()) {
             try { setData(M3u.parse(cacheFile.readText(), getString(R.string.other_group))) } catch (_: Exception) {}
         }
-        if (hasSource()) load() else join()
+        if (hasSource()) load() else Setup.after(this) { join() }
         Still.start(this)
     }
 
@@ -145,7 +145,9 @@ class MainActivity : PlayerScreen() {
     }
 
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {
-        // OK held three seconds with a channel on the whole screen: the colour keys in a window (OkHold.kt).
+        // First setup on the screen: the keys are its own (Setup.kt).
+        if (Setup.open) return super.dispatchKeyEvent(e)
+        // OK held three seconds on the whole screen: the colour keys (OkHold.kt).
         if (OkHold.key(this, e, fullscreen && !editMode)) return true
         // Red: short for the categories, held for «ڕاپۆرتی کێشە» (Report.kt).
         if (!editMode && Report.key(this, e) { onRed() }) return true
@@ -171,6 +173,13 @@ class MainActivity : PlayerScreen() {
                     KeyEvent.KEYCODE_MENU -> { TrackMenu.show(this, player); return true }
                 }
             } else if (editMode) {
+                // No colour keys on the remote: 1 blue, 2 red, 3 green, 4 yellow.
+                if (!Setup.colorKeys(this)) when (e.keyCode) {
+                    KeyEvent.KEYCODE_1 -> { onBlue(); return true }
+                    KeyEvent.KEYCODE_2 -> { onRed(); return true }
+                    KeyEvent.KEYCODE_3 -> { onGreen(); return true }
+                    KeyEvent.KEYCODE_4 -> { toggleEdit(); return true }
+                }
                 if (ed.key(e)) return true
             } else {
                 when (e.keyCode) {
@@ -200,7 +209,7 @@ class MainActivity : PlayerScreen() {
 
     fun say(s: String) = toast(s)
 
-    // A channel found by voice: its category is "all" when the one open does not hold it; then it fills the screen.
+    // A channel found by voice, played on the whole screen.
     fun playFound(c: Channel) {
         if (query.isNotEmpty()) endSearch()
         if (placeIn(shown, c) < 0) { gi = 0; applyGroup() }
