@@ -202,23 +202,23 @@ object Shoulder {
         side.addView(tg, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = px(8f) })
 
         // ---- under the picture: dhikr, prayers, notices
-        zTag = text(a, sz(14f), GREEN)
+        zTag = text(a, sz(13f), GREEN)
         zTag.background = ShoulderLook.goldBar(0f)
-        cg = CgLine(a, u, sz(22f))
-        val dTag = text(a, sz(14f), 0xFFF2D27A.toInt())
+        cg = CgLine(a, u, sz(18f))
+        val dTag = text(a, sz(13f), 0xFFF2D27A.toInt())
         dTag.text = "🤲 دوعا"
         dTag.background = ShoulderLook.greenBar()
         dRun = RunLine(a, 55 * u)
-        dRun.max = sz(18f)
+        dRun.max = sz(15f)
         dRun.words.setTextColor(ShoulderLook.CREAM)
         dRun.words.typeface = ShoulderLook.arabic(a)
-        val nTag = text(a, sz(14f), GREEN)
+        val nTag = text(a, sz(13f), GREEN)
         nTag.text = "📢 ئاگاداری"
         nTag.background = ShoulderLook.goldBar(0f)
         nRun = RunLine(a, 70 * u)
-        nRun.max = sz(15f)
+        nRun.max = sz(13f)
         nRun.words.setTextColor(ShoulderLook.CREAM)
-        clock = text(a, sz(16f), GOLD, true)
+        clock = text(a, sz(14f), GOLD, true)
         clock.gravity = Gravity.CENTER
         clock.setPadding(px(14f), 0, px(14f), 0)
         dLane = ShoulderLook.lane(a, u, dTag, dRun, false)
@@ -257,17 +257,17 @@ object Shoulder {
         fun x(v: Float) = (ix + v * ux).toInt()
         fun y(v: Float) = (iy + v * uy).toInt()
         ShoulderLook.place(side, x(10f), y(10f), (180 * ux).toInt(), (520 * uy).toInt())
-        val tops = if (duaOn) listOf(432f, 472f, 504f) else listOf(436f, 0f, 504f)
-        val tall = if (duaOn) listOf(36f, 28f, 26f) else listOf(62f, 0f, 26f)
+        val tops = if (duaOn) listOf(432f, 472f, 504f) else listOf(432f, 0f, 504f)
+        val tall = if (duaOn) listOf(36f, 28f, 26f) else listOf(68f, 0f, 26f)
         for ((i, l) in lanes.withIndex()) {
             if (i == 1) l.visibility = if (duaOn) View.VISIBLE else View.GONE
-            if (i != 1 || duaOn) ShoulderLook.place(l, x(196f), y(tops[i]), (754 * ux).toInt(), (tall[i] * uy).toInt())
+            if (i != 1 || duaOn) ShoulderLook.place(l, x(192f), y(tops[i]), (758 * ux).toInt(), (tall[i] * uy).toInt())
         }
         // The picture: every part of its box but the info bar, from the prayer times to the screen's right edge and
         // from its top down to the lines (about 16:9; a picture may go to the edges, only words keep 2% inside them).
-        val tx = x(196f).toFloat()
+        val tx = x(192f).toFloat()
         val sx = (w - tx) / w
-        val sy = (y(428f).toFloat()) / hh
+        val sy = (y(430f).toFloat()) / hh
         val ty = 0f
         for (i in 0 until vb.childCount) {
             val c = vb.getChildAt(i)
