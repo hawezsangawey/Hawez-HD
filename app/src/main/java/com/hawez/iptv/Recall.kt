@@ -140,13 +140,19 @@ object Recall {
         left.orientation = LinearLayout.VERTICAL
         val p = all.firstOrNull { it.start <= now }
         if (p != null) {
-            left.addView(text(a, "ئێستا · " + clock.format(Date(p.start)) + " – " + clock.format(Date(p.stop)), 13f, yellow))
+            // The time, and the programme's kind in its colour when the guide tells it (Genre.kt).
+            val when_ = LinearLayout(a)
+            when_.gravity = Gravity.CENTER_VERTICAL
+            when_.addView(text(a, "ئێستا · " + clock.format(Date(p.start)) + " – " + clock.format(Date(p.stop)), 13f, yellow))
+            Genre.chip(a, p)?.let { when_.addView(it, LinearLayout.LayoutParams(-2, -2).also { l -> l.marginStart = (8 * dp).toInt() }) }
+            left.addView(when_)
             left.addView(text(a, p.title, 19f, Color.WHITE, true))
             val track = FrameLayout(a)
             track.background = GradientDrawable().also { it.setColor(0x26FFFFFF); it.cornerRadius = 3 * dp }
             val fill = View(a)
-            fill.background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-                intArrayOf(Color.parseColor("#FF2E93"), Color.parseColor("#19D3FF"))).also { it.cornerRadius = 3 * dp }
+            val kind = Genre.of(p)
+            fill.background = (if (kind != null) GradientDrawable().also { it.setColor(kind.color) } else GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(Color.parseColor("#FF2E93"), Color.parseColor("#19D3FF")))).also { it.cornerRadius = 3 * dp }
             val part = ((now - p.start).toFloat() / (p.stop - p.start).coerceAtLeast(1)).coerceIn(0f, 1f)
             track.addView(fill, FrameLayout.LayoutParams(0, -1, Gravity.START))
             track.post { fill.layoutParams = fill.layoutParams.also { it.width = (track.width * part).toInt() } }
@@ -162,8 +168,11 @@ object Recall {
         right.orientation = LinearLayout.VERTICAL
         right.setPadding((14 * dp).toInt(), 0, 0, 0)
         for ((k, q) in all.filter { it.start > now }.take(2).withIndex()) {
-            right.addView(text(a, (if (k == 0) "دواتر · " else "پاشان · ") + clock.format(Date(q.start)), 12f, 0xCCFFFFFF.toInt()),
-                LinearLayout.LayoutParams(-2, -2).also { if (k > 0) it.topMargin = (8 * dp).toInt() })
+            val at = LinearLayout(a)
+            at.gravity = Gravity.CENTER_VERTICAL
+            at.addView(text(a, (if (k == 0) "دواتر · " else "پاشان · ") + clock.format(Date(q.start)), 12f, 0xCCFFFFFF.toInt()))
+            Genre.chip(a, q)?.let { at.addView(it, LinearLayout.LayoutParams(-2, -2).also { l -> l.marginStart = (6 * dp).toInt() }) }
+            right.addView(at, LinearLayout.LayoutParams(-2, -2).also { if (k > 0) it.topMargin = (8 * dp).toInt() })
             right.addView(text(a, q.title, 15f))
         }
         row.addView(View(a).also { it.setBackgroundColor(0x33FFFFFF) }, LinearLayout.LayoutParams((1 * dp).toInt(), -1))
