@@ -11,6 +11,7 @@ import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
 import android.widget.FrameLayout
+import android.widget.LinearLayout
 import android.widget.TextView
 
 // The digit a key of the remote stands for, or -1.
@@ -73,35 +74,59 @@ class Remote(
         go(l[i])
     }
 
+    // The number typed, in red LED digits as on a receiver's front, "_" for each digit still to come,
+    // and under it the channel it will open.
+    private var name: TextView? = null
+
     private fun show(s: String) {
         val d = a.resources.displayMetrics.density
         var t = box
         if (t == null) {
+            val card = LinearLayout(a)
+            card.orientation = LinearLayout.VERTICAL
+            card.gravity = Gravity.CENTER_HORIZONTAL
+            card.setPadding((18 * d).toInt(), (8 * d).toInt(), (18 * d).toInt(), (10 * d).toInt())
+            val g = GradientDrawable()
+            g.setColor(Color.parseColor("#F2050505"))
+            g.cornerRadius = 12 * d
+            g.setStroke((2 * d).toInt(), Color.parseColor("#55FF2A2A"))
+            card.background = g
             t = TextView(a)
-            t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 34f)
-            t.setTextColor(Color.parseColor("#FFD400"))
-            t.typeface = Typeface.DEFAULT_BOLD
+            t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 40f)
+            t.setTextColor(Color.parseColor("#FF2A2A"))
+            t.typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+            t.letterSpacing = .25f
+            t.setShadowLayer(14 * d, 0f, 0f, Color.parseColor("#CCFF2A2A"))
             t.gravity = Gravity.CENTER
             t.textDirection = View.TEXT_DIRECTION_LTR
-            t.setPadding((22 * d).toInt(), (8 * d).toInt(), (22 * d).toInt(), (8 * d).toInt())
-            val g = GradientDrawable()
-            g.setColor(Color.parseColor("#D9101830"))
-            g.cornerRadius = 16 * d
-            g.setStroke((2 * d).toInt(), Color.parseColor("#FFD400"))
-            t.background = g
+            card.addView(t)
+            val n = TextView(a)
+            n.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            n.setTextColor(Color.parseColor("#FFD400"))
+            n.gravity = Gravity.CENTER
+            n.maxLines = 1
+            card.addView(n)
+            name = n
             val lp = FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END)
             lp.setMargins(0, (24 * d).toInt(), (28 * d).toInt(), 0)
-            a.findViewById<FrameLayout>(android.R.id.content).addView(t, lp)
+            a.findViewById<FrameLayout>(android.R.id.content).addView(card, lp)
             box = t
         }
-        t.text = s
-        Fonts.fit(t)
-        t.bringToFront()
+        val digits = s.all { it.isDigit() }
+        t.text = if (digits) s.padEnd(if (s.length < 3) 3 else 4, '_') else s
+        t.setTextColor(Color.parseColor(if (digits) "#FF2A2A" else "#FFD400"))
+        if (!digits) Fonts.fit(t)
+        val l = list()
+        val i = if (digits) numberPlace(s, l.size) else -1
+        name?.text = if (i >= 0) l[i].name else ""
+        name?.visibility = if (i >= 0) View.VISIBLE else View.GONE
+        (t.parent as? View)?.bringToFront()
     }
 
     private fun hide() {
-        box?.let { (it.parent as? FrameLayout)?.removeView(it) }
+        (box?.parent as? View)?.let { (it.parent as? FrameLayout)?.removeView(it) }
         box = null
+        name = null
     }
 }
 
