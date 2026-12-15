@@ -12,8 +12,9 @@ import java.util.Locale
 import java.util.TimeZone
 import java.util.zip.GZIPInputStream
 
-// One programme of a channel's guide: when it starts and ends (milliseconds) and its name.
-class Prog(val start: Long, val stop: Long, val title: String)
+// One programme of a channel's guide: when it starts and ends (milliseconds), its name, and its kind as the
+// guide's first <category> writes it ("Sports", "News"…; empty when the guide has none; Genre.kt).
+class Prog(val start: Long, val stop: Long, val title: String, val genre: String = "")
 
 // The programme on air at "now", and the one after it; null where the guide has none.
 fun nowNext(list: List<Prog>?, now: Long): Pair<Prog?, Prog?> {
@@ -108,6 +109,8 @@ object Epg {
         var stop = 0L
         var inTitle = false
         var title: String? = null
+        var inKind = false
+        var kind: String? = null
         var ev = xp.eventType
         while (ev != XmlPullParser.END_DOCUMENT) {
             when (ev) {
@@ -124,25 +127,32 @@ object Epg {
                             if (stop <= start || stop < lo || start > hi) cur = null
                         }
                         title = null
+                        kind = null
                     }
                     "title" -> if (cur != null && title == null) {
                         inTitle = true
                         title = ""
+                    }
+                    "category" -> if (cur != null && kind == null) {
+                        inKind = true
+                        kind = ""
                     }
                 }
                 XmlPullParser.TEXT -> {
                     if (inName) chId?.let { val k = plainName(xp.text); if (!names.containsKey(k)) names[k] = it }
                     // A name may come in pieces (around "&amp;" and the like).
                     if (inTitle) title += xp.text
+                    if (inKind) kind += xp.text
                 }
                 XmlPullParser.END_TAG -> when (xp.name) {
                     "display-name" -> inName = false
                     "channel" -> chId = null
                     "title" -> inTitle = false
+                    "category" -> inKind = false
                     "programme" -> {
                         val id = cur
                         val t = title?.trim()
-                        if (id != null && !t.isNullOrEmpty()) progs.getOrPut(id) { ArrayList() }.add(Prog(start, stop, t))
+                        if (id != null && !t.isNullOrEmpty()) progs.getOrPut(id) { ArrayList() }.add(Prog(start, stop, t, kind?.trim() ?: ""))
                         cur = null
                     }
                 }
