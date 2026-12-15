@@ -59,12 +59,17 @@ object Looks {
         Skin("emerald", "Emerald", cs("#04140E", "#0B3D2E", "#0F6B4A"), c("#2EE59D"), c("#19D3FF"),
             c("#E60B3D2E"), c("#E6062018"), c("#1E9E6E"), c("#142EE59D"), c("#082EE59D"), c("#402EE59D"),
             c("#592EE59D"), c("#262EE59D"), c("#2EE59D"), cs("#E60B3D2E", "#E60F6B4A", "#E60B3D2E"), c("#2EE59D"),
-            c("#2EE59D"), c("#04140E"))
+            c("#2EE59D"), c("#04140E")),
+        // The blue of a satellite receiver: dark navy, the row the remote is on in yellow with dark words.
+        Skin("blue", "Blue", cs("#0E1E48", "#0A1838", "#060E26"), c("#2A5BD7"), c("#173A9A"),
+            c("#EB0E1E48"), c("#F2060E26"), c("#5978AAFF"), c("#0FFFFFFF"), c("#05FFFFFF"), c("#2E78AAFF"),
+            c("#FFFFD400"), c("#FFF5B800"), c("#FFD400"), cs("#F2122656", "#F20C1C44", "#F5060E26"), c("#FFD400"),
+            c("#FFD400"), c("#0A1A44"))
     )
 
     // The colours «ستایلی بنەڕەت» is offered in (Settings → Look), with their names there and the two colours of
     // their round sample. A look kept from before, no longer offered, is shown as the app's own.
-    val offered = listOf(Triple("classic", "شین", Pair("#1C3E96", "#FFE066")), Triple("black", "ڕەش", Pair("#050505", "#FFFFFF")),
+    val offered = listOf(Triple("classic", "شین", Pair("#1C3E96", "#FFE066")), Triple("blue", "شینی ڕیسیڤەر", Pair("#0E1E48", "#FFD400")), Triple("black", "ڕەش", Pair("#050505", "#FFFFFF")),
         Triple("kurdistan", "کوردستان", Pair("#C8102E", "#FDB913")), Triple("neon", "نیۆن", Pair("#06123A", "#19D3FF")))
 
     fun now(ctx: Context): Skin {
@@ -73,6 +78,9 @@ object Looks {
     }
 
     private fun dp(ctx: Context) = ctx.resources.displayMetrics.density
+
+    // True when the row the remote is on is light (as in the blue look), so its words are written dark.
+    fun lightOn(s: Skin) = Color.red(s.onTop) * 299 + Color.green(s.onTop) * 587 + Color.blue(s.onTop) * 114 > 160_000 && Color.alpha(s.onTop) > 200
 
     fun screen(ctx: Context): Drawable = GradientDrawable(GradientDrawable.Orientation.TL_BR, now(ctx).screen)
 
