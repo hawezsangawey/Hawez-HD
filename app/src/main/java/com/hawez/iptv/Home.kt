@@ -11,7 +11,6 @@ import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.StateListDrawable
 import android.os.Bundle
-import android.provider.Settings
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
@@ -170,9 +169,9 @@ class HomeActivity : AppCompatActivity() {
             ("tv" to "کەناڵەکان") to { openApp() },
             ("radio" to "ڕادیۆ") to { openApp() },
             ("star" to "دڵخواز") to { openApp() },
-            ("grid" to "هەموو ئەپەکان") to { HomeApps.all(this) { launch(it) } },
-            ("wifi" to "Wi-Fi") to { system(Settings.ACTION_WIFI_SETTINGS) },
-            ("gear" to "ڕێکخستن") to { system(Settings.ACTION_SETTINGS) })
+            ("grid" to "هەموو ئەپەکان") to { HomeApps.all(this) { launchApp(it) } },
+            ("wifi" to "Wi-Fi") to { openSettings(0) },
+            ("gear" to "ڕێکخستن") to { openSettings(1) })
         for (r in 0 until 3) {
             val row = LinearLayout(this)
             for (c in 0 until 2) {
@@ -227,18 +226,22 @@ class HomeActivity : AppCompatActivity() {
     override fun onBackPressed() {}
 
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {
-        if (e.keyCode == KeyEvent.KEYCODE_PROG_BLUE && e.action == KeyEvent.ACTION_UP) { system(Settings.ACTION_SETTINGS); return true }
+        if (e.keyCode == KeyEvent.KEYCODE_PROG_BLUE && e.action == KeyEvent.ACTION_UP) { openSettings(1); return true }
         return super.dispatchKeyEvent(e)
+    }
+
+    // «ڕێکخستن» inside the launcher (HomeSettings.kt), at a section; told again when a permission comes back.
+    private var settings: HomeSettings? = null
+    private fun openSettings(at: Int) { settings = HomeSettings(this).also { it.show(at) } }
+
+    override fun onRequestPermissionsResult(code: Int, perms: Array<out String>, res: IntArray) {
+        super.onRequestPermissionsResult(code, perms, res)
+        settings?.again()
     }
 
     private fun openApp() = startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 
-    private fun system(action: String) {
-        try { startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-        catch (_: Exception) { try { startActivity(Intent(Settings.ACTION_SETTINGS)) } catch (_: Exception) {} }
-    }
-
-    private fun launch(r: ResolveInfo) {
+    fun launchApp(r: ResolveInfo) {
         val i = packageManager.getLeanbackLaunchIntentForPackage(r.activityInfo.packageName)
             ?: packageManager.getLaunchIntentForPackage(r.activityInfo.packageName) ?: return
         try { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}
@@ -262,7 +265,7 @@ class HomeActivity : AppCompatActivity() {
                 row.addView(name, LinearLayout.LayoutParams(-2, -2).also { it.leftMargin = px(8f) })
                 box.addView(row, FrameLayout.LayoutParams(-1, -1))
             }
-            focusable(box, 10f, listOf(name)) { launch(r) }
+            focusable(box, 10f, listOf(name)) { launchApp(r) }
             apps.addView(box, LinearLayout.LayoutParams(-1, px(64f)).also { it.bottomMargin = px(8f) })
         }
     }
