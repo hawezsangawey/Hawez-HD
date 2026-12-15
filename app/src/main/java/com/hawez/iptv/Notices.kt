@@ -113,6 +113,8 @@ object Notices {
             when {
                 n.pm -> mine(act, n, done)
                 n.style == "top" -> top(act, n, done)
+                // On a channel with the religious shoulder, its own running line shows the notices (Shoulder.kt).
+                n.style == "tick" && Shoulder.shown -> done()
                 n.style == "tick" -> tick(act, n, done)
                 else -> pop(act, n, done)
             }
