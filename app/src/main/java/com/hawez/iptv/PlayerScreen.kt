@@ -290,7 +290,7 @@ abstract class PlayerScreen : AppCompatActivity() {
         HomeRow.watched(this, c)
         // The channel's server is told what its owner asked for, or the usual (for a web page: Embed.kt).
         Embed.tell(http, c, AGENT)
-        down.hide()
+        down.tune(c)
         playLink()
     }
 
