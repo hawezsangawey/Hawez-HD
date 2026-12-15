@@ -121,11 +121,12 @@ object ShoulderLook {
         return l
     }
 
-    // The largest size, "max" at most, at which a line of words keeps inside "h" pixels, its vowel marks too.
+    // The largest size, "max" at most, at which a line of words, its vowel marks too, takes no more than three
+    // quarters of "h" pixels: it sits in the middle of its line with room above and under it.
     fun fitH(t: TextView, max: Float, h: Int) {
         var px = max
         t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, px)
-        while (h > 0 && px > 8 && t.paint.fontMetrics.let { it.bottom - it.top } > h * 0.94f) { px *= 0.94f; t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, px) }
+        while (h > 0 && px > 8 && t.paint.fontMetrics.let { it.bottom - it.top } > h * 0.75f) { px *= 0.94f; t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, px) }
     }
 
     // The kinds of the panel's lines, as the dhikr card names them.
@@ -239,7 +240,8 @@ class RunLine(c: Context, private val speed: Float) : FrameLayout(c) {
         layoutDirection = LAYOUT_DIRECTION_LTR
         words.setSingleLine(true)
         words.includeFontPadding = true
-        addView(words, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.LEFT or Gravity.CENTER_VERTICAL))
+        words.gravity = Gravity.CENTER_VERTICAL
+        addView(words, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT, Gravity.LEFT or Gravity.CENTER_VERTICAL))
     }
     fun say(s: CharSequence) {
         if (words.text.toString() == s.toString() && run != null) return
