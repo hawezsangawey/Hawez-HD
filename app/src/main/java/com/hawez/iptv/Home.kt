@@ -252,6 +252,7 @@ class HomeActivity : AppCompatActivity() {
     private fun openApp() = startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 
     fun launchApp(r: ResolveInfo) {
+        if (r.activityInfo.packageName == packageName) { startActivity(Intent(this, WebActivity::class.java)); return }
         val i = packageManager.getLeanbackLaunchIntentForPackage(r.activityInfo.packageName)
             ?: packageManager.getLaunchIntentForPackage(r.activityInfo.packageName) ?: return
         try { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}
