@@ -20,10 +20,6 @@ import android.view.View
 import android.view.animation.LinearInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
-import android.text.SpannableStringBuilder
-import android.text.Spanned
-import android.text.style.ForegroundColorSpan
-import android.text.style.RelativeSizeSpan
 import android.graphics.Outline
 import android.view.ViewOutlineProvider
 import coil.load
@@ -31,7 +27,8 @@ import android.widget.TextView
 
 // The look of «شانی ئاینی» (Shoulder.kt), design «A»: deep green with a faint gold pattern, the prayer times in a
 // glass card on the left with a small gold crescent counting down to the next call, the panel's adverts and the
-// Telegram channel under them; under the picture three running lines: dhikr, prayers (دوعا) and the notices.
+// Telegram channel under them; under the picture the dhikr one at a time in a card (CgLine), the prayers (دوعا) in a
+// running line, and the running line of the notices.
 // Every size is in "u": one 960th of the screen's width (one 540th of its height for heights), so it looks the same
 // on every screen. Everything is kept 2% inside the screen's edges, as some TVs cut a little of them away.
 object ShoulderLook {
@@ -103,33 +100,36 @@ object ShoulderLook {
         }
     }
 
-    // The dhikr line's words: each line of the panel but its prayers; a verse, a hadith… named in gold before it, and
-    // where it comes from after it, smaller.
-    private val KINDS = mapOf("ayah" to "ئایەت", "hadith" to "فەرموودە", "name" to "ناوەکانی خوا")
-    fun zikr(o: org.json.JSONObject, star: String): CharSequence {
-        val b = SpannableStringBuilder()
-        val l = o.optJSONArray("items") ?: return b
-        for (i in 0 until l.length()) {
-            val it = l.optJSONObject(i) ?: continue
-            val k = it.optString("k")
-            val x = it.optString("x")
-            if (k == "dua" || x.isEmpty()) continue
-            if (b.isNotEmpty()) b.append(star)
-            val name = KINDS[k] ?: ""
-            if (name.isNotEmpty()) gold(b, "$name: ", 0.8f)
-            b.append(x)
-            val s = it.optString("s")
-            if (s.isNotEmpty()) gold(b, "  ($s)", 0.7f)
+    // A line under the picture (Shoulder.kt): its tag on the right («📿 زیکر»…) and, for the notices, the clock on the
+    // left, over the words, which run from edge to edge under them ("inset" keeps a card's words clear of the tag).
+    fun lane(a: Context, u: Float, tag: TextView, run: View, deep: Boolean, end: View? = null, inset: Boolean = false): FrameLayout {
+        fun px(v: Float) = (v * u).toInt()
+        val l = FrameLayout(a)
+        val fill = if (deep) DEEP else 0xFF0A3A2C.toInt()
+        l.background = round(fill, 12 * u, if (deep) 0x73C9A44C else 0x8CC9A44C.toInt(), px(1f).coerceAtLeast(1))
+        clip(l, 12 * u)
+        l.addView(run, FrameLayout.LayoutParams(-1, -1).also { if (inset) { it.rightMargin = px(116f); it.leftMargin = px(12f) } })
+        tag.gravity = Gravity.CENTER
+        tag.elevation = 2 * u
+        l.addView(tag, FrameLayout.LayoutParams(px(104f), -1, Gravity.RIGHT))
+        if (end != null) {
+            end.background = round(fill, 0f)
+            end.elevation = 2 * u
+            l.addView(end, FrameLayout.LayoutParams(-2, -1, Gravity.LEFT))
         }
-        return b
+        Fonts.watch(tag)
+        return l
     }
 
-    private fun gold(b: SpannableStringBuilder, s: String, size: Float) {
-        val at = b.length
-        b.append(s)
-        b.setSpan(ForegroundColorSpan(GOLD_HI), at, b.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-        b.setSpan(RelativeSizeSpan(size), at, b.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+    // The largest size, "max" at most, at which a line of words keeps inside "h" pixels, its vowel marks too.
+    fun fitH(t: TextView, max: Float, h: Int) {
+        var px = max
+        t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, px)
+        while (h > 0 && px > 8 && t.paint.fontMetrics.let { it.bottom - it.top } > h * 0.94f) { px *= 0.94f; t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, px) }
     }
+
+    // The kinds of the panel's lines, as the dhikr card names them.
+    val KINDS = mapOf("zikr" to "زیکر", "ayah" to "ئایەت", "hadith" to "فەرموودە", "dua" to "دوعا", "name" to "ناوەکانی خوا")
 
     // A time of day in hours as "HH:MM".
     fun hm(x: Double): String {
@@ -232,11 +232,13 @@ class TgMark(c: Context) : View(c) {
 class RunLine(c: Context, private val speed: Float) : FrameLayout(c) {
     val words: TextView = TextView(c)
     private var run: ValueAnimator? = null
+    // The largest size of the words; they are made smaller when they would not keep inside the line.
+    var max = 0f
     init {
         clipChildren = true
         layoutDirection = LAYOUT_DIRECTION_LTR
         words.setSingleLine(true)
-        words.includeFontPadding = false
+        words.includeFontPadding = true
         addView(words, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.LEFT or Gravity.CENTER_VERTICAL))
     }
     fun say(s: CharSequence) {
@@ -248,6 +250,7 @@ class RunLine(c: Context, private val speed: Float) : FrameLayout(c) {
         run?.cancel()
         val wide = width.toFloat()
         if (wide <= 0f) { post { start() }; return }
+        if (max > 0f) ShoulderLook.fitH(words, max, height)
         words.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED)
         val len = words.measuredWidth.toFloat()
         (words.layoutParams as LayoutParams).width = words.measuredWidth
@@ -265,9 +268,11 @@ class RunLine(c: Context, private val speed: Float) : FrameLayout(c) {
 }
 
 // The panel's adverts under the prayer times: its pictures, one after another, each for its own seconds, with a
-// small «ڕیکلام» on it and a dot for each. A picture is kept by the app once it came, so the next round is at once.
+// small «ڕیکلام» on it and a dot for each. When it has come, the next picture slides in from the right over the old
+// one, which moves a little away and fades, and settles from a slight zoom. A picture once come is kept by the app.
 class AdBox(c: Context, private val u: Float) : FrameLayout(c) {
-    private val pic = ImageView(c)
+    private val pics = listOf(ImageView(c), ImageView(c))
+    private var front = 0
     private val dots = android.widget.LinearLayout(c)
     private var urls: List<String> = emptyList()
     private var secs: List<Int> = emptyList()
@@ -275,14 +280,16 @@ class AdBox(c: Context, private val u: Float) : FrameLayout(c) {
     private var since = 0L
 
     init {
-        pic.scaleType = ImageView.ScaleType.CENTER_CROP
-        addView(pic, LayoutParams(-1, -1))
+        for (p in pics) { p.scaleType = ImageView.ScaleType.CENTER_CROP; addView(p, LayoutParams(-1, -1)) }
         val tag = ShoulderLook.text(c, 9 * u, Color.WHITE)
         tag.text = "ڕیکلام"
         Fonts.fit(tag)
         tag.background = ShoulderLook.round(0x59000000, 6 * u)
         tag.setPadding((6 * u).toInt(), (1 * u).toInt(), (6 * u).toInt(), (1 * u).toInt())
         addView(tag, LayoutParams(-2, -2, Gravity.TOP or Gravity.LEFT).also { it.leftMargin = (6 * u).toInt(); it.topMargin = (6 * u).toInt() })
+        // Above the pictures, whichever is in front.
+        tag.elevation = 1f
+        dots.elevation = 1f
         dots.layoutDirection = LAYOUT_DIRECTION_LTR
         addView(dots, LayoutParams(-2, -2, Gravity.TOP or Gravity.RIGHT).also { it.rightMargin = (9 * u).toInt(); it.topMargin = (10 * u).toInt() })
         foreground = ShoulderLook.round(0, 14 * u, 0x99C9A44C.toInt(), (1 * u).toInt().coerceAtLeast(1))
@@ -313,13 +320,77 @@ class AdBox(c: Context, private val u: Float) : FrameLayout(c) {
     fun tick(now: Long) {
         if (urls.isEmpty()) return
         if (since != 0L && now - since < secs[at] * 1000L) return
-        if (since != 0L) at = (at + 1) % urls.size
+        val first = since == 0L
+        if (!first) at = (at + 1) % urls.size
         since = now
-        pic.load(urls[at]) { crossfade(450) }
+        val old = pics[front]
+        val new = pics[1 - front]
+        if (first) { old.load(urls[at]); old.alpha = 1f; new.alpha = 0f; dot(); return }
+        new.load(urls[at]) {
+            listener(onSuccess = { _, _ ->
+                front = 1 - front
+                new.bringToFront()
+                val w = width.toFloat()
+                new.translationX = w
+                new.alpha = 1f
+                new.scaleX = 1.08f
+                new.scaleY = 1.08f
+                new.animate().translationX(0f).setDuration(650).setInterpolator(android.view.animation.DecelerateInterpolator(1.6f))
+                    .withEndAction { new.animate().scaleX(1f).scaleY(1f).setDuration(900).start() }.start()
+                old.animate().translationX(-w * 0.35f).alpha(0f).setDuration(650).withEndAction { old.translationX = 0f }.start()
+                dot()
+            })
+        }
+    }
+
+    private fun dot() {
         for (i in 0 until dots.childCount) {
             val d = dots.getChildAt(i)
             d.background = ShoulderLook.round(if (i == at) Color.WHITE else 0x80FFFFFF.toInt(), 2 * u)
             d.layoutParams = d.layoutParams.also { it.width = ((if (i == at) 14 else 4) * u).toInt() }
         }
+    }
+}
+
+// The card of the dhikr: one line of the panel at a time, as large as fits on one line ("max" pixels at most); a new
+// one comes up from under the old one, which goes up and away. Lines with vowel marks take the Arabic font.
+class CgLine(c: Context, private val u: Float, private val max: Float) : FrameLayout(c) {
+    val words: TextView = ShoulderLook.text(c, max, ShoulderLook.CREAM, true)
+    private var said = ""
+
+    init {
+        layoutDirection = LAYOUT_DIRECTION_RTL
+        clipChildren = true
+        words.includeFontPadding = true
+        words.gravity = Gravity.CENTER_VERTICAL or Gravity.START
+        words.textDirection = TEXT_DIRECTION_RTL
+        addView(words, LayoutParams(-1, -1))
+    }
+
+    private fun put(x: String) {
+        words.text = x
+        val ar = ShoulderLook.marked(x)
+        words.typeface = if (ar) ShoulderLook.arabic(context) else Typeface.DEFAULT_BOLD
+        if (!ar) Fonts.fit(words)
+        var px = max
+        words.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, px)
+        ShoulderLook.fitH(words, max, height)
+        px = words.textSize
+        val room = width - 8 * u
+        while (room > 0 && px > 10 * u && words.paint.measureText(x) > room) { px -= u; words.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, px) }
+    }
+
+    fun show(x: String) {
+        if (said == x) return
+        val first = said.isEmpty() || width == 0
+        said = x
+        if (first) { put(x); post { put(x) }; return }
+        val d = 16 * u
+        words.animate().cancel()
+        words.animate().translationY(-d).alpha(0f).setDuration(220).withEndAction {
+            put(x)
+            words.translationY = d
+            words.animate().translationY(0f).alpha(1f).setDuration(320).start()
+        }.start()
     }
 }
