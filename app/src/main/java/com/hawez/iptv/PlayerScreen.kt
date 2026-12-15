@@ -401,7 +401,7 @@ abstract class PlayerScreen : AppCompatActivity() {
         infoBar.animate().cancel()
         infoBar.visibility = View.VISIBLE
         infoBar.alpha = 0f
-        infoBar.animate().alpha(1f).setDuration(250).start()
+        infoBar.animate().alpha(Osd.alpha(this)).setDuration(250).start()
         infoBar.postDelayed(hideInfo, SettingsScreen.infoMs(this))
     }
 
