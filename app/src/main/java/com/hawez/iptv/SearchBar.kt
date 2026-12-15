@@ -141,6 +141,8 @@ class SearchBar(private val a: Activity, before: View, private val changed: (Str
             done()
             true
         }
+        // On a TV in the blue look, OK opens the receiver's keyboard (RxKeyboard.kt).
+        RxKeyboard.attach(a, input) { done() }
 
         // In the list's card, right above the list.
         val card = before.parent as ViewGroup
