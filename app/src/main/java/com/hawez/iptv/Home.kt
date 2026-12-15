@@ -126,7 +126,7 @@ class HomeActivity : AppCompatActivity() {
         val root = FrameLayout(this)
         root.layoutDirection = View.LAYOUT_DIRECTION_LTR
         root.background = GradientDrawable(GradientDrawable.Orientation.TR_BL, intArrayOf(Color.parseColor("#163A9A"), Color.parseColor("#0A1638"), Color.parseColor("#040810")))
-        // The screen is drawn on 960 × 540 and scaled to the TV; 2% kept free at every side.
+        // Drawn on 960 × 540, scaled to the TV; 2% free at every side.
         val stage = FrameLayout(this)
         root.addView(stage, FrameLayout.LayoutParams(px(960f), px(540f), Gravity.CENTER))
         setContentView(root)
@@ -156,7 +156,8 @@ class HomeActivity : AppCompatActivity() {
         apps = LinearLayout(this)
         apps.orientation = LinearLayout.VERTICAL
         scroll.addView(apps)
-        ab.addView(scroll, LinearLayout.LayoutParams(-1, -1))
+        ab.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        ab.addView(keys(), LinearLayout.LayoutParams(-1, px(22f)).also { it.topMargin = px(4f) })
         stage.addView(aw, at(748f, 60f, 190f, 458f))
 
         // Middle: six quick buttons and the last channel.
@@ -230,7 +231,7 @@ class HomeActivity : AppCompatActivity() {
         clock.removeCallbacks(saver)
     }
 
-    // The launcher stays: Back does nothing here, HOME brings it to the front again.
+    // Back does nothing here.
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {}
 
@@ -239,7 +240,7 @@ class HomeActivity : AppCompatActivity() {
         return super.dispatchKeyEvent(e)
     }
 
-    // «ڕێکخستن» inside the launcher (HomeSettings.kt), at a section; told again when a permission comes back.
+    // «ڕێکخستن» (HomeSettings.kt); told again when a permission comes back.
     private var settings: HomeSettings? = null
     private fun openSettings(at: Int) { settings = HomeSettings(this).also { it.show(at) } }
 
@@ -256,10 +257,40 @@ class HomeActivity : AppCompatActivity() {
         try { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}
     }
 
+    // Under the rail, what the colour keys do there: red hides, green and yellow move, OK held or Menu: more.
+    private fun keys(): LinearLayout {
+        val k = LinearLayout(this)
+        k.gravity = Gravity.CENTER
+        for ((col, s) in listOf(Color.parseColor("#E11D48") to "شاردن", Color.parseColor("#22C55E") to "▲", y to "▼", 0 to "☰")) {
+            if (col != 0) k.addView(View(this).also { it.background = GradientDrawable().also { g -> g.shape = GradientDrawable.OVAL; g.setColor(col) } },
+                LinearLayout.LayoutParams(px(9f), px(9f)).also { it.leftMargin = px(8f); it.rightMargin = px(3f) })
+            k.addView(word(s, 11f, 0xCCFFFFFF.toInt()), LinearLayout.LayoutParams(-2, -2).also { if (col == 0) it.leftMargin = px(8f) })
+        }
+        return k
+    }
+
+    fun refreshApps(focus: Int = -1) {
+        fillApps()
+        if (focus >= 0) apps.post { apps.getChildAt(minOf(focus, apps.childCount - 1))?.requestFocus() }
+    }
+
+    // Keys on an app of the rail (see keys()).
+    private fun appKey(r: ResolveInfo, i: Int, k: Int): Boolean {
+        val pkg = r.activityInfo.packageName
+        when (k) {
+            KeyEvent.KEYCODE_PROG_RED -> { HomeOrder.hide(this, pkg, true); Toastish.say(this, "شاردرایەوە · لە «هەموو ئەپەکان» دەگەڕێتەوە"); refreshApps(i) }
+            KeyEvent.KEYCODE_PROG_GREEN -> refreshApps(HomeOrder.move(this, pkg, -1))
+            KeyEvent.KEYCODE_PROG_YELLOW -> refreshApps(HomeOrder.move(this, pkg, 1))
+            KeyEvent.KEYCODE_MENU -> HomeAppMenu.show(this, r) { refreshApps(i) }
+            else -> return false
+        }
+        return true
+    }
+
     // The apps in the rail: the TV's own banner when it has one, else its icon with its name.
     private fun fillApps() {
         apps.removeAllViews()
-        for (r in HomeApps.list(this).take(12)) {
+        for ((i, r) in HomeApps.list(this).take(12).withIndex()) {
             val box = FrameLayout(this)
             box.background = round(0x14FFFFFF, 10f, 0x3378AAFF)
             box.setPadding(px(3f), px(3f), px(3f), px(3f))
@@ -275,6 +306,8 @@ class HomeActivity : AppCompatActivity() {
                 box.addView(row, FrameLayout.LayoutParams(-1, -1))
             }
             focusable(box, 10f, listOf(name)) { launchApp(r) }
+            box.setOnLongClickListener { HomeAppMenu.show(this, r) { refreshApps(i) }; true }
+            box.setOnKeyListener { _, k, e -> e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0 && appKey(r, i, k) }
             apps.addView(box, LinearLayout.LayoutParams(-1, px(64f)).also { it.bottomMargin = px(8f) })
         }
     }
