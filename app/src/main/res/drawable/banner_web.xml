@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The picture of Hawez Web on an Android TV home screen (320 x 180): the mark of the app and a yellow globe. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <gradient android:angle="315" android:startColor="#07163A" android:centerColor="#0B2F7A" android:endColor="#1C3E96" />
+        </shape>
+    </item>
+    <item>
+        <vector android:width="320dp" android:height="180dp" android:viewportWidth="320" android:viewportHeight="180">
+            <path android:fillColor="#FFFFFF" android:pathData="M68.44 50h6.74a8.22 8.22 0 0 1 8.22 8.22v63.56a8.22 8.22 0 0 1 -8.22 8.22h-6.74a8.22 8.22 0 0 1 -8.22 -8.22v-63.56a8.22 8.22 0 0 1 8.22 -8.22z M132 50h6.74a8.22 8.22 0 0 1 8.22 8.22v63.56a8.22 8.22 0 0 1 -8.22 8.22h-6.74a8.22 8.22 0 0 1 -8.22 -8.22v-63.56a8.22 8.22 0 0 1 8.22 -8.22z" />
+            <path android:fillColor="#FFD400" android:strokeColor="#FFD400" android:strokeWidth="4.49" android:strokeLineJoin="round" android:pathData="M93.8544 77.251L117.0344 90L93.8544 102.749z" />
+            <path android:strokeColor="#FFD400" android:strokeWidth="5" android:fillColor="#00000000"
+                android:pathData="M240,90 m-40,0 a40,40 0 1,0 80,0 a40,40 0 1,0 -80,0 M240,50 c-22,24 -22,56 0,80 M240,50 c22,24 22,56 0,80 M200,90 H280 M206,70 H274 M206,110 H274" />
+        </vector>
+    </item>
+</layer-list>
