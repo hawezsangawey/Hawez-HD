@@ -20,7 +20,7 @@ import android.widget.TextView
 // mark, «نوێکردنەوەی Hawez HD» and the new version, then three steps in a row — download, install, done —
 // joined by lines. The step being done is yellow, one done is green with a tick, one that went wrong is red.
 // Under them, the line of how far the download is, the words under it, and the buttons. UpdateNotice makes
-// those three and says which step it is at (at).
+// those three and says which step it is at (at). In the blue look it all stands in a receiver's window.
 class UpdateSteps(private val a: Activity, private val big: Boolean, private val version: Int) {
     companion object {
         fun chosen(c: Context) =
@@ -99,8 +99,40 @@ class UpdateSteps(private val a: Activity, private val big: Boolean, private val
         col.addView(state, under(8))
         col.addView(buttons, under(16, minOf(wide, px(if (big) 460 else 320))))
         at(-1)
-        root.addView(col, FrameLayout.LayoutParams(wrap, wrap, Gravity.CENTER))
+        if (Looks.now(a).key == "blue") root.addView(receiver(root, col))
+        else root.addView(col, FrameLayout.LayoutParams(wrap, wrap, Gravity.CENTER))
         return root
+    }
+
+    // The blue look (Looks.kt): the same steps inside a receiver's «Software Update» window: navy, a blue
+    // title bar over a yellow line, and the keys at the bottom, over a darker screen.
+    private fun receiver(root: FrameLayout, col: LinearLayout): View {
+        root.setBackgroundColor(Color.parseColor("#F2040A1C"))
+        val win = LinearLayout(a)
+        win.orientation = LinearLayout.VERTICAL
+        win.layoutDirection = View.LAYOUT_DIRECTION_RTL
+        win.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.parseColor("#0E1E48"), Color.parseColor("#060E26"))).also {
+            it.cornerRadius = 16 * dp; it.setStroke(px(1), Color.parseColor("#5978AAFF"))
+        }
+        win.clipToOutline = true
+        val head = LinearLayout(a)
+        head.gravity = Gravity.CENTER_VERTICAL
+        head.setPadding(px(18), 0, px(18), 0)
+        head.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.parseColor("#2A5BD7"), Color.parseColor("#173A9A")))
+        head.addView(text("⬆ نوێکردنەوەی سیستەم", if (big) 18f else 16f, "#FFFFFF", true))
+        head.addView(View(a), LinearLayout.LayoutParams(0, 1, 1f))
+        head.addView(text("Software Update", 13f, "#D9FFFFFF").also { it.textDirection = View.TEXT_DIRECTION_LTR })
+        win.addView(head, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(46)))
+        win.addView(View(a).also { it.setBackgroundColor(Color.parseColor("#FFD400")) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(2)))
+        col.setPadding(px(28), px(18), px(28), px(20))
+        win.addView(col, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, wrap))
+        val foot = text("◀ ▶ هەڵبژاردن     ·     OK کردن     ·     BACK دواتر", 12f, "#8FA3CF")
+        foot.setPadding(0, px(7), 0, px(7))
+        foot.setBackgroundColor(Color.parseColor("#59000000"))
+        win.addView(foot, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, wrap))
+        val w = minOf(a.resources.displayMetrics.widthPixels - px(40), px(if (big) 640 else 380))
+        win.layoutParams = FrameLayout.LayoutParams(w, wrap, Gravity.CENTER)
+        return win
     }
 
     // Which step is being done: -1 none yet, 0 the download, 1 the installing, 2 all done. With "wrong" that
