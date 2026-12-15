@@ -2,67 +2,71 @@ package com.hawez.iptv
 
 import android.app.Activity
 import android.content.Context
-import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.Paint
-import android.graphics.RectF
-import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
+import android.graphics.Outline
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewOutlineProvider
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLEncoder
 import java.util.Calendar
 import java.util.TimeZone
 import org.json.JSONObject
+import com.hawez.iptv.ShoulderLook.GOLD
+import com.hawez.iptv.ShoulderLook.GREEN
+import com.hawez.iptv.ShoulderLook.text
 
-// «شانی ئاینی»: on the channels the panel chose (shoulder.js), while a channel fills the screen, its picture is made
-// smaller into the top right, and black and gold go round it as an L: on the left the prayer times of the
-// panel's city (the next one in gold, and under them a gold ring filling up to it), with the Hijri date; under the picture, the panel's
-// lines one after another (dhikr, verses, hadith…) with their kind above them, a line of all of them running
-// under that, and the clock with the day. At a prayer's time, for a minute, the line says it is the time of that call.
-// What the panel says is kept here, and asked for again every half hour.
+// «شانی ئاینی»: on the channels the panel chose (shoulder.js), the picture is made smaller into the top right, and
+// round it (ShoulderLook.kt): on the left, in a glass card, the prayer times of the panel's city with the Hijri date,
+// a gold crescent filling up to the next call, and the Telegram channel; under the picture, the panel's lines one
+// after another (dhikr, verses, hadith…) with their kind (it follows the line: «فەرموودە» for a hadith), and under
+// that the running line of the panel's notices («ئاگاداری») with the clock. At a prayer's time, for a minute, the line
+// says it is the time of that call. Only the picture is made smaller: the info bar keeps its size, over everything.
+// It stays while the channel list is open over the picture (OK), not only on the whole screen.
+// The panel's settings are asked for every half hour, its notices every ten minutes.
 object Shoulder {
-    private const val GOLD = 0xFFD4AF37.toInt()
-    private const val INK = 0xFF0A0A0A.toInt()
-    private const val PART = 0.78f
     private val NAMES = listOf("بەیانی", "خۆرهەڵاتن", "نیوەڕۆ", "عەسر", "ئێوارە", "خەوتنان")
     private val KINDS = mapOf("zikr" to "زیکر", "ayah" to "ئایەت", "hadith" to "فەرموودە", "dua" to "دوعا", "name" to "ناوەکانی خوا", "other" to "")
     private val h = Handler(Looper.getMainLooper())
     private var asked = 0L
+    private var notesAt = 0L
+    private var notes = ""
     private var view: FrameLayout? = null
-    private var box: View? = null
-    private var shown = false
+    private var box: ViewGroup? = null
+    private var boxBack: android.graphics.drawable.Drawable? = null
+    var shown = false
+        private set
     private var owner: Activity? = null
     private var line = 0
     private var lineAt = 0L
-    private var mainSp = 26f
+    private var said = ""
+    private var u = 1f
     private lateinit var rows: List<Pair<TextView, TextView>>
     private lateinit var date: TextView
+    private lateinit var moon: Crescent
     private lateinit var left: TextView
-    private lateinit var ring: Ring
-    private lateinit var ringNum: TextView
-    private lateinit var ringUnit: TextView
+    private lateinit var leftFor: TextView
+    private lateinit var tg: LinearLayout
+    private lateinit var tgName: TextView
     private lateinit var kind: TextView
     private lateinit var main: TextView
-    private lateinit var run: TextView
+    private lateinit var run: RunLine
     private lateinit var clock: TextView
-    private lateinit var today: TextView
-    private val DAYS = listOf("یەکشەممە", "دووشەممە", "سێشەممە", "چوارشەممە", "پێنجشەممە", "هەینی", "شەممە")
 
     private fun prefs(c: Context) = c.getSharedPreferences("kurdtv", Context.MODE_PRIVATE)
     private fun cfg(c: Context): JSONObject? = try { JSONObject(prefs(c).getString("sh_cfg", "") ?: "") } catch (_: Exception) { null }
 
-    // Whether this channel gets the shoulder now: the panel turned it on and chose it, and it fills the screen.
+    // Whether this channel gets the shoulder now: the panel turned it on and chose it, and the picture is the TV's
+    // (the whole screen, or under the channel list).
     private fun wanted(c: Context, ch: Channel?, full: Boolean): Boolean {
         val o = cfg(c) ?: return false
         if (!full || ch == null || isRadio(ch) || !o.optBoolean("on")) return false
@@ -101,165 +105,215 @@ object Shoulder {
         }.start()
     }
 
-    private fun text(a: Activity, sp: Float, color: Int, bold: Boolean = false): TextView {
-        val t = TextView(a)
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
-        t.setTextColor(color)
-        t.includeFontPadding = false
-        if (bold) t.typeface = Typeface.DEFAULT_BOLD
-        return t
+    // The panel's notices now, for the running line: their titles and words, one after another.
+    private fun askNotes(a: Activity) {
+        val now = SystemClock.elapsedRealtime()
+        if (notesAt != 0L && now - notesAt < 10 * 60_000L) return
+        notesAt = now
+        val api = a.getString(R.string.api_url).trimEnd('/')
+        val code = prefs(a).getString("code", "") ?: ""
+        val kind = Access.kind(a)
+        Thread {
+            try {
+                val c = URL("$api/notes?code=" + URLEncoder.encode(code, "UTF-8") + "&kind=" + kind).openConnection() as HttpURLConnection
+                c.connectTimeout = 10000
+                c.readTimeout = 10000
+                val got = try { readNotices(c.inputStream.bufferedReader().use { it.readText() }) } finally { c.disconnect() }
+                notes = got.filter { !it.pm }.map { listOf(it.title, it.text).filter { s -> s.isNotEmpty() }.joinToString(": ") }
+                    .filter { it.isNotEmpty() }.joinToString("   ◆   ")
+            } catch (_: Exception) { notesAt = 0L }
+        }.start()
     }
 
     private fun open(a: Activity) {
         if (shown) return
-        val vb = a.findViewById<View>(R.id.videoBox) ?: return
+        val vb = a.findViewById<FrameLayout>(R.id.videoBox) ?: return
         val parent = vb.parent as? ViewGroup ?: return
-        val dp = a.resources.displayMetrics.density
-        fun px(v: Float) = (v * dp).toInt()
-        val big = minOf(a.resources.displayMetrics.widthPixels, a.resources.displayMetrics.heightPixels) / dp >= 480
-        fun sz(tv: Float) = if (big) tv else tv * 0.7f
+        val sw = a.resources.displayMetrics.widthPixels.coerceAtLeast(1)
+        u = sw / 960f
+        fun px(v: Float) = (v * u).toInt()
+        fun sz(v: Float) = v * u
 
         val root = FrameLayout(a)
         root.isClickable = false
-        // The side: on the left, the whole height.
+        root.background = StarBack(px(60f))
+
+        // ---- the glass card on the left: the times, the crescent, Telegram
         val side = LinearLayout(a)
         side.orientation = LinearLayout.VERTICAL
         side.layoutDirection = View.LAYOUT_DIRECTION_RTL
-        side.background = GradientDrawable().also { it.setColor(INK); it.setStroke(0, 0) }
-        side.setPadding(px(12f), px(14f), px(12f), px(10f))
-        val title = text(a, sz(19f), Color.WHITE, true)
-        title.text = "🕌 کاتەکانی بانگ"
-        side.addView(title)
-        date = text(a, sz(13f), GOLD)
-        side.addView(date, LinearLayout.LayoutParams(-2, -2).also { it.topMargin = px(5f); it.bottomMargin = px(8f) })
+        side.background = ShoulderLook.glass(sz(20f), px(1.5f).coerceAtLeast(1))
+        side.setPadding(px(11f), px(11f), px(11f), px(11f))
+        val head = LinearLayout(a)
+        head.gravity = Gravity.CENTER_VERTICAL
+        head.addView(text(a, sz(20f), GOLD).also { it.text = "☪" })
+        head.addView(text(a, sz(17f), Color.WHITE).also { it.text = "کاتەکانی بانگ" }, LinearLayout.LayoutParams(-2, -2).also { it.marginStart = px(8f) })
+        side.addView(head)
+        date = text(a, sz(12f), GOLD)
+        side.addView(date, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = px(3f); it.bottomMargin = px(6f) })
         rows = NAMES.map { n ->
             val r = LinearLayout(a)
             r.layoutDirection = View.LAYOUT_DIRECTION_RTL
-            r.setPadding(px(8f), px(6f), px(8f), px(6f))
-            val name = text(a, sz(16f), Color.WHITE)
+            r.gravity = Gravity.CENTER_VERTICAL
+            r.setPadding(px(11f), px(6f), px(11f), px(6f))
+            val name = text(a, sz(15f), Color.WHITE)
             name.text = n
-            val time = text(a, sz(16f), Color.WHITE, true)
+            val time = text(a, sz(15f), Color.WHITE, true)
             r.addView(name, LinearLayout.LayoutParams(0, -2, 1f))
             r.addView(time)
             side.addView(r, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = px(2f) })
             Pair(name, time)
         }
-        // The space under the times: a ring that fills in gold from one call to the next, the time left inside it.
-        val holder = FrameLayout(a)
-        ring = Ring(a, px(150f))
-        holder.addView(ring, FrameLayout.LayoutParams(-1, -1))
-        val inner = LinearLayout(a)
-        inner.orientation = LinearLayout.VERTICAL
-        inner.gravity = Gravity.CENTER
-        ringNum = text(a, sz(30f), Color.WHITE, true)
-        ringUnit = text(a, sz(13f), GOLD)
-        inner.addView(ringNum)
-        inner.addView(ringUnit)
-        holder.addView(inner, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
-        side.addView(holder, LinearLayout.LayoutParams(-1, 0, 1f).also { it.topMargin = px(10f) })
-        left = text(a, sz(14f), GOLD)
-        left.gravity = Gravity.CENTER
-        side.addView(left, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = px(6f); it.bottomMargin = px(6f) })
-        val edge = View(a)
-        edge.setBackgroundColor(GOLD)
+        val ring = FrameLayout(a)
+        moon = Crescent(a)
+        ring.addView(moon, FrameLayout.LayoutParams(-1, -1))
+        val mid = LinearLayout(a)
+        mid.orientation = LinearLayout.VERTICAL
+        mid.gravity = Gravity.CENTER_HORIZONTAL
+        left = text(a, sz(27f), Color.WHITE, true)
+        leftFor = text(a, sz(12f), GOLD)
+        mid.addView(left)
+        mid.addView(leftFor, LinearLayout.LayoutParams(-2, -2).also { it.topMargin = px(3f) })
+        ring.addView(mid, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
+        ring.addView(text(a, sz(15f), 0xFFF2D27A.toInt()).also { it.text = "☪" }, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER_HORIZONTAL or Gravity.BOTTOM))
+        side.addView(ring, LinearLayout.LayoutParams(-1, 0, 1f).also { it.topMargin = px(6f) })
+        tg = LinearLayout(a)
+        tg.layoutDirection = View.LAYOUT_DIRECTION_LTR
+        tg.gravity = Gravity.CENTER
+        tg.background = ShoulderLook.round(0x242AABEE, sz(12f), 0x732AABEE, px(1f).coerceAtLeast(1))
+        tg.setPadding(px(10f), px(6f), px(10f), px(6f))
+        tg.addView(TgMark(a), LinearLayout.LayoutParams(px(18f), px(18f)))
+        tgName = text(a, sz(14f), 0xFFE8F1EC.toInt(), true)
+        tg.addView(tgName, LinearLayout.LayoutParams(-2, -2).also { it.marginStart = px(7f) })
+        side.addView(tg, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = px(8f) })
 
-        // Under the picture: the kind, the line, and under them the running line and the clock.
-        val foot = LinearLayout(a)
-        foot.orientation = LinearLayout.VERTICAL
-        foot.setBackgroundColor(INK)
-        val top = View(a)
-        top.setBackgroundColor(GOLD)
-        foot.addView(top, LinearLayout.LayoutParams(-1, px(2f)))
-        val words = LinearLayout(a)
-        words.orientation = LinearLayout.VERTICAL
-        words.layoutDirection = View.LAYOUT_DIRECTION_RTL
-        words.gravity = Gravity.CENTER_VERTICAL
-        words.setPadding(px(16f), px(4f), px(16f), px(4f))
-        kind = text(a, sz(13f), GOLD, true)
-        mainSp = sz(26f)
-        main = text(a, mainSp, Color.WHITE, true)
-        main.maxLines = 1
-        main.ellipsize = TextUtils.TruncateAt.END
-        words.addView(kind)
-        words.addView(main, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = px(3f) })
-        foot.addView(words, LinearLayout.LayoutParams(-1, 0, 1f))
+        // ---- under the picture: the card of the line, and the running line of notices
+        val cg = LinearLayout(a)
+        cg.layoutDirection = View.LAYOUT_DIRECTION_RTL
+        cg.gravity = Gravity.CENTER_VERTICAL
+        cg.background = ShoulderLook.card(sz(16f), px(1f).coerceAtLeast(1))
+        cg.setPadding(px(16f), 0, px(16f), 0)
+        kind = text(a, sz(13f), GREEN)
+        kind.background = ShoulderLook.goldBar(sz(12f))
+        kind.setPadding(px(12f), px(3f), px(12f), px(3f))
+        main = text(a, sz(28f), Color.WHITE, true)
+        cg.addView(kind, LinearLayout.LayoutParams(-2, -2))
+        cg.addView(main, LinearLayout.LayoutParams(0, -2, 1f).also { it.marginStart = px(12f) })
+
         val bar = LinearLayout(a)
-        bar.setBackgroundColor(0xFF141414.toInt())
-        bar.gravity = Gravity.CENTER_VERTICAL
-        run = text(a, sz(17f), 0xFFF1E6C4.toInt())
-        run.isSingleLine = true
-        run.ellipsize = TextUtils.TruncateAt.MARQUEE
-        run.marqueeRepeatLimit = -1
-        run.setHorizontallyScrolling(true)
-        run.setPadding(px(12f), 0, px(12f), 0)
-        // The clock, with the day under it, in gold.
-        val time = LinearLayout(a)
-        time.orientation = LinearLayout.VERTICAL
-        time.gravity = Gravity.CENTER
-        time.setBackgroundColor(GOLD)
-        time.setPadding(px(16f), 0, px(16f), 0)
-        clock = text(a, sz(22f), INK, true)
-        today = text(a, sz(11f), INK)
-        time.addView(clock)
-        time.addView(today)
-        bar.addView(run, LinearLayout.LayoutParams(0, -1, 1f))
-        bar.addView(time, LinearLayout.LayoutParams(-2, -1))
-        foot.addView(bar, LinearLayout.LayoutParams(-1, 0, 0.8f))
+        bar.layoutDirection = View.LAYOUT_DIRECTION_RTL
+        bar.background = ShoulderLook.round(ShoulderLook.DEEP, sz(12f), 0x73C9A44C, px(1f).coerceAtLeast(1))
+        bar.clipToOutline = true
+        bar.outlineProvider = object : ViewOutlineProvider() {
+            override fun getOutline(v: View, o: Outline) { o.setRoundRect(0, 0, v.width, v.height, sz(12f)) }
+        }
+        val tag = text(a, sz(15f), GREEN)
+        tag.text = "📢 ئاگاداری"
+        tag.gravity = Gravity.CENTER
+        tag.background = ShoulderLook.goldBar(0f)
+        tag.setPadding(px(14f), 0, px(14f), 0)
+        run = RunLine(a, 70 * u)
+        run.words.setTextSize(TypedValue.COMPLEX_UNIT_PX, sz(16f))
+        run.words.setTextColor(ShoulderLook.CREAM)
+        clock = text(a, sz(17f), GOLD, true)
+        clock.gravity = Gravity.CENTER
+        clock.setPadding(px(14f), 0, px(14f), 0)
+        bar.addView(tag, LinearLayout.LayoutParams(-2, -1))
+        bar.addView(run, LinearLayout.LayoutParams(0, -1, 1f).also { it.marginStart = px(12f); it.marginEnd = px(12f) })
+        bar.addView(clock, LinearLayout.LayoutParams(-2, -1))
 
         root.addView(side)
-        root.addView(edge)
-        root.addView(foot)
-        // The parts are measured by the screen, so the picture's corner and theirs meet.
-        root.addOnLayoutChangeListener { _, l, t, r, b, _, _, _, _ ->
-            val w = r - l
-            val hh = b - t
-            val sw = (w * (1 - PART)).toInt()
-            val fh = (hh * (1 - PART)).toInt()
-            set(side, 0, 0, sw - px(2f), hh)
-            set(edge, sw - px(2f), 0, px(2f), hh)
-            set(foot, sw, hh - fh, w - sw, fh)
-        }
-        parent.addView(root, parent.indexOfChild(vb) + 1, FrameLayout.LayoutParams(-1, -1))
+        root.addView(cg)
+        root.addView(bar)
+        // Placed by the screen's size, 2% inside its edges.
+        root.addOnLayoutChangeListener { _, l, t, r, b, _, _, _, _ -> lay(vb, side, cg, bar, r - l, b - t) }
+        // Behind the picture's box, which is made see-through: the info bar in it stays over everything.
+        parent.addView(root, parent.indexOfChild(vb), FrameLayout.LayoutParams(-1, -1))
+        boxBack = vb.background
+        vb.background = null
         view = root
         box = vb
-        vb.pivotX = vb.width.toFloat()
-        vb.pivotY = 0f
-        vb.post { vb.pivotX = vb.width.toFloat(); vb.pivotY = 0f }
-        vb.scaleX = PART
-        vb.scaleY = PART
         shown = true
         owner = a
         line = 0
         lineAt = 0L
-        Fonts.watch(root)
+        said = ""
+        for (t in listOf(date, leftFor, kind, tag) + rows.map { it.first }) Fonts.watch(t)
+        for (v in listOf(head)) Fonts.watch(v)
+        askNotes(a)
         tick(a)
     }
 
-    private fun set(v: View, x: Int, y: Int, w: Int, hh: Int) {
-        val lp = v.layoutParams as? FrameLayout.LayoutParams ?: FrameLayout.LayoutParams(w, hh)
-        if (lp.width == w && lp.height == hh && lp.leftMargin == x && lp.topMargin == y) return
-        lp.width = w
-        lp.height = hh
-        lp.leftMargin = x
-        lp.topMargin = y
-        lp.gravity = Gravity.TOP or Gravity.LEFT
-        v.post { v.layoutParams = lp }
+    // In units of 960 × 540, inside a box of 96% in the middle.
+    private fun lay(vb: ViewGroup, side: View, cg: View, bar: View, w: Int, hh: Int) {
+        if (w <= 0 || hh <= 0) return
+        val ux = w * 0.96f / 960f
+        val uy = hh * 0.96f / 540f
+        val ix = w * 0.02f
+        val iy = hh * 0.02f
+        fun x(v: Float) = (ix + v * ux).toInt()
+        fun y(v: Float) = (iy + v * uy).toInt()
+        ShoulderLook.place(side, x(10f), y(10f), (196 * ux).toInt(), (520 * uy).toInt())
+        ShoulderLook.place(cg, x(216f), y(431f), (734 * ux).toInt(), (55 * uy).toInt())
+        ShoulderLook.place(bar, x(216f), y(494f), (734 * ux).toInt(), (36 * uy).toInt())
+        // The picture: every part of its box but the info bar, smaller.
+        val tw = 734 * ux
+        val th = 415 * uy
+        val s = minOf(tw / w, th / hh)
+        val tx = x(216f) + (tw - w * s) / 2
+        val ty = y(10f).toFloat()
+        for (i in 0 until vb.childCount) {
+            val c = vb.getChildAt(i)
+            if (c.id == R.id.infoBar) continue
+            c.pivotX = 0f
+            c.pivotY = 0f
+            c.scaleX = s
+            c.scaleY = s
+            c.translationX = tx + s * c.left - c.left
+            c.translationY = ty + s * c.top - c.top
+        }
     }
 
     fun close() {
         h.removeCallbacksAndMessages(null)
         if (!shown) return
         shown = false
+        if (::run.isInitialized) run.stop()
         view?.let { (it.parent as? ViewGroup)?.removeView(it) }
         view = null
         owner = null
-        box?.let { it.scaleX = 1f; it.scaleY = 1f }
+        box?.let { vb ->
+            for (i in 0 until vb.childCount) vb.getChildAt(i).let { it.scaleX = 1f; it.scaleY = 1f; it.translationX = 0f; it.translationY = 0f }
+            vb.background = boxBack
+        }
         box = null
     }
 
-    private fun hm(x: Double): String {
-        val m = Math.round(((x % 24) + 24) % 24 * 60).toInt() % (24 * 60)
-        return String.format(java.util.Locale.US, "%02d:%02d", m / 60, m % 60)
+    // A new line in the card: the old one goes up and away, the new one comes up from under it.
+    private fun show(k: String, x: String) {
+        if (said == k + "\n" + x) return
+        val first = said.isEmpty()
+        said = k + "\n" + x
+        val put = {
+            kind.text = k
+            kind.visibility = if (k.isEmpty()) View.GONE else View.VISIBLE
+            main.text = x
+            main.typeface = if (ShoulderLook.marked(x)) ShoulderLook.arabic(main.context) else android.graphics.Typeface.DEFAULT_BOLD
+            if (!ShoulderLook.marked(x)) Fonts.fit(main)
+            // A long line is made smaller so that it stays on one line.
+            var px = 28 * u
+            main.setTextSize(TypedValue.COMPLEX_UNIT_PX, px)
+            val room = (main.parent as View).width - kind.width - 40 * u
+            while (room > 0 && px > 14 * u && main.paint.measureText(x) > room) { px -= u; main.setTextSize(TypedValue.COMPLEX_UNIT_PX, px) }
+        }
+        if (first) { put(); main.post { if (shown) put() }; return }
+        val d = 18 * u
+        for (v in listOf(kind, main)) v.animate().cancel()
+        main.animate().translationY(-d).alpha(0f).setDuration(220).withEndAction {
+            put()
+            for (v in listOf(kind, main)) { v.translationY = d; v.alpha = 0f; v.animate().translationY(0f).alpha(1f).setDuration(320).start() }
+        }.start()
+        kind.animate().alpha(0f).setDuration(220).start()
     }
 
     // Every second: the clock, the times and how long to the next, the line, and the call at its time.
@@ -278,38 +332,41 @@ object Shoulder {
         val calls = listOf(0, 2, 3, 4, 5)
         val next = calls.firstOrNull { t[it] > nowH } ?: 0
         val until = if (t[next] > nowH) t[next] - nowH else t[0] + 24 - nowH
-        val dp = a.resources.displayMetrics.density
         for ((i, r) in rows.withIndex()) {
-            r.second.text = hm(t[i])
+            r.second.text = ShoulderLook.hm(t[i])
             val on = i == next
-            r.first.parent.let { p -> (p as View).background = if (on) GradientDrawable().also { it.setColor(GOLD); it.cornerRadius = 8 * dp } else null }
-            val c = if (on) INK else if (i == 1) 0x99FFFFFF.toInt() else Color.WHITE
+            val row = r.first.parent as View
+            if (on && row.tag != true) { row.background = ShoulderLook.goldBar(11 * u); row.elevation = 4 * u }
+            if (!on && row.tag == true) { row.background = null; row.elevation = 0f }
+            row.tag = on
+            val c = if (on) GREEN else Color.WHITE
             r.first.setTextColor(c)
             r.second.setTextColor(c)
+            row.alpha = if (i == 1 && !on) 0.5f else 1f
         }
         val mins = Math.ceil(until * 60).toInt()
-        ringNum.text = if (mins >= 60) kurdishDigits("${mins / 60}:${String.format(java.util.Locale.US, "%02d", mins % 60)}") else kurdishDigits(mins.toString())
-        ringUnit.text = if (mins >= 60) "کاتژمێر" else "خولەک"
-        left.text = "بۆ بانگی " + NAMES[next]
-        // How much of the way from the last call (yesterday's isha before fajr) to the next is gone.
+        left.text = String.format(java.util.Locale.US, "%02d:%02d", mins / 60, mins % 60)
+        leftFor.text = "بۆ بانگی " + NAMES[next]
+        // How much of the way from the last call to the next is gone.
         val prev = calls.lastOrNull { t[it] <= nowH }?.let { t[it] } ?: (t[5] - 24)
         val span = (nowH + until) - prev
-        ring.set(if (span > 0) ((nowH - prev) / span).toFloat() else 0f)
+        moon.set(if (span > 0) ((nowH - prev) / span).toFloat() else 0f)
         val day = Calendar.getInstance()
         day.add(Calendar.DAY_OF_MONTH, o.optInt("hijri"))
         val hj = Pray.hijri(day.get(Calendar.YEAR), day.get(Calendar.MONTH) + 1, day.get(Calendar.DAY_OF_MONTH))
         date.text = (city?.optString("name") ?: "") + " · " + kurdishDigits(hj[2].toString()) + " " + Pray.MONTHS[(hj[1] - 1).coerceIn(0, 11)] + " " + kurdishDigits(hj[0].toString())
         clock.text = String.format(java.util.Locale.US, "%02d:%02d", cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE))
-        today.text = DAYS[cal.get(Calendar.DAY_OF_WEEK) - 1] + " " + kurdishDigits("${cal.get(Calendar.DAY_OF_MONTH)}/${cal.get(Calendar.MONTH) + 1}")
+        // The Telegram channel of the panel's settings ("" takes it away).
+        val name = o.optString("tg", "hawezhd").trim().removePrefix("@")
+        tg.visibility = if (name.isEmpty()) View.GONE else View.VISIBLE
+        tgName.text = "@$name"
 
         val items = o.optJSONArray("items")
         val n = items?.length() ?: 0
         // A call that came less than a minute ago.
         val call = calls.firstOrNull { nowH >= t[it] && nowH - t[it] < 1 / 60.0 }
         if (o.optBoolean("adhan", true) && call != null) {
-            kind.text = "🕌 بانگ"
-            main.setTextSize(TypedValue.COMPLEX_UNIT_SP, mainSp)
-            main.text = "اللَّهُ أَكْبَرُ · ئێستا کاتی بانگی " + NAMES[call] + "ە"
+            show("🕌 بانگ", "اللَّهُ أَكْبَرُ · ئێستا کاتی بانگی " + NAMES[call] + "ە")
             // After the minute, the lines come back at once.
             lineAt = 0L
         } else if (n > 0) {
@@ -318,53 +375,20 @@ object Shoulder {
                 if (lineAt != 0L) line = (line + 1) % n
                 lineAt = now
                 val it = items!!.optJSONObject(line % n)
+                // The kind follows the line: «زیکر», «ئایەت», «فەرموودە»… as the panel set it, with its source.
                 val k = KINDS[it?.optString("k")] ?: ""
                 val s = it?.optString("s") ?: ""
-                kind.text = listOf(k, s).filter { x -> x.isNotEmpty() }.joinToString(" · ")
-                main.text = it?.optString("x") ?: ""
-                // A long line is made smaller so it stays on one line under the picture.
-                main.setTextSize(TypedValue.COMPLEX_UNIT_SP, if (main.text.length > 45) mainSp * 0.75f else mainSp)
+                show(listOf(k, s).filter { x -> x.isNotEmpty() }.joinToString(" · "), it?.optString("x") ?: "")
             }
-        } else {
-            kind.text = ""
-            main.text = ""
+        } else show("", "")
+        // The running line: the panel's notices; with none, all the lines one after another.
+        askNotes(a)
+        val all = if (notes.isNotEmpty()) notes else (0 until n).joinToString("   ✦   ") { items!!.optJSONObject(it)?.optString("x") ?: "" }
+        if (run.words.text.toString() != all) {
+            run.words.typeface = if (ShoulderLook.marked(all)) ShoulderLook.arabic(a) else android.graphics.Typeface.DEFAULT
+            run.say(all)
+            if (!ShoulderLook.marked(all)) Fonts.fit(run.words)
         }
-        if (n > 0 && run.tag != n) {
-            run.tag = n
-            run.text = (0 until n).joinToString("   ✦   ") { items!!.optJSONObject(it)?.optString("x") ?: "" }
-            run.isSelected = true
-        }
-        for (v in listOf(date, left, ringUnit, kind, main, today)) Fonts.fit(v)
         h.postDelayed({ tick(a) }, 1000)
-    }
-
-    // A gold ring on a dark one, as big as its place lets it be (no more than most).
-    private class Ring(c: Context, private val most: Int) : View(c) {
-        private var part = 0f
-        private val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val box = RectF()
-
-        fun set(f: Float) {
-            val v = f.coerceIn(0f, 1f)
-            if (Math.abs(v - part) < 0.001f) return
-            part = v
-            invalidate()
-        }
-
-        override fun onDraw(cv: Canvas) {
-            val s = minOf(width, height, most).toFloat()
-            if (s <= 0f) return
-            val st = s * 0.07f
-            val l = (width - s) / 2 + st / 2
-            val t = (height - s) / 2 + st / 2
-            box.set(l, t, l + s - st, t + s - st)
-            p.style = Paint.Style.STROKE
-            p.strokeWidth = st
-            p.strokeCap = Paint.Cap.ROUND
-            p.color = 0xFF2A2A2A.toInt()
-            cv.drawArc(box, 0f, 360f, false, p)
-            p.color = GOLD
-            if (part > 0f) cv.drawArc(box, -90f, 360f * part, false, p)
-        }
     }
 }
