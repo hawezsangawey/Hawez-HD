@@ -56,6 +56,15 @@ object HomeKids {
     fun on(c: Context) = prefs(c).getBoolean("home_kids", false)
     private fun apps(c: Context): Set<String> = prefs(c).getStringSet("kids_apps", null)?.toSet() ?: emptySet()
 
+    // The children's channels: those the parents chose (⚙ کەناڵەکان), or, until they choose, those whose name or
+    // category says they are for children.
+    private fun channels(c: Context, all: List<Channel>): List<Channel> {
+        val tv = all.filter { !it.radio }
+        val chosen = prefs(c).getStringSet("kids_channels", null) ?: return tv.filter { ch -> WORDS.any { ch.group.contains(it, true) || ch.name.contains(it, true) } }
+        return tv.filter { it.url in chosen }
+    }
+    private fun read(a: HomeActivity) = try { M3u.parse(File(a.filesDir, "playlist.m3u").readText(), a.getString(R.string.other_group)) } catch (_: Exception) { emptyList() }
+
     fun enter(a: HomeActivity) {
         val p = prefs(a)
         val kid = Profiles.all(a).firstOrNull { it.kids }
@@ -123,10 +132,15 @@ object HomeKids {
         names.addView(word("دۆخی منداڵان", 24f, Color.WHITE, true))
         names.addView(word("تەنها کەناڵ و ئەپە ڕێگەپێدراوەکان", 13f, 0xCCFFFFFF.toInt()))
         head.addView(names, LinearLayout.LayoutParams(0, -2, 1f).also { it.marginStart = px(16f) })
+        val again = { d.dismiss(); show(a) }
+        val chs = word("⚙ کەناڵەکان", 14f)
+        chs.setPadding(px(14f), px(8f), px(14f), px(8f))
+        tile(chs, listOf(chs)) { parents(a) { chooseChannels(a, again) } }
+        head.addView(chs)
         val set = word("⚙ ئەپەکان", 14f)
         set.setPadding(px(14f), px(8f), px(14f), px(8f))
-        tile(set, listOf(set)) { parents(a) { choose(a) { d.dismiss(); show(a) } } }
-        head.addView(set)
+        tile(set, listOf(set)) { parents(a) { choose(a, again) } }
+        head.addView(set, LinearLayout.LayoutParams(-2, -2).also { it.marginStart = px(8f) })
         val out = word("🔒 دەرچوون", 14f)
         out.setPadding(px(14f), px(8f), px(14f), px(8f))
         tile(out, listOf(out)) { parents(a) { leave(a, d) } }
@@ -142,8 +156,7 @@ object HomeKids {
         root.addView(chScroll, LinearLayout.LayoutParams(-1, px(110f)))
         var first: View? = null
         Thread {
-            val all = try { M3u.parse(File(a.filesDir, "playlist.m3u").readText(), a.getString(R.string.other_group)) } catch (_: Exception) { emptyList() }
-            val kids = all.filter { c -> !c.radio && WORDS.any { c.group.contains(it, true) || c.name.contains(it, true) } }.take(20)
+            val kids = channels(a, read(a)).take(40)
             a.runOnUiThread {
                 if (kids.isEmpty()) chRow.addView(word("هیچ کەناڵێکی منداڵان نییە", 14f, 0xAAFFFFFF.toInt()))
                 for (c in kids) {
@@ -168,7 +181,7 @@ object HomeKids {
         val apRow = LinearLayout(a)
         val allowed = apps(a)
         val pm = a.packageManager
-        val list = HomeApps.list(a).filter { it.activityInfo.packageName in allowed }
+        val list = HomeApps.list(a, true).filter { it.activityInfo.packageName in allowed }
         if (list.isEmpty()) apRow.addView(word("هێشتا ئەپێک ڕێگەپێنەدراوە (⚙ ئەپەکان)", 13f, 0xAAFFFFFF.toInt()))
         for (r in list.take(6)) {
             val t = LinearLayout(a)
@@ -191,10 +204,30 @@ object HomeKids {
         open = d
     }
 
-    // The parents choose which apps the children may open: OK puts a ✓ on or off.
+    // The parents choose which channels are the children's: OK puts a ✓ on or off; all the TV channels of the list.
+    private fun chooseChannels(a: HomeActivity, done: () -> Unit) {
+        Thread {
+            val all = read(a).filter { !it.radio }.distinctBy { it.url }
+            val now = channels(a, all).map { it.url }.toMutableSet()
+            a.runOnUiThread {
+                if (all.isEmpty()) { Toastish.say(a, "هێشتا لیستی کەناڵ نییە"); return@runOnUiThread }
+                android.app.AlertDialog.Builder(a)
+                    .setTitle("کەناڵەکانی منداڵان · ${now.size}")
+                    .setMultiChoiceItems(all.map { it.name }.toTypedArray(), all.map { it.url in now }.toBooleanArray()) { _, i, yes ->
+                        if (yes) now.add(all[i].url) else now.remove(all[i].url)
+                    }
+                    .setPositiveButton("پاشەکەوت") { _, _ -> prefs(a).edit().putStringSet("kids_channels", now).apply(); done() }
+                    .setNeutralButton("خۆکار") { _, _ -> prefs(a).edit().remove("kids_channels").apply(); done() }
+                    .setNegativeButton("گەڕانەوە", null)
+                    .show()
+            }
+        }.start()
+    }
+
+    // The parents choose which apps the children may open, hidden ones of the home screen too: OK puts a ✓ on or off.
     private fun choose(a: HomeActivity, done: () -> Unit) {
         val pm = a.packageManager
-        val apps = HomeApps.list(a)
+        val apps = HomeApps.list(a, true)
         val chosen = apps(a).toMutableSet()
         val names = apps.map { it.loadLabel(pm).toString() }.toTypedArray()
         android.app.AlertDialog.Builder(a)
