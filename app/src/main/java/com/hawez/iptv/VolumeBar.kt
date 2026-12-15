@@ -28,7 +28,8 @@ import android.widget.TextView
 fun volumePercent(now: Int, max: Int): Int = if (max <= 0) 0 else (now * 100 / max).coerceIn(0, 100)
 
 // The sound of the device, changed with Left and Right of the remote while a channel fills the screen.
-// It shows as a slim line at the top of the picture (style V4): a speaker, the line and the number.
+// It shows as a slim line at the top of the picture (style V4): a speaker, the line and the number;
+// in the blue look as a receiver's tall bar on the left.
 // It goes away by itself two seconds after the last press.
 class VolumeBar(private val a: Activity) {
     private val dp = a.resources.displayMetrics.density
@@ -39,7 +40,14 @@ class VolumeBar(private val a: Activity) {
     private val line = Line()
     private val number = TextView(a)
     private val note = TextView(a)
-    private val hide = Runnable { box.animate().alpha(0f).setDuration(250).withEndAction { box.visibility = View.GONE }.start() }
+    // In the blue look, the receiver's own: a tall bar on the left, twenty pieces filling from below in pink to
+    // blue, the speaker above and the number in yellow under it.
+    private val rbox = LinearLayout(a)
+    private val rspeaker = Speaker()
+    private val pieces = ArrayList<View>()
+    private val rnumber = TextView(a)
+    private var cur: View = box
+    private val hide = Runnable { val v = cur; v.animate().alpha(0f).setDuration(250).withEndAction { v.visibility = View.GONE }.start() }
 
     private fun px(v: Float) = (v * dp).toInt()
 
@@ -72,7 +80,27 @@ class VolumeBar(private val a: Activity) {
         note.visibility = View.GONE
         box.addView(note, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).also { it.marginStart = px(12f) })
         box.visibility = View.GONE
+        rbox.orientation = LinearLayout.VERTICAL
+        rbox.gravity = Gravity.CENTER_HORIZONTAL
+        rbox.setPadding(px(10f), px(12f), px(10f), px(10f))
+        rbox.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.parseColor("#EB0E1E48"), Color.parseColor("#F2060E26"))).also {
+            it.cornerRadius = 22 * dp; it.setStroke(px(1f), Color.parseColor("#5978AAFF"))
+        }
+        rbox.addView(ImageView(a).also { it.setImageDrawable(rspeaker) }, LinearLayout.LayoutParams(px(24f), px(24f)))
+        for (i in 0 until 20) {
+            val v = View(a)
+            pieces.add(v)
+            rbox.addView(v, LinearLayout.LayoutParams(px(if (big) 36f else 28f), px(if (big) 8f else 6f)).also { it.topMargin = px(if (i == 0) 10f else 3f) })
+        }
+        rnumber.setTextColor(Color.parseColor("#FFD400"))
+        rnumber.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+        rnumber.typeface = Typeface.DEFAULT_BOLD
+        rnumber.gravity = Gravity.CENTER
+        rbox.addView(rnumber, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).also { it.topMargin = px(8f) })
+        rbox.visibility = View.GONE
         val root = a.findViewById<FrameLayout>(android.R.id.content)
+        root.addView(rbox, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+            Gravity.START or Gravity.CENTER_VERTICAL).also { it.marginStart = px(if (big) 30f else 14f) })
         root.addView(box, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
             Gravity.TOP or Gravity.CENTER_HORIZONTAL).also { it.topMargin = px(if (big) 26f else 16f) })
     }
@@ -91,26 +119,43 @@ class VolumeBar(private val a: Activity) {
     }
 
     private fun show(p: Int, fixed: Boolean) {
+        val recv = Looks.now(a).key == "blue" && !fixed
         line.part = p / 100f
         speaker.off = p == 0
         number.text = p.toString()
         number.setTextColor(Color.parseColor(if (p == 0) "#FF6FAE" else "#FFFFFF"))
         note.visibility = if (fixed) View.VISIBLE else View.GONE
-        box.removeCallbacks(hide)
-        box.animate().cancel()
-        if (box.visibility != View.VISIBLE) {
-            box.alpha = 0f
-            box.visibility = View.VISIBLE
+        if (recv) {
+            rspeaker.off = p == 0
+            rnumber.text = p.toString()
+            val lit = (p + 4) / 5
+            for ((i, v) in pieces.withIndex()) {
+                val on = 19 - i < lit
+                v.background = if (on) GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                    intArrayOf(Color.parseColor("#FF2E93"), Color.parseColor("#19D3FF"))).also { it.cornerRadius = 3 * dp }
+                else GradientDrawable().also { it.setColor(0x26FFFFFF); it.cornerRadius = 3 * dp }
+            }
         }
-        box.bringToFront()
-        box.animate().alpha(1f).setDuration(150).start()
-        box.postDelayed(hide, 2000)
+        val v = if (recv) rbox else box
+        if (cur !== v) { cur.removeCallbacks(hide); cur.visibility = View.GONE }
+        cur = v
+        v.removeCallbacks(hide)
+        v.animate().cancel()
+        if (v.visibility != View.VISIBLE) {
+            v.alpha = 0f
+            v.visibility = View.VISIBLE
+        }
+        v.bringToFront()
+        v.animate().alpha(1f).setDuration(150).start()
+        v.postDelayed(hide, 2000)
     }
 
     fun hideNow() {
-        box.removeCallbacks(hide)
-        box.animate().cancel()
-        box.visibility = View.GONE
+        for (v in listOf(box, rbox)) {
+            v.removeCallbacks(hide)
+            v.animate().cancel()
+            v.visibility = View.GONE
+        }
     }
 
     // The line: a pale track, filled from the left in cyan turning yellow.
