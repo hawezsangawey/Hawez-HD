@@ -16,15 +16,13 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 
-// «دامەزراندنی یەکەمجار»: shown once to everyone, those who download the app and those who had it before the
-// update. Four steps in the look of a receiver: the language, the city, whether the remote has the four colour
-// keys, and the look (the new blue or the old one). All is kept on the TV; nothing is asked of the server.
+// «دامەزراندنی یەکەمجار»: once for everyone, new and old. Language, city, colour keys, look. Kept on the TV only.
 object Setup {
     private const val DONE = "setup_v1"
 
-    // True while the steps are on the screen: MainActivity leaves the keys to them meanwhile.
-    var open = false
-        private set
+    // While open, MainActivity leaves the keys to the steps. Tied to its screen: one closed or turned frees the keys.
+    private var host: java.lang.ref.WeakReference<Activity>? = null
+    val open: Boolean get() = host?.get()?.let { !it.isFinishing && !it.isDestroyed } == true
 
     private var after: (() -> Unit)? = null
 
@@ -49,10 +47,15 @@ object Setup {
         Triple("هەڵەبجە", "حلبجة", "Halabja") to (35.18 to 45.99), Triple("زاخۆ", "زاخو", "Zakho") to (37.14 to 42.68),
         Triple("ڕانیە", "رانية", "Ranya") to (36.25 to 44.88))
 
+    // Comes once the opening screen has gone (Splash.kt); the app loads behind meanwhile.
     fun show(a: Activity) {
         if (done(a) || open) return
         val root = a.findViewById<ViewGroup?>(android.R.id.content) ?: return
-        open = true
+        host = java.lang.ref.WeakReference(a)
+        root.postDelayed({ if (open) build(a, root) }, 1900)
+    }
+
+    private fun build(a: Activity, root: ViewGroup) {
         val startLang = Lang.code(a)
         val dp = a.resources.displayMetrics.density
         fun px(v: Float) = (v * dp).toInt()
@@ -86,7 +89,7 @@ object Setup {
         var keep: View? = null
         lateinit var draw: () -> Unit
 
-        // A choice: yellow with dark words when the remote is on it, a soft glass otherwise.
+        // A choice: yellow with dark words under the remote.
         fun choice(body: View, words: List<TextView>, on: Boolean, pick: () -> Unit): LinearLayout {
             val c = LinearLayout(a)
             c.orientation = LinearLayout.VERTICAL
@@ -111,7 +114,7 @@ object Setup {
             return c
         }
 
-        // A small picture of the channel list and its card in a look, to see before choosing it.
+        // A small picture of a look.
         fun preview(s: Skin): View {
             val f = FrameLayout(a)
             f.background = GradientDrawable(GradientDrawable.Orientation.TL_BR, s.screen).also { it.cornerRadius = 10 * dp }
@@ -143,7 +146,7 @@ object Setup {
 
         fun finish() {
             prefs(a).edit().putBoolean(DONE, true).commit()
-            open = false
+            host = null
             cover.animate().alpha(0f).setDuration(350).withEndAction {
                 root.removeView(cover)
                 if (Lang.code(a) != startLang) a.recreate()
@@ -160,7 +163,6 @@ object Setup {
             box.removeAllViews()
             keep = null
             val p = prefs(a)
-            // The top: the app's mark, the name of the steps and which one this is.
             val top = LinearLayout(a)
             top.gravity = Gravity.CENTER_VERTICAL
             val mark = ImageView(a)
@@ -194,7 +196,6 @@ object Setup {
             }
             box.addView(row, LinearLayout.LayoutParams(-1, -2).also { it.setMargins(px(20f), px(16f), px(20f), 0) })
 
-            // The window of the step: a blue title bar with a yellow line under it, the choices below.
             val win = LinearLayout(a)
             win.orientation = LinearLayout.VERTICAL
             win.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
@@ -317,6 +318,10 @@ object Setup {
         }
         draw()
 
+        // Nothing put on the screen meanwhile (a channel's card, a notice) may cover the steps.
+        root.viewTreeObserver.addOnGlobalLayoutListener {
+            if (open && cover.parent === root && root.getChildAt(root.childCount - 1) !== cover) cover.bringToFront()
+        }
         // Nothing behind the steps may take the remote while they are open (the list loading, a channel starting).
         cover.viewTreeObserver.addOnGlobalFocusChangeListener { _, now ->
             if (!open || now == null) return@addOnGlobalFocusChangeListener
