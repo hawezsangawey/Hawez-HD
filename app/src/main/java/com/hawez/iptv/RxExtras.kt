@@ -136,6 +136,27 @@ object RxExtras {
             if (first == null || key == now) first = r
             w.body.addView(r, LinearLayout.LayoutParams(-1, px(48f)).also { it.topMargin = px(5f) })
         }
+        // «Hawez Home»: the app as the TV's home screen (Home.kt). Put on, Android is asked to make it the home.
+        val on = HomeActivity.on(a)
+        val r = LinearLayout(a)
+        r.gravity = Gravity.CENTER_VERTICAL
+        r.setPadding(px(14f), 0, px(14f), 0)
+        val n = word(a, "Hawez وەک شاشەی سەرەکی (Launcher)", 15f)
+        val mark = word(a, if (on) "✓" else "✕", 18f, if (on) Color.parseColor("#2ED47A") else 0x99FFFFFF.toInt(), true)
+        r.addView(n, LinearLayout.LayoutParams(0, -2, 1f))
+        r.addView(mark)
+        focusable(a, r, listOf(n, mark))
+        r.setOnClickListener {
+            w.d.dismiss()
+            HomeActivity.set(a, !on)
+            if (on) { a.say("لۆنچەرەکە لابرا"); return@setOnClickListener }
+            a.say("ئێستا Hawez HD هەڵبژێرە و «هەمیشە» دابگرە")
+            try { a.startActivity(android.content.Intent(android.provider.Settings.ACTION_HOME_SETTINGS)) }
+            catch (_: Exception) {
+                try { a.startActivity(android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_HOME)) } catch (_: Exception) {}
+            }
+        }
+        w.body.addView(r, LinearLayout.LayoutParams(-1, px(48f)).also { it.topMargin = px(14f) })
         open(w)
         first?.requestFocus()
     }
