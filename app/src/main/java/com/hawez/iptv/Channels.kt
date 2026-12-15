@@ -123,6 +123,7 @@ class ChannelAdapter(
         val logo: ImageView = v.findViewById(R.id.logo)
         val name: TextView = v.findViewById(R.id.name)
         val badge: TextView = v.findViewById(R.id.badge)
+        val numCol: Int = num.currentTextColor
     }
 
     fun submit(l: List<Channel>) { items = l; notifyDataSetChanged() }
@@ -171,7 +172,18 @@ class ChannelAdapter(
             if (ages) b.append(Fresh.ageText(a)).append(" ")
         }
         h.badge.text = b.append(if (c.name.contains("HD", ignoreCase = true)) "\$HD" else "\$")
+        // In a look whose row under the remote is light (blue), its number and name turn dark there.
+        val sk = Looks.now(h.itemView.context)
+        val nameCol = h.name.currentTextColor
+        val numCol = h.numCol
+        val light = Looks.lightOn(sk)
+        fun ink(has: Boolean) {
+            h.name.setTextColor(if (has && light) sk.ink else nameCol)
+            h.num.setTextColor(if (has && light) sk.ink else numCol)
+        }
+        ink(h.itemView.isFocused)
         h.itemView.setOnFocusChangeListener { _, has ->
+            ink(has)
             if (has) {
                 val p = h.bindingAdapterPosition
                 if (p != RecyclerView.NO_POSITION) onFocus(p)
