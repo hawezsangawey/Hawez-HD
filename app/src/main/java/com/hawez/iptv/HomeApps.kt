@@ -35,24 +35,31 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 // The apps of the TV for «Hawez Home» (Home.kt): every app that can be opened, from the TV's list (with its banner)
-// and the phone-style list, once each, by name; and the window «هەموو ئەپەکان» with all of them.
+// and the phone-style list, once each; in the order the user set (HomeOrder), then by name, without the hidden ones
+// unless "hidden" is asked; and the window «هەموو ئەپەکان» with all of them, the hidden ones dimmed.
 object HomeApps {
-    fun list(c: Context): List<ResolveInfo> {
+    fun list(c: Context, hidden: Boolean = false): List<ResolveInfo> {
         val pm = c.packageManager
         fun of(cat: String) = try { pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(cat), 0) } catch (_: Exception) { emptyList() }
         val seen = HashSet<String>()
+        val off = HomeOrder.hidden(c)
+        val order = HomeOrder.order(c)
         return (of(Intent.CATEGORY_LEANBACK_LAUNCHER) + of(Intent.CATEGORY_LAUNCHER))
             .filter { it.activityInfo.packageName != c.packageName && seen.add(it.activityInfo.packageName) }
-            .sortedBy { it.loadLabel(pm).toString().lowercase() }
+            .filter { hidden || it.activityInfo.packageName !in off }
+            .sortedWith(compareBy({ order.indexOf(it.activityInfo.packageName).let { i -> if (i < 0) Int.MAX_VALUE else i } },
+                { it.loadLabel(pm).toString().lowercase() }))
     }
 
-    // «هەموو ئەپەکان»: a navy window over the home screen, six apps in a row; OK opens one, Back closes it.
+    // «هەموو ئەپەکان»: a navy window over the home screen, six apps in a row; OK opens one, OK held or Menu gives
+    // its options (HomeAppMenu.kt), Back closes it.
     fun all(a: HomeActivity, open: (ResolveInfo) -> Unit) {
         val dp = a.resources.displayMetrics.density
         fun px(v: Float) = (v * dp).toInt()
         val y = Color.parseColor("#FFD400")
         val pm = a.packageManager
-        val apps = list(a)
+        val apps = list(a, true)
+        val off = HomeOrder.hidden(a)
         val d = Dialog(a)
         d.requestWindowFeature(Window.FEATURE_NO_TITLE)
         val w = LinearLayout(a)
@@ -96,6 +103,10 @@ object HomeApps {
             box.isFocusable = true
             box.isClickable = true
             box.setOnClickListener { d.dismiss(); open(r) }
+            if (r.activityInfo.packageName in off) box.alpha = 0.45f
+            val menu = { d.dismiss(); HomeAppMenu.show(a, r) { a.refreshApps() } }
+            box.setOnLongClickListener { menu(); true }
+            box.setOnKeyListener { _, k, e -> (k == android.view.KeyEvent.KEYCODE_MENU && e.action == android.view.KeyEvent.ACTION_UP).also { if (it) menu() } }
             grid.addView(box, GridLayout.LayoutParams().also { it.width = cell - px(8f); it.height = px(72f); it.setMargins(px(4f), px(4f), px(4f), px(4f)) })
             if (first == null) first = box
         }
