@@ -47,9 +47,10 @@ fun dueNotices(all: List<Notice>, seen: Set<String>, shown: Set<String>): List<N
 
 // The panel's notices on the screen, in the three looks it offers: a line at the top ("top", for eight seconds),
 // a window in the middle ("pop", closed with OK) and a running line at the bottom ("tick", twice across).
-// They are asked for when the app comes to the front and every half hour, and shown one after another.
+// They are asked for when the app comes to the front and every two hours (fewer questions to the server, which
+// is on Cloudflare's free plan), and shown one after another.
 object Notices {
-    private const val EVERY = 30 * 60 * 1000L
+    private const val EVERY = 2 * 60 * 60 * 1000L
     private val main = Handler(Looper.getMainLooper())
     private val shown = HashSet<String>()
     private val queue = ArrayList<Notice>()
