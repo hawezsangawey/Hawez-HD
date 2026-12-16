@@ -19,12 +19,11 @@ fun placeIn(list: List<Channel>, c: Channel?): Int {
     return if (i >= 0) i else list.indexOfFirst { it.url == c.url }
 }
 
-// The two groups the viewer makes himself: the favourite channels (a long press of OK on a channel)
-// and the channels watched last. They stand right after "All" in the list of categories, and after them
-// «✨ نوێ», the channels new this week (Fresh.kt).
+// The favourite channels (a long press of OK on a channel) stand right after "All" in the list of categories.
+// The channels watched last are still kept — the home screen (Home.kt) and the auto-play use them — but they are
+// not shown as a category of their own, and neither are the channels new this week; only «★ دڵخوازەکان» is.
 object Lists {
     const val FAV = "★ دڵخوازەکان"
-    const val RECENT = "🕘 دوایین سەیرکراوەکان"
     private const val MAX_RECENT = 10
 
     private fun prefs(c: Context) = c.getSharedPreferences("kurdtv", Context.MODE_PRIVATE)
@@ -40,8 +39,6 @@ object Lists {
         return now
     }
 
-    fun recentOn(c: Context) = prefs(c).getBoolean("recent_on", true)
-
     fun recent(c: Context): List<String> =
         (prefs(c).getString(Profiles.key(c, "recent"), "") ?: "").split("\n").filter { it.isNotEmpty() }
 
@@ -54,24 +51,11 @@ object Lists {
         prefs(c).edit().putString(Profiles.key(c, "recent"), pushRecent(recent(c), url).joinToString("\n")).apply()
     }
 
-    // The special groups that have something in them, for this list (TV or radio).
+    // The special group shown before the ordinary categories: the favourites, when there are any.
     fun extra(c: Context, all: List<Channel>): List<String> =
-        extraFor(all, favs(c), if (recentOn(c)) recent(c) else emptyList()) + if (Fresh.ages(c, all).isEmpty()) emptyList() else listOf(Fresh.NEW)
+        if (all.any { it.url in favs(c) }) listOf(FAV) else emptyList()
 
-    fun extraFor(all: List<Channel>, favs: Set<String>, recent: List<String>): List<String> {
-        val out = ArrayList<String>()
-        if (all.any { it.url in favs }) out.add(FAV)
-        if (recent.any { u -> all.any { it.url == u } }) out.add(RECENT)
-        return out
-    }
-
-    // The channels of a special group, or null when the group is an ordinary one.
+    // The channels of the favourites group, or null when the group is an ordinary one.
     fun pick(c: Context, all: List<Channel>, g: String): List<Channel>? =
-        if (g == Fresh.NEW) Fresh.pick(c, all) else pickFor(all, g, favs(c), recent(c))
-
-    fun pickFor(all: List<Channel>, g: String, favs: Set<String>, recent: List<String>): List<Channel>? = when (g) {
-        FAV -> all.filter { it.url in favs }
-        RECENT -> recent.mapNotNull { u -> all.firstOrNull { it.url == u } }
-        else -> null
-    }
+        if (g == FAV) all.filter { it.url in favs(c) } else null
 }
