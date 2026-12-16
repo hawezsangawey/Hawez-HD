@@ -375,6 +375,8 @@ class SettingsScreen(
 
     // The rest of the look page, under the styles and the colours (SettingsLook.kt).
     internal fun lookRest() {
+        // The receiver's list, nine channels to a page (RxList.kt), or the usual one.
+        choice("لیستی کەناڵەکان", "list_style", listOf("", "rx"), listOf("ئاسایی", "ڕیسیڤەر (٩ کەناڵ)"), if (RxList.on(a)) "rx" else "")
         choice("شێوەی Resolution لەسەر کارتی کەناڵ", "res_style", listOf("p", "name"), listOf("1080p", "FHD 1080p"), "p")
         choice("ماوەی دەرکەوتنی کارتی کەناڵ", "info_s", listOf("3", "5", "8"), listOf("٣ چرکە", "٥ چرکە", "٨ چرکە"), "5")
         // The look of the sound's level (VolumeBar.kt): the capsule on the left or the bar at the bottom.
