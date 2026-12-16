@@ -111,6 +111,8 @@ object HomeSky {
             val s = (at - now) / 1000
             nextName.text = "بانگی داهاتوو · ${Prayer.NAMES[i]}"
             left.text = String.format(Locale.US, "%02d:%02d:%02d", s / 3600, (s / 60) % 60, s % 60)
+            // In Ramadan: the time left to the iftar, or to the suhoor's end (Ramadan.kt).
+            Ramadan.next(a, now)?.let { (what, end) -> nextName.text = "☾ $what"; left.text = Ramadan.left(end - now) }
             place.text = City.now(a)
             val today = Prayer.times(a, Calendar.getInstance())
             rows.forEachIndexed { k, (r, n, t) ->
