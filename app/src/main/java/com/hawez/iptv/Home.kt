@@ -204,7 +204,7 @@ class HomeActivity : AppCompatActivity() {
         val (ww, wb) = window("کەشوهەوا", "WEATHER")
         weather = wb
         stage.addView(ww, at(226f, 306f, 244f, 212f))
-        HomeWeather.show(this, wb, sky)
+        HomeSky.show(this, ww, wb, sky)
     }
 
     private var first = 0
