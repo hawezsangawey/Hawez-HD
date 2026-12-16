@@ -164,7 +164,16 @@ class ReceiverMenu(
         l.addView(View(a), LinearLayout.LayoutParams(0, 1, 1f))
         l.addView(ls)
         pick(l, listOf(ln) + if (on) emptyList() else listOf(ls), 14f) { d.dismiss(); LauncherInfo.show(a) }
-        body.addView(l, LinearLayout.LayoutParams(-1, px(52f)).also { it.topMargin = px(14f) })
+        // Beside it: the phone as a remote (PhoneRemote.kt).
+        val r = LinearLayout(a)
+        r.gravity = Gravity.CENTER
+        val rn = text("📱  مۆبایل وەک ڕیمۆت", 16f, Color.WHITE, true)
+        r.addView(rn)
+        pick(r, listOf(rn), 14f) { d.dismiss(); PhoneRemote.show(a) }
+        val under = LinearLayout(a)
+        under.addView(l, LinearLayout.LayoutParams(0, -1, 1.6f))
+        under.addView(r, LinearLayout.LayoutParams(0, -1, 1f).also { it.marginStart = px(14f) })
+        body.addView(under, LinearLayout.LayoutParams(-1, px(52f)).also { it.topMargin = px(14f) })
         show(d)
         first?.requestFocus()
     }
