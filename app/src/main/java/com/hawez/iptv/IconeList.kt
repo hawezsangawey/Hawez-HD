@@ -97,12 +97,13 @@ internal class LogoBox(a: Activity) : FrameLayout(a) {
     }
 }
 
-// The iCone channel list, chosen in Settings → Look ("list_style" = icone): as on the iCone Iron Pro receiver, a
-// column of channels down the left over the picture, each with its logo, number, name and the programme on now, and
-// the chosen one fixed in its place near the bottom, as the cell of the iCone bar (Icone.kt). The channels move past
-// it: Up and Down one at a time, CH+ and CH- a page; Left and Right change the category; OK plays the channel, and OK
-// again on the one playing, or Back, closes the list. The colour keys do what they do on the usual list.
-// "list" is the open category; "playing", "play" and "group" come from the screen (MainActivity.kt).
+
+// The iCone channel list, chosen in Settings → ڕووکار → «لیستی کەناڵەکان» ("list_style" = icone), as sample IB5b:
+// a dark column down the left over the picture, nine channels to the column, each with its number, a blue line, its
+// logo, its name and the programme on now; the chosen one stands out of the column as the block of the iCone bar
+// (Icone.kt), which stands at the bottom to its right. The channels move past it: Up and Down one at a time, CH+ and
+// CH- a column; Left and Right change the category; OK plays the channel, and OK again on the one playing, or Back,
+// closes the list. Red: the categories (IconeGroups.kt); green: a favourite or not; yellow and blue as on the screen.
 class IconeList(
     private val a: AppCompatActivity,
     private val list: () -> List<Channel>,
@@ -111,11 +112,16 @@ class IconeList(
     private val group: (Int) -> Unit,
     private val groupName: () -> String
 ) {
+    companion object {
+        fun on(c: Context): Boolean = !PhoneLook.phone(c) &&
+            c.getSharedPreferences("kurdtv", Context.MODE_PRIVATE).getString("list_style", null) == "icone"
+    }
+
     private var root: FrameLayout? = null
     private var bar: IconeBar? = null
+    private var groups: IconeGroups? = null
     private val rows = ArrayList<Pair<Int, Row>>()
     private var sel = 0
-    private var page = 7
     private var back: OnBackPressedCallback? = null
     private val tick = object : Runnable {
         override fun run() {
@@ -128,75 +134,61 @@ class IconeList(
         }
     }
 
-    // One channel of the column: its logo box, its number, a star when it is a favourite, its name, and under them
-    // the programme on now.
-    private inner class Row(s: Float) : LinearLayout(a) {
-        val logo = LogoBox(a)
-        val num = line(18f * s, "#FFFFFF")
-        val star = line(15f * s, "#D5DCEA")
-        val name = line(18f * s, "#FFFFFF")
-        val prog = line(15f * s, "#2FA8FF")
+    // One channel of the column, 400 × 90 of the drawing.
+    private inner class Row(val f: IcFrame) : FrameLayout(a) {
+        val num = line(24f, Color.WHITE, Gravity.RIGHT)
+        val logo = IcLogo(a)
+        val name = line(23f, Color.WHITE, Gravity.LEFT)
+        val prog = line(17f, IC_BLUE, Gravity.LEFT)
         var at = -1
 
+        private fun px(v: Float) = (v * f.s).toInt()
+        private fun line(size: Float, color: Int, g: Int) = TextView(a).also {
+            it.setTextSize(TypedValue.COMPLEX_UNIT_PX, size * f.s)
+            it.setTextColor(color)
+            it.isSingleLine = true
+            it.ellipsize = TextUtils.TruncateAt.END
+            it.includeFontPadding = false
+            it.gravity = g or Gravity.CENTER_VERTICAL
+        }
+
+        private fun pin(v: View, x: Float, y: Float, w: Float, h: Float) =
+            addView(v, LayoutParams(px(w), px(h)).also { it.leftMargin = px(x); it.topMargin = px(y) })
+
         init {
-            gravity = Gravity.CENTER_VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_LTR
-            background = Shade(intArrayOf(0xE6122858.toInt(), 0xE6081434.toInt(), 0xE6040C22.toInt()), floatArrayOf(0f, 0.55f, 1f), bottom = 0x475A8CE6)
-            setPadding((8 * s).toInt(), 0, (8 * s).toInt(), 0)
-            addView(logo, LayoutParams((60 * s).toInt(), (46 * s).toInt()))
-            val col = LinearLayout(a)
-            col.orientation = VERTICAL
-            val top = LinearLayout(a)
-            top.gravity = Gravity.CENTER_VERTICAL
-            top.addView(num)
-            top.addView(star, LayoutParams(-2, -2).also { it.marginStart = (6 * s).toInt() })
-            top.addView(name, LayoutParams(0, -2, 1f).also { it.marginStart = (6 * s).toInt() })
-            col.addView(top)
-            prog.gravity = Gravity.LEFT
-            col.addView(prog, LayoutParams(-1, -2).also { it.topMargin = (4 * s).toInt() })
-            addView(col, LayoutParams(0, -2, 1f).also { it.marginStart = (10 * s).toInt() })
-            star.text = "★"
+            pin(num, 0f, 30f, 62f, 30f)
+            val bar = View(a)
+            bar.setBackgroundColor(0xFF468CC0.toInt())
+            pin(bar, 85f, 20f, 2f, 50f)
+            pin(logo, 94f, 17f, 62f, 56f)
+            pin(name, 165f, 16f, 225f, 30f)
+            pin(prog, 165f, 47f, 225f, 24f)
             isClickable = true
             setOnClickListener { if (at >= 0) { sel = at; enter() } }
         }
 
-        fun set(c: Channel?, i: Int, s: Float, favs: Set<String>, now: Long) {
+        fun set(c: Channel?, i: Int, favs: Set<String>, now: Long) {
             at = if (c == null) -1 else i
             visibility = if (c == null) View.INVISIBLE else View.VISIBLE
             if (c == null) return
-            logo.set(c, s, 13 * s)
+            logo.set(c, 13 * f.s)
             num.text = (i + 1).toString()
-            star.visibility = if (c.url in favs) View.VISIBLE else View.GONE
-            name.text = c.name
+            name.text = (if (c.url in favs) "★ " else "") + c.name
             Fonts.fit(name)
             val t = if (a.getSharedPreferences("kurdtv", 0).getBoolean("epg_on", true)) Epg.of(c, now).first?.title ?: "" else ""
-            // As on the receiver, a programme in Latin letters is written in capitals.
-            prog.text = if (Fonts.isKurdish(t)) t else t.uppercase(Locale.ROOT)
+            prog.text = t.ifEmpty { "No Information" }
             Fonts.fit(prog)
         }
     }
-
-    private fun line(px: Float, color: String): TextView {
-        val t = TextView(a)
-        t.setTextSize(TypedValue.COMPLEX_UNIT_PX, px)
-        t.setTextColor(Color.parseColor(color))
-        t.isSingleLine = true
-        t.ellipsize = TextUtils.TruncateAt.END
-        t.includeFontPadding = false
-        return t
-    }
-
-    // Set aside for now: the iCone list is not offered in Settings, and does not open even where it was chosen before.
-    private fun on() = false
 
     private fun isPlaying(c: Channel?) = c != null && c.url == playing()?.url
 
     val isOpen get() = root != null
 
-    // Opens the list on the channel playing, or brings it up to date when it is open already; false when Settings
-    // has the usual list, or there is no channel yet.
+    // Opens the list on the channel playing; false when Settings has another list, or there is no channel yet.
     fun open(): Boolean {
-        if (!on() || list().isEmpty()) return false
+        if (!on(a) || list().isEmpty()) return false
         sel = placeIn(list(), playing()).coerceAtLeast(0)
         if (root == null) build()
         render()
@@ -210,6 +202,7 @@ class IconeList(
         (r.parent as? ViewGroup)?.removeView(r)
         root = null
         bar = null
+        groups = null
         rows.clear()
         back?.isEnabled = false
     }
@@ -217,40 +210,33 @@ class IconeList(
     private fun build() {
         val content = a.findViewById<FrameLayout>(android.R.id.content)
         val (w, h) = Pair(content.width.takeIf { it > 0 } ?: screenOf(a).first, content.height.takeIf { it > 0 } ?: screenOf(a).second)
-        val s = iconeScale(w, h)
-        fun px(v: Float) = (v * s).toInt()
+        val f = IcFrame(w, h)
+        fun px(v: Float) = (v * f.s).toInt()
         val r = FrameLayout(a)
         r.layoutDirection = View.LAYOUT_DIRECTION_LTR
         // A touch on the picture closes the list.
         r.isClickable = true
         r.setOnClickListener { close() }
-        val rowH = px(66f)
-        val cellTop = h - px(246f)
-        page = maxOf(1, (cellTop - px(12f)) / rowH)
-        for (i in 1..page) {
-            val row = Row(s)
-            r.addView(row, FrameLayout.LayoutParams(px(306f), rowH).also { it.leftMargin = px(24f); it.topMargin = cellTop - i * rowH })
-            rows.add(Pair(-i, row))
+        val side = View(a)
+        side.background = GradientDrawable().also { it.setColor(0xF0060B11.toInt()); it.setStroke(px(2f).coerceAtLeast(1), 0xFF252A2D.toInt()) }
+        r.addView(side, FrameLayout.LayoutParams((f.ox + 400 * f.s).toInt() + px(2f), h).also { it.leftMargin = -px(2f) })
+        // Seven above the block of the bar, two under it.
+        for ((off, centre) in (-7..-1).map { it to 45f + (it + 7) * 90f } + listOf(1 to 765f, 2 to 855f)) {
+            val row = Row(f)
+            r.addView(row, FrameLayout.LayoutParams(px(400f), px(90f)).also {
+                it.leftMargin = f.ox.toInt(); it.topMargin = (f.oy + (centre - 45f) * f.s).toInt()
+            })
+            rows.add(Pair(off, row))
         }
-        var k = 1
-        var y = cellTop + px(82f)
-        while (y < h) {
-            val row = Row(s)
-            r.addView(row, FrameLayout.LayoutParams(px(306f), rowH).also { it.leftMargin = px(24f); it.topMargin = y })
-            rows.add(Pair(k++, row))
-            y += rowH
-        }
-        val b = IconeBar(a, null)
+        val b = IconeBar(a, null, true)
         b.place(w, h)
-        b.root.layoutParams = FrameLayout.LayoutParams(w - px(48f), px(206f)).also { it.leftMargin = px(24f); it.topMargin = cellTop }
-        b.root.getChildAt(1)?.setOnClickListener { close() }
         r.addView(b.root)
         content.addView(r, FrameLayout.LayoutParams(-1, -1))
         Fonts.watch(r)
         root = r
         bar = b
         if (back == null) back = object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() = close()
+            override fun handleOnBackPressed() { if (groups != null) shut() else close() }
         }.also { a.onBackPressedDispatcher.addCallback(a, it) }
         back?.isEnabled = true
         r.postDelayed(tick, 2000)
@@ -262,14 +248,13 @@ class IconeList(
         val b = bar ?: return
         if (l.isEmpty()) return close()
         sel = Math.floorMod(sel, l.size)
-        val s = b.scale
         val favs = Lists.favs(a)
         val now = System.currentTimeMillis()
         val round = l.size > rows.size + 1
         for ((off, row) in rows) {
             val i = sel + off
             val j = if (round) Math.floorMod(i, l.size) else i
-            row.set(l.getOrNull(j), j, s, favs, now)
+            row.set(l.getOrNull(j), j, favs, now)
         }
         val c = l[sel]
         b.groupName = groupName()
@@ -279,7 +264,6 @@ class IconeList(
         b.meters(sig, Meters.quality(a, sig))
     }
 
-    // The facts of the stream playing, as the player knows them.
     @OptIn(UnstableApi::class)
     private fun fill(b: IconeBar) {
         val p = (a as? PlayerScreen)?.exo() ?: return
@@ -304,27 +288,53 @@ class IconeList(
         render()
     }
 
+    // The categories over the list (IconeGroups.kt); a channel chosen there plays, a category chosen opens.
+    private fun groupsOpen() {
+        val r = root ?: return
+        val m = a as? MainActivity ?: return
+        val f = IcFrame(r.width.takeIf { it > 0 } ?: screenOf(a).first, r.height.takeIf { it > 0 } ?: screenOf(a).second)
+        groups = IconeGroups(a, r, f, m.groups, m.gi, { g -> pick(m, g) }, { g, c -> pick(m, g); sel = placeIn(list(), c).coerceAtLeast(0); enter() })
+    }
+
+    private fun pick(m: MainActivity, g: Int) {
+        shut()
+        if (g != m.gi) { m.gi = g; m.applyGroup() }
+        sel = placeIn(list(), playing()).coerceAtLeast(0)
+        render()
+    }
+
+    private fun shut() {
+        groups?.close()
+        groups = null
+    }
+
     // A key of the remote while the list is up; false for the keys it leaves to the screen.
     fun key(e: KeyEvent): Boolean {
         if (root == null) return false
+        if (groups != null && e.keyCode in listOf(KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_PROG_RED)) {
+            if (e.repeatCount == 0) shut()
+            return true
+        }
+        groups?.let { if (it.key(e)) return true }
         when (e.keyCode) {
             KeyEvent.KEYCODE_DPAD_UP -> { sel--; render() }
             KeyEvent.KEYCODE_DPAD_DOWN -> { sel++; render() }
-            KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_PAGE_UP -> { sel -= page; render() }
-            KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_PAGE_DOWN -> { sel += page; render() }
+            KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_PAGE_UP -> { sel -= rows.size; render() }
+            KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_PAGE_DOWN -> { sel += rows.size; render() }
             KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> {
                 group(if (e.keyCode == KeyEvent.KEYCODE_DPAD_LEFT) -1 else 1)
                 sel = placeIn(list(), playing()).coerceAtLeast(0)
                 render()
             }
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> if (e.repeatCount == 0) enter()
+            KeyEvent.KEYCODE_PROG_RED -> if (e.repeatCount == 0) groupsOpen()
+            KeyEvent.KEYCODE_PROG_GREEN -> if (e.repeatCount == 0) { (a as? MainActivity)?.fav(sel); render() }
             // Editing needs the usual list; a number goes straight to its channel.
             KeyEvent.KEYCODE_PROG_YELLOW -> { close(); return false }
             in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9, KeyEvent.KEYCODE_LAST_CHANNEL -> { close(); return false }
-            KeyEvent.KEYCODE_PROG_RED, KeyEvent.KEYCODE_PROG_GREEN, KeyEvent.KEYCODE_PROG_BLUE, KeyEvent.KEYCODE_BACK,
-            KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN,
-            KeyEvent.KEYCODE_VOLUME_MUTE, KeyEvent.KEYCODE_HOME, KeyEvent.KEYCODE_GUIDE, KeyEvent.KEYCODE_MEDIA_AUDIO_TRACK,
-            KeyEvent.KEYCODE_CAPTIONS -> return false
+            KeyEvent.KEYCODE_PROG_BLUE, KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_MENU,
+            KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN, KeyEvent.KEYCODE_VOLUME_MUTE, KeyEvent.KEYCODE_HOME,
+            KeyEvent.KEYCODE_GUIDE, KeyEvent.KEYCODE_MEDIA_AUDIO_TRACK, KeyEvent.KEYCODE_CAPTIONS -> return false
         }
         return true
     }
