@@ -40,19 +40,18 @@ class MainActivity : PlayerScreen() {
     var gi = 0
     private lateinit var search: SearchBar
     private var query = ""
-    // VolumeBar.kt, Remote.kt, IconeList.kt, PhoneLook.kt.
     private val volume by lazy { VolumeBar(this) }
     var prev: Channel? = null
     private val remote by lazy { Remote(this, { shown }, { playChannel(it) }, { prev?.let { playChannel(it) } }, { TrackMenu.show(this, player) }) }
     private val live by lazy { Live(this, { master }, { playChannel(it); setFullscreen(true) }, { askCode(it) }) }
     private val preview by lazy { Preview(this) }
     private val icone by lazy { IconeList(this, { shown }, { playing }, { playChannel(it) }, { changeGroup(it) }, { "${tvGroup.text}" }) }
-    // Style2List.kt.
     private val s2 by lazy { Style2List(this, { shown }, { playing }, { playChannel(it) }, { changeGroup(it) }, { "${tvGroup.text}" }) }
+    // The receiver's 9-channel list (RxList.kt).
+    private val rx by lazy { RxList(this, { shown }, { playing }, { playChannel(it) }, { "${tvGroup.text}" }) }
     private val phone by lazy { PhoneLook(this) }
     private val cacheFile by lazy { File(filesDir, "playlist.m3u") }
     val orderFile by lazy { File(filesDir, "order.txt") }
-    // Edit mode and its second list (Editor.kt).
     val ed by lazy { Editor(this) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -155,7 +154,7 @@ class MainActivity : PlayerScreen() {
         if (e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0 && !editMode &&
             (e.keyCode == KeyEvent.KEYCODE_SEARCH || e.keyCode == KeyEvent.KEYCODE_VOICE_ASSIST)) { Voice.open(this); return true }
         if (e.action == KeyEvent.ACTION_DOWN) {
-            if (icone.key(e) || s2.key(e) || barKey(e)) return true
+            if (icone.key(e) || rx.key(e) || s2.key(e) || barKey(e)) return true
             when (e.keyCode) {
                 KeyEvent.KEYCODE_PROG_RED -> { onRed(); return true }
                 KeyEvent.KEYCODE_PROG_GREEN -> { onGreen(); return true }
@@ -458,7 +457,7 @@ class MainActivity : PlayerScreen() {
     }
 
     fun setFullscreen(b: Boolean) {
-        if (b) { icone.close(); s2.close() } else if (!editMode && (icone.open() || s2.open())) { fullscreen = true; panel.visibility = View.GONE; return }
+        if (b) { icone.close(); rx.close(); s2.close() } else if (!editMode && (icone.open() || rx.open() || s2.open())) { fullscreen = true; panel.visibility = View.GONE; return }
         fullscreen = b
         preview.stop()
         panel.visibility = if (b) View.GONE else View.VISIBLE
