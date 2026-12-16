@@ -375,15 +375,13 @@ class SettingsScreen(
 
     // The rest of the look page, under the styles and the colours (SettingsLook.kt).
     internal fun lookRest() {
-        // The usual list, the receiver's (RxList.kt) or iCone's (IconeList.kt).
-        choice("لیستی کەناڵەکان", "list_style", listOf("", "rx", "icone"), listOf("ئاسایی", "ڕیسیڤەر (٩ کەناڵ)", "iCone"),
-            if (IconeList.on(a)) "icone" else if (RxList.on(a)) "rx" else "")
+        // The usual list, the receiver's (RxList.kt), iCone's (IconeList.kt) or a skin's (Skin.kt).
+        choice("لیستی کەناڵەکان", "list_style", listOf("", "rx", "icone") + Skins.ids, listOf("ئاسایی", "ڕیسیڤەر (٩ کەناڵ)", "iCone") + Skins.names,
+            Skins.of(a) ?: if (IconeList.on(a)) "icone" else if (RxList.on(a)) "rx" else "")
         choice("شێوەی Resolution لەسەر کارتی کەناڵ", "res_style", listOf("p", "name"), listOf("1080p", "FHD 1080p"), "p")
         choice("ماوەی دەرکەوتنی کارتی کەناڵ", "info_s", listOf("3", "5", "8"), listOf("٣ چرکە", "٥ چرکە", "٨ چرکە"), "5")
-        // The look of the sound's level (VolumeBar.kt): the capsule on the left or the bar at the bottom.
         choice("شێوەی دەنگ (Volume)", "vol_style", listOf("capsule", "bar"), listOf("کەپسوول", "شریت"), "capsule")
         choice("پەڕەی نوێکردنەوەی ئەپ", "upd_look", listOf("steps", "card"), listOf("هەنگاوەکان", "کارتی شووشەیی"), "steps")
-        // The city of the weather and the prayer times (City.kt).
         add(button("📍 شار: ${City.now(a)} · گۆڕین (کەشوهەوا و کاتی بانگ)") { City.show(a) { again() } }, 6f)
         yesNo("کاتژمێری ١٢ کاتژمێری", "clock12", false)
         yesNo("بەرنامەکان (EPG) لەسەر کارتی کەناڵ", "epg_on", true)
