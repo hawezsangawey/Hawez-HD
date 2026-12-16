@@ -194,7 +194,11 @@ class HomeSettings(val a: HomeActivity) {
             2 -> sound()
             3 -> { row("Bluetooth", "کۆنتڕۆڵ و بڵندگۆ", { system(Settings.ACTION_BLUETOOTH_SETTINGS) }); note("پەیوەستکردنی ئامێر لە ڕێکخستنی ئەندرۆید دەکرێت.") }
             4 -> { row("سەرچاوەکان", "HDMI / AV", { system("android.settings.TV_INPUT_SETTINGS") }); note("گۆڕینی سەرچاوە لەسەر هەندێک ئامێر تەنها لە ڕێکخستنی ئەندرۆید دەبێت.") }
-            5 -> { row("کات و بەروار", "خۆکار", { system(Settings.ACTION_DATE_SETTINGS) }); row("زمانی ئەندرۆید", Locale.getDefault().displayLanguage, { system(Settings.ACTION_LOCALE_SETTINGS) }) }
+            5 -> {
+                row("شار (کەشوهەوا و کاتی بانگ)", City.now(a), { City.show(a) { again() } })
+                row("کات و بەروار", "خۆکار", { system(Settings.ACTION_DATE_SETTINGS) })
+                row("زمانی ئەندرۆید", Locale.getDefault().displayLanguage, { system(Settings.ACTION_LOCALE_SETTINGS) })
+            }
             6 -> storage()
             7 -> { row("بەڕێوەبردنی ئەپەکان", "${HomeApps.list(a).size} ئەپ", { system(Settings.ACTION_APPLICATION_SETTINGS) }); row("هەموو ئەپەکان", "", { HomeApps.all(a) { a.launchApp(it) } }) }
             8 -> about()
