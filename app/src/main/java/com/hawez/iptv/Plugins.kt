@@ -195,6 +195,17 @@ object Plugins {
             t.setOnClickListener { d.dismiss(); City.show(a) { weather(a) } }
             b.addView(t, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = px(12f) })
             t.requestFocus()
+            // In Ramadan, its window beside (Ramadan.kt).
+            if (Ramadan.on(a)) {
+                val r = text(a, "☾ ڕەمەزان · کاتی بەربانگ و پارشێو", 15f, Color.WHITE, true)
+                r.setPadding(0, px(10f), 0, px(10f))
+                r.background = s.constantState?.newDrawable()
+                r.isFocusable = true
+                r.isClickable = true
+                r.setOnFocusChangeListener { _, has -> r.setTextColor(if (has) Color.parseColor("#0A1A44") else Color.WHITE) }
+                r.setOnClickListener { Ramadan.show(a) }
+                b.addView(r, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = px(8f) })
+            }
         }
         val wait = text(a, "⏳ …", 18f)
         b.addView(wait)
