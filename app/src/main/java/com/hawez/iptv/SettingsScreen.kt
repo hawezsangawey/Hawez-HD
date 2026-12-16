@@ -376,7 +376,7 @@ class SettingsScreen(
     // The rest of the look page, under the styles and the colours (SettingsLook.kt).
     internal fun lookRest() {
         // The usual list, the receiver's (RxList.kt), iCone's (IconeList.kt) or a skin's (Skin.kt).
-        choice("لیستی کەناڵەکان", "list_style", listOf("", "rx", "icone") + Skins.ids, listOf("ئاسایی", "ڕیسیڤەر (٩ کەناڵ)", "iCone") + Skins.names,
+        choice("لیستی کەناڵەکان", "list_style", listOf("", "rx", "icone") + Skins.ids, listOf("ئاسایی") + (listOf("ڕیسیڤەر (٩ کەناڵ)", "iCone") + Skins.names).map { "\$ $it" },
             Skins.of(a) ?: if (IconeList.on(a)) "icone" else if (RxList.on(a)) "rx" else "")
         choice("شێوەی Resolution لەسەر کارتی کەناڵ", "res_style", listOf("p", "name"), listOf("1080p", "FHD 1080p"), "p")
         choice("ماوەی دەرکەوتنی کارتی کەناڵ", "info_s", listOf("3", "5", "8"), listOf("٣ چرکە", "٥ چرکە", "٨ چرکە"), "5")
