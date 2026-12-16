@@ -24,7 +24,7 @@ import com.hawez.iptv.ShoulderLook.text
 
 // «شانی ئاینی»: on the channels the panel chose (shoulder.js), the picture is made smaller into the top right; on
 // the left the prayer times, the countdown, the adverts and Telegram; under it the dhikr card, the prayers' line and
-// the notices' line with the clock (ShoulderLook.kt). The panel's settings are asked for every half hour.
+// the notices' line with the clock (ShoulderLook.kt). The panel's settings are asked for every two hours.
 object Shoulder {
     private val NAMES = listOf("بەیانی", "خۆرهەڵاتن", "نیوەڕۆ", "عەسر", "ئێوارە", "خەوتنان")
     private const val STAR = "   ✦   "
@@ -82,7 +82,7 @@ object Shoulder {
 
     private fun refresh(a: Activity, ch: Channel?, full: Boolean) {
         val now = SystemClock.elapsedRealtime()
-        if (asked != 0L && now - asked < 30 * 60_000L) return
+        if (asked != 0L && now - asked < 2 * 60 * 60_000L) return
         asked = now
         val api = a.getString(R.string.api_url).trimEnd('/')
         Thread {
@@ -105,7 +105,7 @@ object Shoulder {
     // The panel's notices now, for their running line: their titles and words, one after another.
     private fun askNotes(a: Activity) {
         val now = SystemClock.elapsedRealtime()
-        if (notesAt != 0L && now - notesAt < 10 * 60_000L) return
+        if (notesAt != 0L && now - notesAt < 60 * 60_000L) return
         notesAt = now
         val api = a.getString(R.string.api_url).trimEnd('/')
         val code = prefs(a).getString("code", "") ?: ""
