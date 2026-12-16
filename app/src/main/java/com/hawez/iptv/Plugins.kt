@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.StateListDrawable
 import android.os.Handler
 import android.os.Looper
 import android.util.TypedValue
@@ -180,6 +181,21 @@ object Plugins {
         val dp = a.resources.displayMetrics.density
         fun px(v: Float) = (v * dp).toInt()
         val (d, b) = window(a, "☁ کەشوهەوا · $city", "5 ڕۆژ", 760f)
+        // Under the weather: the city, to change it (City.kt); the window opens again for the new one.
+        fun cityRow() {
+            val t = text(a, "📍 گۆڕینی شار · کاتی بانگ", 15f, Color.WHITE, true)
+            t.setPadding(0, px(10f), 0, px(10f))
+            val s = StateListDrawable()
+            s.addState(intArrayOf(android.R.attr.state_focused), GradientDrawable().also { it.setColor(yellow); it.cornerRadius = 12 * dp; it.setStroke(px(2f), Color.WHITE) })
+            s.addState(intArrayOf(), GradientDrawable().also { it.setColor(0x12FFFFFF); it.cornerRadius = 12 * dp; it.setStroke(px(1f), 0x4078AAFF) })
+            t.background = s
+            t.isFocusable = true
+            t.isClickable = true
+            t.setOnFocusChangeListener { _, has -> t.setTextColor(if (has) Color.parseColor("#0A1A44") else Color.WHITE) }
+            t.setOnClickListener { d.dismiss(); City.show(a) { weather(a) } }
+            b.addView(t, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = px(12f) })
+            t.requestFocus()
+        }
         val wait = text(a, "⏳ …", 18f)
         b.addView(wait)
         val main = Handler(Looper.getMainLooper())
@@ -196,7 +212,7 @@ object Plugins {
             main.post {
                 if (!d.isShowing) return@post
                 b.removeAllViews()
-                if (o == null) { b.addView(text(a, "کەشوهەوا نەهات، ئینتەرنێت بپشکنە", 16f)); return@post }
+                if (o == null) { b.addView(text(a, "کەشوهەوا نەهات، ئینتەرنێت بپشکنە", 16f)); cityRow(); return@post }
                 val cur = o.optJSONObject("current")
                 val day = o.optJSONObject("daily")
                 // Now: the big degrees and the sky, beside them sunrise, sunset, damp and wind.
@@ -240,6 +256,7 @@ object Plugins {
                     row.addView(cell, LinearLayout.LayoutParams(0, -2, 1f).also { if (i > 0) it.marginStart = px(8f) })
                 }
                 b.addView(row, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = px(12f) })
+                cityRow()
             }
         }.start()
     }
