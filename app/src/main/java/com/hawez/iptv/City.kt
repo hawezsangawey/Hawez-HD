@@ -142,6 +142,15 @@ object City {
         body.addView(word(Prayer.NAMES.indices.joinToString("   ·   ") { "${Prayer.NAMES[it]} ${Prayer.hm(today[it])}" }, 12f, 0xB3FFFFFF.toInt()),
             LinearLayout.LayoutParams(-1, -2).also { it.topMargin = px(8f) })
 
+        // The prayer alerts and Ramadan (PrayerAlert.kt), opened from here.
+        val more = LinearLayout(a)
+        more.gravity = Gravity.CENTER
+        val mw = word("🔔 ئاگادارکردنەوەی بانگ و ڕەمەزان  ›", 14f, Color.WHITE, true)
+        more.addView(mw)
+        focusable(more, listOf(mw), round(0x10FFFFFF, 12f, 0x4078AAFF))
+        more.setOnClickListener { d.setOnDismissListener(null); d.dismiss(); PrayerAlert.settings(a, done) }
+        body.addView(more, LinearLayout.LayoutParams(-1, px(42f)).also { it.topMargin = px(10f) })
+
         val foot = word("▲ ▼ ◀ ▶ هەڵبژاردن   ·   OK دانان   ·   BACK گەڕانەوە", 12f, 0xB3FFFFFF.toInt())
         foot.setPadding(0, px(7f), 0, px(7f))
         foot.setBackgroundColor(0x59000000)
