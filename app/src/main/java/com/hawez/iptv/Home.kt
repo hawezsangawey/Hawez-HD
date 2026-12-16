@@ -193,17 +193,17 @@ class HomeActivity : AppCompatActivity() {
         }
         live.addView(lastBox, LinearLayout.LayoutParams(px(330f), -1))
         live.addView(grid, LinearLayout.LayoutParams(0, -2, 1f).also { it.leftMargin = px(12f) })
-        stage.addView(lw, at(226f, 60f, 508f, 232f))
+        stage.addView(lw, at(22f, 60f, 712f, 232f))
 
         // Bottom: the weather and the last channels.
         val (rw, rb) = window("بەردەوامبوون", "RECENT")
         recent = LinearLayout(this)
         recent.orientation = LinearLayout.VERTICAL
         rb.addView(recent, LinearLayout.LayoutParams(-1, -1))
-        stage.addView(rw, at(482f, 306f, 252f, 212f))
+        stage.addView(rw, at(378f, 306f, 356f, 212f))
         val (ww, wb) = window("کەشوهەوا", "WEATHER")
         weather = wb
-        stage.addView(ww, at(226f, 306f, 244f, 212f))
+        stage.addView(ww, at(22f, 306f, 344f, 212f))
         HomeSky.show(this, ww, wb, sky)
     }
 
