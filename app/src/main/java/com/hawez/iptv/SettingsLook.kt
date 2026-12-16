@@ -235,7 +235,7 @@ private fun SettingsScreen.scrollable(r: LinearLayout): View {
     return roll
 }
 
-// A switch: yellow with a dark knob when on, pale with a white knob when off.
+// A switch: green with a white knob when on, pale with a white knob when off.
 class Toggle(private val dp: Float) : Drawable() {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     var on = false
@@ -243,10 +243,10 @@ class Toggle(private val dp: Float) : Drawable() {
     override fun draw(c: Canvas) {
         val b = RectF(bounds)
         val r = b.height() / 2
-        p.color = if (on) 0xFFFFE066.toInt() else 0x4DFFFFFF
+        p.color = if (on) 0xFF22C55E.toInt() else 0x4DFFFFFF
         c.drawRoundRect(b, r, r, p)
-        p.color = if (on) 0xFF0A1A44.toInt() else Color.WHITE
-        val k = r - 4 * dp
+        p.color = Color.WHITE
+        val k = r - 3 * dp
         c.drawCircle(if (on) b.right - r else b.left + r, b.centerY(), k, p)
     }
 
@@ -256,44 +256,48 @@ class Toggle(private val dp: Float) : Drawable() {
     override fun getOpacity() = PixelFormat.TRANSLUCENT
 }
 
-// Settings → Features as tiles, four to a row (two on a phone): a sign and a switch, the name and a line on it.
-// The tile the remote is on turns white; under the tiles, more on what it does. OK turns it on or off.
+// Settings → پلاگینەکان as tiles (sample N2), three to a row (two on a phone): a sign, the name and a switch,
+// a short line under them. The tile the remote is on turns yellow; under the tiles, more on what it does.
+// OK turns it on or off.
 internal fun SettingsScreen.featureTiles(list: List<Features.One>, names: Map<String, Triple<String, String, String>>, says: Map<String, String>, done: (Features.One) -> Unit) {
-    val per = if (big) 4 else 2
-    val more = text("", 13f, "#AAB6D3")
+    val per = if (big) 3 else 2
+    val more = text("", 13f, "#D5DEF5")
+    more.setPadding(px(12f), px(9f), px(12f), px(9f))
+    more.background = shape("#4D000000", 10f)
+    more.visibility = View.INVISIBLE
     var line: LinearLayout? = null
     for ((i, f) in list.withIndex()) {
         if (i % per == 0) {
             line = LinearLayout(a)
-            add(line, if (i == 0) 4f else 12f)
+            add(line, if (i == 0) 4f else 9f)
         }
         val (sign, name, short) = names[f.key] ?: Triple("•", f.name, "")
         val tile = LinearLayout(a)
         tile.orientation = LinearLayout.VERTICAL
-        tile.setPadding(px(16f), px(14f), px(16f), px(14f))
+        tile.setPadding(px(12f), px(10f), px(12f), px(10f))
+        tile.minimumHeight = px(78f)
         val top = LinearLayout(a)
         top.gravity = Gravity.CENTER_VERTICAL
-        val icon = text(sign, 24f, "#FFE066", true)
+        val icon = text(sign, 20f, "#FFD400", true)
+        val t1 = text(name, 15f, "#FFFFFF", true)
+        t1.maxLines = 1
         top.addView(icon)
-        top.addView(View(a), LinearLayout.LayoutParams(0, 0, 1f))
+        top.addView(t1, LinearLayout.LayoutParams(0, wrap, 1f).also { it.marginStart = px(8f) })
         val sw = View(a)
         val tg = Toggle(dp)
         tg.on = Features.on(a, f)
         sw.background = tg
-        top.addView(sw, LinearLayout.LayoutParams(px(52f), px(28f)))
+        top.addView(sw, LinearLayout.LayoutParams(px(42f), px(22f)))
         tile.addView(top, lp())
-        val t1 = text(name, 17f, "#FFFFFF", true)
-        val t2 = text(short, 12.5f, "#C9D3EE")
-        t1.maxLines = 1
+        val t2 = text(short, 12f, "#C9D3EE")
         t2.maxLines = 2
-        tile.addView(t1, lp(top = if (big) 28f else 14f))
-        tile.addView(t2, lp(top = 4f))
-        focusable(tile, shape("#1FFFFFFF", 22f, "#29FFFFFF"), shape("#FFFFFF", 22f, "#FFFFFF"))
+        tile.addView(t2, lp(top = 8f))
+        focusable(tile, shape("#0DFFFFFF", 12f, "#3878AAFF"), shape("#FFD400", 12f, "#FFFFFF", 2f))
         tile.setOnFocusChangeListener { _, has ->
             t1.setTextColor(Color.parseColor(if (has) "#0A1A44" else "#FFFFFF"))
             t2.setTextColor(Color.parseColor(if (has) "#33406A" else "#C9D3EE"))
-            icon.setTextColor(Color.parseColor(if (has) "#1C3E96" else "#FFE066"))
-            if (has) { more.text = says[f.key] ?: ""; Fonts.fit(more) }
+            icon.setTextColor(Color.parseColor(if (has) "#0A1A44" else "#FFD400"))
+            if (has) { more.text = "$name: " + (says[f.key] ?: ""); more.visibility = View.VISIBLE; Fonts.fit(more) }
         }
         tile.setOnClickListener {
             tg.on = !tg.on
@@ -302,10 +306,10 @@ internal fun SettingsScreen.featureTiles(list: List<Features.One>, names: Map<St
             onLook()
             done(f)
         }
-        line?.addView(tile, LinearLayout.LayoutParams(0, wrap, 1f).also { if (i % per > 0) it.marginStart = px(12f) })
+        line?.addView(tile, LinearLayout.LayoutParams(0, wrap, 1f).also { if (i % per > 0) it.marginStart = px(9f) })
     }
     // Empty places at the end of the last row, so the tiles keep one size.
     val left = (per - list.size % per) % per
-    repeat(left) { line?.addView(View(a), LinearLayout.LayoutParams(0, 0, 1f).also { it.marginStart = px(12f) }) }
-    add(more, 14f)
+    repeat(left) { line?.addView(View(a), LinearLayout.LayoutParams(0, 0, 1f).also { it.marginStart = px(9f) }) }
+    add(more, 12f)
 }
