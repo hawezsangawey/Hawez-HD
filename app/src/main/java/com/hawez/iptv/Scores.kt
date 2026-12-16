@@ -14,8 +14,8 @@ import android.widget.LinearLayout
 import android.widget.TextView
 
 // Settings → Features → live scores: while matches of the panel's list are being played, a thin line at the top
-// of the picture runs with their scores and minutes, as the panel writes them. The list is asked again every
-// minute while a match is near or on, and not at all otherwise.
+// of the picture runs with their scores and minutes, as the panel writes them. The list is asked again every three
+// minutes while a match is near or on, and not at all otherwise.
 object Scores {
     private var bar: LinearLayout? = null
     private var words: TextView? = null
@@ -26,7 +26,7 @@ object Scores {
         if (!Features.on(a, Features.SCORES)) { hide(); return }
         val now = System.currentTimeMillis()
         val near = Games.last.any { now > it.at - 10 * 60_000L && gameState(it.at, now) < 2 }
-        if (near && SystemClock.elapsedRealtime() - asked > 55_000L) {
+        if (near && SystemClock.elapsedRealtime() - asked > 3 * 60_000L) {
             asked = SystemClock.elapsedRealtime()
             Games.fetch(a) { draw(a) }
         }
