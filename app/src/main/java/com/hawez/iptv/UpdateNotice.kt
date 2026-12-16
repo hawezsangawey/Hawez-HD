@@ -411,8 +411,8 @@ class App : Application() {
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             override fun onActivityCreated(activity: Activity, state: Bundle?) {}
             override fun onActivityStarted(activity: Activity) {}
-            override fun onActivityResumed(activity: Activity) { UpdateNotice.look(activity); CacheGuard.check(activity); PrayerAlert.watch(activity) }
-            override fun onActivityPaused(activity: Activity) = PrayerAlert.leave(activity)
+            override fun onActivityResumed(activity: Activity) { UpdateNotice.look(activity); CacheGuard.check(activity); PrayerAlert.watch(activity); Trial.watch(activity) }
+            override fun onActivityPaused(activity: Activity) { PrayerAlert.leave(activity); Trial.leave(activity) }
             override fun onActivityStopped(activity: Activity) {}
             override fun onActivitySaveInstanceState(activity: Activity, state: Bundle) {}
             override fun onActivityDestroyed(activity: Activity) = UpdateNotice.closed(activity)
