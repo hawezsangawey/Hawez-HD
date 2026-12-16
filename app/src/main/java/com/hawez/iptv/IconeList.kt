@@ -118,6 +118,8 @@ class IconeList(
     }
 
     private var root: FrameLayout? = null
+    // A receiver skin (Skin.kt) chosen in Settings: its own list takes the place of this one.
+    private val skin by lazy { SkinList(a, list, playing, play, group, groupName) }
     private var bar: IconeBar? = null
     private var groups: IconeGroups? = null
     private val rows = ArrayList<Pair<Int, Row>>()
@@ -184,10 +186,12 @@ class IconeList(
 
     private fun isPlaying(c: Channel?) = c != null && c.url == playing()?.url
 
-    val isOpen get() = root != null
+    val isOpen get() = root != null || skin.isOpen
 
     // Opens the list on the channel playing; false when Settings has another list, or there is no channel yet.
     fun open(): Boolean {
+        if (Skins.on(a)) { closeOwn(); return skin.open() }
+        skin.close()
         if (!on(a) || list().isEmpty()) return false
         sel = placeIn(list(), playing()).coerceAtLeast(0)
         if (root == null) build()
@@ -197,6 +201,11 @@ class IconeList(
     }
 
     fun close() {
+        skin.close()
+        closeOwn()
+    }
+
+    private fun closeOwn() {
         val r = root ?: return
         r.removeCallbacks(tick)
         (r.parent as? ViewGroup)?.removeView(r)
@@ -310,6 +319,7 @@ class IconeList(
 
     // A key of the remote while the list is up; false for the keys it leaves to the screen.
     fun key(e: KeyEvent): Boolean {
+        if (skin.isOpen) return skin.key(e)
         if (root == null) return false
         if (groups != null && e.keyCode in listOf(KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_PROG_RED)) {
             if (e.repeatCount == 0) shut()
