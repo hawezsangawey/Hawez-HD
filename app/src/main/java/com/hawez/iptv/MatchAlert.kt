@@ -5,14 +5,14 @@ import android.content.Context
 import android.os.SystemClock
 
 // Settings → Features → match alerts: ten minutes before a match of the panel's list starts, a window says so,
-// and OK plays its channel. Each match is told once. The list of matches is asked again every half hour.
+// and OK plays its channel. Each match is told once. The list of matches is asked again every hour.
 // Nothing is said of a match whose channel is not in the list, or that is already on air.
 object MatchAlert {
     private var asked = 0L
 
     fun check(a: Activity, all: List<Channel>, playing: Channel?, play: (Channel) -> Unit) {
         if (!Features.on(a, Features.ALERTS)) return
-        if (SystemClock.elapsedRealtime() - asked > 30 * 60_000L) {
+        if (SystemClock.elapsedRealtime() - asked > 60 * 60_000L) {
             asked = SystemClock.elapsedRealtime()
             Games.fetch(a) {}
         }
