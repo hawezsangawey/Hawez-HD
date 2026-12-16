@@ -40,6 +40,10 @@ object Access {
     @Volatile
     var expires: String? = null
         private set
+    // Whether the code is a paying customer's, as the server last said with the list (Trial.kt); null: not said.
+    @Volatile
+    var paid: Boolean? = null
+        private set
 
     // What the welcome page says when /join made a new code (Gift.kt): how many months were given, and the
     // Telegram channel to join. Null when the server did not ask for that page.
@@ -145,6 +149,7 @@ object Access {
         val text = if (ours && t != null && c.getHeaderField("x-sealed") == "1") Seal.open(c.getInputStream().use { it.readBytes() }, dev, t)
         else c.getInputStream().bufferedReader().use { it.readText() }
         expires = if (ours) c.getHeaderField("x-expires")?.trim()?.ifEmpty { null } else null
+        if (ours) c.getHeaderField("x-paid")?.let { paid = it.trim() == "1" }
         return text
     }
 
