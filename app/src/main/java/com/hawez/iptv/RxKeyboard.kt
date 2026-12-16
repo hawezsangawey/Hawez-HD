@@ -39,6 +39,7 @@ object RxKeyboard {
     // Puts the receiver keyboard on an input: OK on it opens the keyboard in place of the device's.
     // "done" is called when «OK / گەڕان» is pressed on the keyboard.
     fun attach(a: Activity, input: EditText, done: () -> Unit) {
+        last = java.lang.ref.WeakReference(input)
         input.setOnKeyListener { _, code, e ->
             val ok = code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER
             val rx = wanted(a)
@@ -50,7 +51,11 @@ object RxKeyboard {
         input.showSoftInputOnFocus = !wanted(a)
     }
 
+    // The box written in last: words typed on the phone remote go into it (PhoneRemote.kt).
+    var last: java.lang.ref.WeakReference<EditText>? = null
+
     fun show(a: Activity, input: EditText, done: () -> Unit) {
+        last = java.lang.ref.WeakReference(input)
         input.showSoftInputOnFocus = false
         val dp = a.resources.displayMetrics.density
         fun px(v: Float) = (v * dp).toInt()
