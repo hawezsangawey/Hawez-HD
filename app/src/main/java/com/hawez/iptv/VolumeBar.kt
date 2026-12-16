@@ -129,7 +129,7 @@ class VolumeBar(private val a: Activity) {
             hint.visibility = if (fixed) View.GONE else View.VISIBLE
         } else {
             capsule.part = p / 100f
-            capsule.level = p
+            capsule.shown = p
         }
         val v = if (useBar) bar else cap
         if (cur !== v) { cur.removeCallbacks(hide); cur.visibility = View.GONE }
@@ -160,7 +160,7 @@ class VolumeBar(private val a: Activity) {
         private val speaker = Speaker(Color.WHITE)
         var part = 0f
             set(v) { field = v.coerceIn(0f, 1f); invalidateSelf() }
-        var level = 0
+        var shown = 0
             set(v) { field = v; speaker.off = v == 0; invalidateSelf() }
 
         override fun draw(c: Canvas) {
@@ -196,9 +196,9 @@ class VolumeBar(private val a: Activity) {
             p.textSize = 20 * dp * (t.width() / (48 * dp)).coerceIn(.75f, 1f)
             p.textAlign = Paint.Align.CENTER
             val inYellow = t.bottom - top > p.textSize * 2
-            p.color = when { level == 0 -> Color.parseColor("#FF6FAE"); inYellow -> Color.parseColor("#0A1A44"); else -> Color.parseColor("#FFD400") }
+            p.color = when { shown == 0 -> Color.parseColor("#FF6FAE"); inYellow -> Color.parseColor("#0A1A44"); else -> Color.parseColor("#FFD400") }
             val y = if (inYellow) top + 10 * dp + p.textSize * .8f else top - 8 * dp
-            c.drawText(level.toString(), t.centerX(), y, p)
+            c.drawText(shown.toString(), t.centerX(), y, p)
             // The speaker at the top of the track.
             val s = (t.width() * .42f).toInt()
             val sx = t.centerX().toInt() - s / 2
