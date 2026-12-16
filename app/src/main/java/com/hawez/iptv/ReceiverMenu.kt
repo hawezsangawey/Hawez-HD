@@ -27,7 +27,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-// «مێنیووی سەرەکی»: the blue key opens it in place of Settings, as a satellite receiver's MENU. Twelve big tiles;
+// «مێنیووی سەرەکی»: the blue key opens it in place of Settings, as a satellite receiver's MENU. Twelve big tiles and «لەنچەر» under them;
 // the parts of Settings open from them at their own section (SettingsScreen.kt), and «زانیاری سیستەم» and
 // «ئامرازەکان» are windows of their own here. All in the receiver's blue: a navy window, a blue title bar with a
 // yellow line under it, the tile under the remote in yellow, and the keys at the bottom.
@@ -149,10 +149,22 @@ class ReceiverMenu(
                 v.addView(e)
                 pick(v, listOf(n, e), 16f, t.second)
                 if (first == null) first = v
-                row.addView(v, LinearLayout.LayoutParams(0, px(104f), 1f).also { if (i > 0) it.marginStart = px(14f) })
+                row.addView(v, LinearLayout.LayoutParams(0, px(96f), 1f).also { if (i > 0) it.marginStart = px(14f) })
             }
             body.addView(row, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = if (k == 0) 0 else px(14f) })
         }
+        // Under the tiles, the whole width: «لەنچەر» (LauncherInfo.kt), with whether it is on.
+        val l = LinearLayout(a)
+        l.gravity = Gravity.CENTER_VERTICAL
+        l.setPadding(px(18f), 0, px(18f), 0)
+        val ln = text("🏠  Hawez Launcher · لەنچەر", 16f, Color.WHITE, true)
+        val on = LauncherInfo.active(a)
+        val ls = text(if (on) "● چالاکە  ›" else "شاشەی سەرەکی بۆ تی‌ڤی و بۆکس  ›", 13f, if (on) Color.parseColor("#22C55E") else Color.WHITE)
+        l.addView(ln)
+        l.addView(View(a), LinearLayout.LayoutParams(0, 1, 1f))
+        l.addView(ls)
+        pick(l, listOf(ln) + if (on) emptyList() else listOf(ls), 14f) { d.dismiss(); LauncherInfo.show(a) }
+        body.addView(l, LinearLayout.LayoutParams(-1, px(52f)).also { it.topMargin = px(14f) })
         show(d)
         first?.requestFocus()
     }
