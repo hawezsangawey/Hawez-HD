@@ -37,7 +37,7 @@ object Premium {
     fun on(c: Context) = Trial.paid(c)
 
     // A Premium channel this code may not open (PlayerScreen.kt asks before giving the player its link).
-    fun locked(link: String) = link == LOCKED
+    fun locked(link: String) = link.startsWith(LOCKED)
 
     // Sample P2: the window when a Free code opens a Premium channel.
     fun ask(a: Activity, ch: Channel?) {
