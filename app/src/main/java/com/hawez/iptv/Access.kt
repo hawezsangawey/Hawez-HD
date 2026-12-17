@@ -143,11 +143,16 @@ object Access {
                     return fetch(u, true)
                 }
                 val message = o.optString("message", "")
-                if (status == 403) throw CodeException(if (message.isNotEmpty()) message else refused)
+                // Only our server's own word ({"error": …}) refuses the code. Anything else, such as Cloudflare's page
+                // when the day's requests are used up (error 1027), is a failure for now: the list kept stays.
+                if (status == 403 && o.has("error")) throw CodeException(if (message.isNotEmpty()) message else refused)
+                if (status == 403) throw IOException("HTTP 403")
             }
         }
         val text = if (ours && t != null && c.getHeaderField("x-sealed") == "1") Seal.open(c.getInputStream().use { it.readBytes() }, dev, t)
         else c.getInputStream().bufferedReader().use { it.readText() }
+        // A page in place of a list (an error page from Cloudflare, say) is not kept over the list the app has.
+        if (ours && !text.trimStart('\uFEFF', ' ', '\r', '\n', '\t').startsWith("#EXTM3U") && !text.contains("#EXTINF")) throw IOException("not a list")
         expires = if (ours) c.getHeaderField("x-expires")?.trim()?.ifEmpty { null } else null
         if (ours) c.getHeaderField("x-paid")?.let { paid = it.trim() == "1" }
         return text
