@@ -3,13 +3,18 @@ package com.hawez.iptv
 import android.app.Activity
 import android.app.Dialog
 import android.content.Context
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.StateListDrawable
 import android.os.Handler
 import android.os.Looper
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.ReplacementSpan
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -26,7 +31,58 @@ import java.util.Locale
 // Whether this code is «💎 Premium» (chosen in the panel; the server says so with the list, Access.kt). Everything
 // paid in the app asks here: the looks below, paid channels, and what comes later.
 object Premium {
+    // What a Free code gets in place of a Premium channel's link (the server's lists.js): nothing to play.
+    const val LOCKED = "http://127.0.0.1:9/hz-premium"
+
     fun on(c: Context) = Trial.paid(c)
+
+    // A Premium channel this code may not open (PlayerScreen.kt asks before giving the player its link).
+    fun locked(link: String) = link == LOCKED
+
+    // Sample P2: the window when a Free code opens a Premium channel.
+    fun ask(a: Activity, ch: Channel?) {
+        val head = LinearLayout(a)
+        head.gravity = Gravity.CENTER_VERTICAL
+        head.layoutDirection = View.LAYOUT_DIRECTION_RTL
+        head.addView(Trial.coin(a, 64f, 34f))
+        val n = LinearLayout(a)
+        n.orientation = LinearLayout.VERTICAL
+        n.addView(Trial.text(a, ch?.name ?: "", 22f, Color.WHITE, true))
+        head.addView(n, LinearLayout.LayoutParams(-2, -2).also { it.marginStart = Trial.dp(a, 14f) })
+        Trial.window(a, "کەناڵی Premium", "PREMIUM CHANNEL", head, "ئەم کەناڵە تەنها بۆ بەشداربووانی 💎 Premiumـە",
+            "بۆ کڕینی Premium پەیوەندیمان پێوە بکە", null, "گەڕانەوە")
+    }
+}
+
+// A Premium channel's name with the yellow «$» after it (sample P1), for a list made of texts.
+fun payName(c: Channel, name: CharSequence = c.name): CharSequence =
+    if (!c.pay) name else SpannableStringBuilder(name).append("  ").append("$", Coin(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+
+// The same for a list drawn by the app itself (the skins): the «$» as a letter.
+fun payText(c: Channel): String = if (c.pay) c.name + "  $" else c.name
+
+// A yellow coin with a dark «$» in it, as big as the letters around it.
+class Coin : ReplacementSpan() {
+    override fun getSize(p: Paint, t: CharSequence?, start: Int, end: Int, fm: Paint.FontMetricsInt?): Int = (p.textSize * 1.05f).toInt()
+
+    override fun draw(c: Canvas, t: CharSequence?, start: Int, end: Int, x: Float, top: Int, y: Int, bottom: Int, p: Paint) {
+        val size = p.textSize
+        val color = p.color
+        val r = size * 0.5f
+        val cx = x + r
+        val cy = (top + bottom) / 2f
+        p.color = 0xFFFFD400.toInt()
+        c.drawCircle(cx, cy, r, p)
+        p.color = 0xFF0A1A44.toInt()
+        p.textSize = size * 0.7f
+        val bold = p.isFakeBoldText
+        p.isFakeBoldText = true
+        val w = p.measureText("$")
+        c.drawText("$", cx - w / 2, cy - (p.descent() + p.ascent()) / 2, p)
+        p.isFakeBoldText = bold
+        p.textSize = size
+        p.color = color
+    }
 }
 
 // The paid looks of the channel list (Settings → ڕووکار → «لیستی کەناڵەکان»: every one but «ئاسایی»). A Premium
@@ -95,9 +151,9 @@ object Trial {
         a.recreate()
     }
 
-    private fun dp(a: Activity, v: Float) = (v * a.resources.displayMetrics.density).toInt()
+    internal fun dp(a: Activity, v: Float) = (v * a.resources.displayMetrics.density).toInt()
 
-    private fun text(a: Activity, s: String, sp: Float, col: Int, bold: Boolean = false) = TextView(a).also {
+    internal fun text(a: Activity, s: String, sp: Float, col: Int, bold: Boolean = false) = TextView(a).also {
         it.text = s
         it.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
         it.setTextColor(col)
@@ -106,7 +162,7 @@ object Trial {
         Fonts.fit(it)
     }
 
-    private fun coin(a: Activity, size: Float, sp: Float) = text(a, "$", sp, ink, true).also {
+    internal fun coin(a: Activity, size: Float, sp: Float) = text(a, "$", sp, ink, true).also {
         it.background = GradientDrawable().also { g -> g.shape = GradientDrawable.OVAL; g.setColor(yellow) }
         it.layoutParams = LinearLayout.LayoutParams(dp(a, size), dp(a, size))
     }
@@ -160,6 +216,15 @@ object Trial {
 
     // Sample SK2: the window when the five minutes are over.
     private fun notice(a: Activity) {
+        val top = FrameLayout(a)
+        top.addView(coin(a, 64f, 34f), FrameLayout.LayoutParams(dp(a, 64f), dp(a, 64f), Gravity.CENTER))
+        window(a, "ستایلی Premium", "PREMIUM SKIN", top, "٥ خولەکی تاقیکردنەوەی ئەمڕۆت تەواو بوو",
+            "ئەم ستایلانە تەنها بۆ بەشداربووانی 💎 Premiumـن", "سبەی دووبارە ٥ خولەک تاقی دەکەیتەوە", "گەڕانەوە بۆ ئاسایی")
+    }
+
+    // The receiver's window of SK2 and P2: the blue bar, what is at the top, three lines, and three buttons
+    // (a code, the contacts as a QR in place of the top, and back).
+    internal fun window(a: Activity, title: String, en: String, head: View, one: String, two: String, three: String?, back: String) {
         val d = Dialog(a)
         d.requestWindowFeature(Window.FEATURE_NO_TITLE)
         val w = LinearLayout(a)
@@ -173,9 +238,9 @@ object Trial {
         bar.layoutDirection = View.LAYOUT_DIRECTION_RTL
         bar.setPadding(dp(a, 14f), 0, dp(a, 14f), 0)
         bar.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.parseColor("#2A5BD7"), Color.parseColor("#173A9A")))
-        bar.addView(text(a, "ستایلی Premium", 16f, Color.WHITE, true))
+        bar.addView(text(a, title, 16f, Color.WHITE, true))
         bar.addView(View(a), LinearLayout.LayoutParams(0, 1, 1f))
-        bar.addView(text(a, "PREMIUM SKIN", 11f, 0xD9FFFFFF.toInt()))
+        bar.addView(text(a, en, 11f, 0xD9FFFFFF.toInt()))
         w.addView(bar, LinearLayout.LayoutParams(-1, dp(a, 38f)))
         w.addView(View(a).also { it.setBackgroundColor(yellow) }, LinearLayout.LayoutParams(-1, dp(a, 2f)))
         val body = LinearLayout(a)
@@ -183,11 +248,11 @@ object Trial {
         body.gravity = Gravity.CENTER_HORIZONTAL
         body.setPadding(dp(a, 20f), dp(a, 16f), dp(a, 20f), dp(a, 16f))
         val top = FrameLayout(a)
-        top.addView(coin(a, 64f, 34f), FrameLayout.LayoutParams(dp(a, 64f), dp(a, 64f), Gravity.CENTER))
+        top.addView(head, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
         body.addView(top, LinearLayout.LayoutParams(-2, -2))
-        body.addView(text(a, "٥ خولەکی تاقیکردنەوەی ئەمڕۆت تەواو بوو", 18f, Color.WHITE, true), LinearLayout.LayoutParams(-2, -2).also { it.topMargin = dp(a, 12f) })
-        body.addView(text(a, "ئەم ستایلانە تەنها بۆ بەشداربووانی 💎 Premiumـن", 15f, Color.parseColor("#D5DEF5")), LinearLayout.LayoutParams(-2, -2).also { it.topMargin = dp(a, 6f) })
-        body.addView(text(a, "سبەی دووبارە ٥ خولەک تاقی دەکەیتەوە", 13f, Color.parseColor("#A0B2DC")), LinearLayout.LayoutParams(-2, -2).also { it.topMargin = dp(a, 4f) })
+        body.addView(text(a, one, 18f, Color.WHITE, true), LinearLayout.LayoutParams(-2, -2).also { it.topMargin = dp(a, 12f) })
+        body.addView(text(a, two, 15f, Color.parseColor("#D5DEF5")), LinearLayout.LayoutParams(-2, -2).also { it.topMargin = dp(a, 6f) })
+        if (three != null) body.addView(text(a, three, 13f, Color.parseColor("#A0B2DC")), LinearLayout.LayoutParams(-2, -2).also { it.topMargin = dp(a, 4f) })
         val row = LinearLayout(a)
         row.layoutDirection = View.LAYOUT_DIRECTION_RTL
         val code = button(a, "نووسینی کۆد", true) {
@@ -201,7 +266,7 @@ object Trial {
         }
         row.addView(code, LinearLayout.LayoutParams(0, -2, 1f))
         row.addView(button(a, "پەیوەندی (QR)", false) { qr(a, top) }, LinearLayout.LayoutParams(0, -2, 1f).also { it.marginStart = dp(a, 10f) })
-        row.addView(button(a, "گەڕانەوە بۆ ئاسایی", false) { d.dismiss() }, LinearLayout.LayoutParams(0, -2, 1f).also { it.marginStart = dp(a, 10f) })
+        row.addView(button(a, back, false) { d.dismiss() }, LinearLayout.LayoutParams(0, -2, 1f).also { it.marginStart = dp(a, 10f) })
         body.addView(row, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(a, 18f) })
         w.addView(body)
         d.setContentView(w)
