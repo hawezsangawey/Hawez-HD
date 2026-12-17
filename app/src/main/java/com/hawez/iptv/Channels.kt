@@ -155,7 +155,7 @@ class ChannelAdapter(
         h.itemView.background = Looks.row(h.itemView.context)
         val isSelected = c.url in selected
         h.num.text = if (isSelected) "✓" else String.format(Locale.US, "%04d", pos + 1)
-        h.name.text = marked(c.name, hit)
+        h.name.text = payName(c, marked(c.name, hit))
         h.name.setTextColor(
             when {
                 isSelected -> Color.parseColor("#7CFFB2")
