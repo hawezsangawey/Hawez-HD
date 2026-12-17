@@ -28,7 +28,7 @@ class SkinGuide : SkinLook() {
             if (foc) p.box(60f, y - 40, 520f, y + 40, 12f, 0xFF1E6EFF.toInt(), 0xFF783CFF.toInt(), true)
             p.text(n.toString(), 90f, y, if (foc) 30f else 24f, if (foc) white else grey, true)
             p.logo(c, 240f, y, if (foc) 110f else 90f, if (foc) 56f else 46f, 8f)
-            p.text(c.name, 310f, y, if (foc) 26f else 22f, if (foc) white else grey, foc, max = 200f)
+            p.text(payText(c), 310f, y, if (foc) 26f else 22f, if (foc) white else grey, foc, max = 200f)
         }
         if (d.list.isNotEmpty()) {
             p.text("▲", 240f, 498f, 20f, grey, align = 0)
@@ -78,7 +78,7 @@ class SkinGuide : SkinLook() {
             val (on, next) = d.epg(c)
             p.text((k + 1).toString(), 80f, y + 36, 24f, if (foc) white else grey, true)
             p.logo(c, 220f, y + 36, 100f, 52f, 8f)
-            p.text((if (c.url in d.favs) "★ " else "") + c.name, 290f, y + 36, 22f, white, true, max = 250f)
+            p.text((if (c.url in d.favs) "★ " else "") + payText(c), 290f, y + 36, 22f, white, true, max = 250f)
             p.text(on?.title ?: "No Information", 560f, y + 26, 22f, white, true, max = 510f)
             p.bar(560f, y + 54, 1080f, 4f, d.done(on), if (foc) white else track, if (foc) 0xFF0A143C.toInt() else blue)
             p.text(next?.title ?: "", 1120f, y + 36, 22f, if (foc) white else 0xFFA0AFC8.toInt(), max = 410f)
