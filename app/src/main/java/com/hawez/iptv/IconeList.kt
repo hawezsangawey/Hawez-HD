@@ -176,7 +176,7 @@ class IconeList(
             if (c == null) return
             logo.set(c, 13 * f.s)
             num.text = (i + 1).toString()
-            name.text = (if (c.url in favs) "★ " else "") + c.name
+            name.text = payName(c, (if (c.url in favs) "★ " else "") + c.name)
             Fonts.fit(name)
             val t = if (a.getSharedPreferences("kurdtv", 0).getBoolean("epg_on", true)) Epg.of(c, now).first?.title ?: "" else ""
             prog.text = t.ifEmpty { "No Information" }
