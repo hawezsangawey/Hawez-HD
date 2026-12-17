@@ -96,7 +96,7 @@ class SkinR(private val green: Boolean) : SkinLook() {
             val on = d.epg(c).first
             p.text((k + 1).toString(), 80f, cy, 28f, if (foc) ink else accent, true)
             p.logo(c, 197f, cy, 90f, 52f)
-            p.text(c.name, 262f, cy - 13, 26f, if (foc) ink else white, true, max = 220f)
+            p.text(payText(c), 262f, cy - 13, 26f, if (foc) ink else white, true, max = 220f)
             p.text(on?.title ?: "", 262f, cy + 16, 18f, if (foc) ink else sub, max = 220f)
             p.bar(490f, cy + 16, 600f, 5f, d.done(on), if (foc) white else track, if (foc) ink else accent)
             if (c.url in d.favs) p.text("★", 600f, cy - 14, 20f, if (foc) ink else accent, align = 1)
