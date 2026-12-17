@@ -23,9 +23,14 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-// The paid looks of the channel list (Settings → ڕووکار → «لیستی کەناڵەکان»: every one but «ئاسایی»). A paying
-// customer («💲 پارەدار» in the panel; the server says so with the list, Access.kt) has them always. Any other code
-// has five minutes a day of them, counted while the screen is up, with a small pill in the top corner (sample SK1).
+// Whether this code is «💎 Premium» (chosen in the panel; the server says so with the list, Access.kt). Everything
+// paid in the app asks here: the looks below, paid channels, and what comes later.
+object Premium {
+    fun on(c: Context) = Trial.paid(c)
+}
+
+// The paid looks of the channel list (Settings → ڕووکار → «لیستی کەناڵەکان»: every one but «ئاسایی»). A Premium
+// code has them always. A Free one has five minutes a day of them, counted while the screen is up, with a small pill in the top corner (sample SK1).
 // When they are over the list goes back to «ئاسایی» and a window says so (sample SK2): enter a code, the contacts
 // as a QR, or back. Told by App (UpdateNotice.kt) when a screen comes up or goes.
 object Trial {
@@ -74,7 +79,7 @@ object Trial {
                 prefs(a).edit().putBoolean("trial_notice", false).apply()
                 notice(a)
             }
-            if (premium(a) && !paid(a)) {
+            if (premium(a) && !Premium.on(a)) {
                 if (left(a) <= 0) return over(a)
                 prefs(a).edit().putString("trial_day", today()).putLong("trial_used", used(a) + 1000).apply()
                 showPill(a)
@@ -168,7 +173,7 @@ object Trial {
         bar.layoutDirection = View.LAYOUT_DIRECTION_RTL
         bar.setPadding(dp(a, 14f), 0, dp(a, 14f), 0)
         bar.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.parseColor("#2A5BD7"), Color.parseColor("#173A9A")))
-        bar.addView(text(a, "ستایلی پارەدار", 16f, Color.WHITE, true))
+        bar.addView(text(a, "ستایلی Premium", 16f, Color.WHITE, true))
         bar.addView(View(a), LinearLayout.LayoutParams(0, 1, 1f))
         bar.addView(text(a, "PREMIUM SKIN", 11f, 0xD9FFFFFF.toInt()))
         w.addView(bar, LinearLayout.LayoutParams(-1, dp(a, 38f)))
@@ -181,7 +186,7 @@ object Trial {
         top.addView(coin(a, 64f, 34f), FrameLayout.LayoutParams(dp(a, 64f), dp(a, 64f), Gravity.CENTER))
         body.addView(top, LinearLayout.LayoutParams(-2, -2))
         body.addView(text(a, "٥ خولەکی تاقیکردنەوەی ئەمڕۆت تەواو بوو", 18f, Color.WHITE, true), LinearLayout.LayoutParams(-2, -2).also { it.topMargin = dp(a, 12f) })
-        body.addView(text(a, "ئەم ستایلانە تەنها بۆ بەشداربووانی پارەدارن", 15f, Color.parseColor("#D5DEF5")), LinearLayout.LayoutParams(-2, -2).also { it.topMargin = dp(a, 6f) })
+        body.addView(text(a, "ئەم ستایلانە تەنها بۆ بەشداربووانی 💎 Premiumـن", 15f, Color.parseColor("#D5DEF5")), LinearLayout.LayoutParams(-2, -2).also { it.topMargin = dp(a, 6f) })
         body.addView(text(a, "سبەی دووبارە ٥ خولەک تاقی دەکەیتەوە", 13f, Color.parseColor("#A0B2DC")), LinearLayout.LayoutParams(-2, -2).also { it.topMargin = dp(a, 4f) })
         val row = LinearLayout(a)
         row.layoutDirection = View.LAYOUT_DIRECTION_RTL
