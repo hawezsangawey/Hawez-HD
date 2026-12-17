@@ -300,11 +300,13 @@ abstract class PlayerScreen : AppCompatActivity() {
         showResolution()
         val link = turn.current
         val c = playing
-        // A web page with a player in it (Embed.kt): its stream is found first, if the channel is still the one.
+        // A web page with a player in it (Embed.kt): its stream is found first.
         if (Embed.of(link)) Embed.find(link, c) { if (turn.current == link && playing === c) give(it ?: link, c) } else give(link, c)
     }
 
     private fun give(link: String, c: Channel?) {
+        // Premium channel, Free code: window P2 (Trial.kt).
+        if (Premium.locked(link)) { player?.stop(); Premium.ask(this, c); return }
         player?.apply {
             if (SoftDecode.set(c)) stop()
             setMediaItem(mediaItem(link, c))
