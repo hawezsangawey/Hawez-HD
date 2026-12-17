@@ -108,7 +108,7 @@ class RxList(
             if (c == null) return
             num.text = String.format(Locale.US, "%03d", i + 1)
             logo.set(c, dp, 10 * dp)
-            name.text = c.name
+            name.text = payName(c)
             Fonts.fit(name)
             val p = if (a.getSharedPreferences("kurdtv", 0).getBoolean("epg_on", true)) Epg.of(c).first else null
             prog.text = p?.title ?: ""
