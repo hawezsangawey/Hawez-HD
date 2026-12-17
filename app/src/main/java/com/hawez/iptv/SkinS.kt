@@ -63,7 +63,7 @@ class SkinWheel : SkinLook() {
             if (k == 0) p.box(x - w / 2 - 6, y - h / 2 - 6, x + w / 2 + 6, y + h / 2 + 6, h / 2 + 6, cyan, 0xFFA050FF.toInt(), true)
             p.box(x - w / 2, y - h / 2, x + w / 2, y + h / 2, h / 2, 0xF5281E64.toInt(), 0xFA120A32.toInt())
             p.logo(c, x - w / 2 + h * 0.75f, y, h, h * 0.66f, 8f)
-            p.text(c.name, x - w / 2 + h * 1.4f, y - h * 0.14f, 24 * sc, WHITE, true, max = w - h * 1.6f)
+            p.text(payText(c), x - w / 2 + h * 1.4f, y - h * 0.14f, 24 * sc, WHITE, true, max = w - h * 1.6f)
             p.text((i + 1).toString() + if (c.url in d.favs) "  ★" else "", x - w / 2 + h * 1.4f, y + h * 0.24f, 17 * sc, cyan, true)
         }
         card(p, d)
@@ -129,7 +129,7 @@ class SkinSplit : SkinLook() {
             val on = d.epg(c).first
             p.text((k + 1).toString(), 56f, y + 38, 26f, if (foc) ink else orange, true)
             p.logo(c, 170f, y + 38, 84f, 56f, 8f)
-            p.text((if (c.url in d.favs) "★ " else "") + c.name, 232f, y + 26, 24f, if (foc) ink else WHITE, true, max = 360f)
+            p.text((if (c.url in d.favs) "★ " else "") + payText(c), 232f, y + 26, 24f, if (foc) ink else WHITE, true, max = 360f)
             p.text(on?.title ?: "", 232f, y + 54, 17f, if (foc) 0xFF461E00.toInt() else pale, max = 360f)
             if (foc) p.text("▶", 620f, y + 38, 20f, ink, align = 1)
         }
