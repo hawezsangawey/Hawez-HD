@@ -91,6 +91,8 @@ class Remote(
 
     private fun commit() {
         val l = list()
+        // 900: «کەناڵی ٩٠٠», the films of Hawez VOD at their times (VodLiveActivity.kt), unless the list is that long.
+        if (typed == "900" && l.size < 900) { typed = ""; hide(); VodLiveActivity.start(a); return }
         val i = numberPlace(typed, l.size)
         typed = ""
         if (i < 0) { show("نییە"); h.postDelayed({ hide() }, 900); return }
@@ -142,8 +144,9 @@ class Remote(
         if (!digits) Fonts.fit(t)
         val l = list()
         val i = if (digits) numberPlace(s, l.size) else -1
-        name?.text = if (i >= 0) l[i].name else ""
-        name?.visibility = if (i >= 0) View.VISIBLE else View.GONE
+        val vod = s == "900" && l.size < 900
+        name?.text = if (i >= 0) l[i].name else if (vod) "سینەمای Hawez · VOD" else ""
+        name?.visibility = if (i >= 0 || vod) View.VISIBLE else View.GONE
         (t.parent as? View)?.bringToFront()
     }
 
