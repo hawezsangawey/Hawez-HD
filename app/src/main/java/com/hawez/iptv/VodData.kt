@@ -15,13 +15,18 @@ import java.net.URLEncoder
 // in place of its own (Premium.locked, Trial.kt): it is shown, and asks for Premium when it is opened.
 class VodEp(val t: String, val src: String, val s: Int = 1)
 
+// One film of «کەناڵی ٩٠٠» (N6): from "at" (ms) for "mins" minutes; "ep", the episode of a series.
+class VodSlot(val at: Long, val id: String, val ep: Int, val mins: Int) { val end get() = at + mins * 60_000L }
+
 class VodItem(
     val id: String, val series: Boolean, val title: String, val poster: String, val desc: String,
     val cat: String, val year: Int, val pay: Boolean, val src: String, val eps: List<VodEp>,
     // VF3 of the panel: «Skip Intro» from and to (seconds), a subtitle file, a trailer, its collections, the next
     // episode by itself, and when it was added (for «نوێ», the last seven days).
     val intro: Pair<Int, Int>? = null, val sub: String = "", val trailer: String = "", val coll: List<String> = emptyList(),
-    val next: Boolean = true, val added: Long = 0L
+    val next: Boolean = true, val added: Long = 0L,
+    // N5: for Premium first, until the day "early" (YYYY-MM-DD); "soon" while that day has not come.
+    val soon: Boolean = false, val early: String = ""
 ) {
     val fresh get() = added > 0 && System.currentTimeMillis() - added < 7 * 86_400_000L
     // The link of the film, or of episode "i" of a series.
@@ -37,13 +42,18 @@ object VodData {
 
     private const val FRESH_MS = 30 * 60_000L
     @Volatile var items: List<VodItem> = emptyList()
+    // N5: the ten most watched of the last seven days, as the server counts them.
+    @Volatile var top: List<String> = emptyList()
     @Volatile private var at = 0L
     private val main = Handler(Looper.getMainLooper())
 
     private fun prefs(c: Context) = c.getSharedPreferences("kurdtv", Context.MODE_PRIVATE)
 
     private fun parse(s: String): List<VodItem> {
-        val a = JSONObject(s).optJSONArray("items") ?: JSONArray()
+        val root = JSONObject(s)
+        val a = root.optJSONArray("items") ?: JSONArray()
+        val tp = root.optJSONArray("top")
+        top = if (tp == null) emptyList() else (0 until tp.length()).map { tp.optString(it) }
         val out = ArrayList<VodItem>()
         for (i in 0 until a.length()) {
             val o = a.optJSONObject(i) ?: continue
@@ -57,7 +67,7 @@ object VodData {
                 o.optString("desc"), o.optString("cat"), o.optInt("year"), o.optBoolean("pay"), o.optString("src"), eps,
                 if (ia != null && ia.length() == 2) ia.optInt(0) to ia.optInt(1) else null, o.optString("sub"), o.optString("trailer"),
                 if (co == null) emptyList() else (0 until co.length()).map { co.optString(it) }.filter { it.isNotBlank() },
-                o.optBoolean("next", true), added))
+                o.optBoolean("next", true), added, o.optBoolean("soon"), o.optString("early")))
         }
         return out.filter { it.id.isNotEmpty() && (if (it.series) it.eps.isNotEmpty() else it.src.isNotEmpty()) }
     }
@@ -93,6 +103,27 @@ object VodData {
                 val why = if (e.message == "code") "کۆدەکەت بۆ VOD کار ناکات" else "ئینتەرنێت نییە یان سێرڤەر وەڵام نادات"
                 main.post { if (items.isEmpty()) err(why) }
             }
+        }.start()
+    }
+
+    // N6: the films of «کەناڵی ٩٠٠» not yet over, and how far this TV's clock is from the server's (ms to add).
+    // "done" on the main thread; an empty list when it could not be had.
+    fun sched(c: Context, done: (List<VodSlot>, Long) -> Unit) {
+        val code = prefs(c).getString("code", "") ?: ""
+        val u = c.getString(R.string.api_url).trimEnd('/') + "/vod?ch=1&code=" + URLEncoder.encode(code, "UTF-8") + "&device=" + Access.deviceKey(c)
+        Thread {
+            var l = emptyList<VodSlot>()
+            var skew = 0L
+            try {
+                val h = URL(u).openConnection() as HttpURLConnection
+                h.connectTimeout = 10_000
+                h.readTimeout = 15_000
+                val o = try { JSONObject(h.inputStream.bufferedReader().use { it.readText() }) } finally { h.disconnect() }
+                if (o.has("now")) skew = o.optLong("now") - System.currentTimeMillis()
+                val a = o.optJSONArray("sched") ?: JSONArray()
+                l = (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { VodSlot(it.optLong("at"), it.optString("id"), it.optInt("ep"), it.optInt("mins", 120)) } }
+            } catch (_: Exception) {}
+            main.post { done(l, skew) }
         }.start()
     }
 
