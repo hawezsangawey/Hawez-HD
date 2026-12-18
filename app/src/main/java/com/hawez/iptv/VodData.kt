@@ -96,8 +96,13 @@ object VodData {
         }.start()
     }
 
-    // ---- what has been watched: where each one was left, how long it is, and when (kept on the TV only)
-    private fun seen(c: Context) = try { JSONObject(prefs(c).getString("vod_seen", "{}") ?: "{}") } catch (_: Exception) { JSONObject() }
+    // What the profile in use may see (Profiles.kt): a children's profile, only «منداڵان».
+    fun shown(c: Context): List<VodItem> = if (Profiles.now(c).kids) items.filter { it.cat == "kids" } else items
+
+    // ---- what has been watched: where each one was left, how long it is, and when (kept on the TV only, for each
+    // profile its own: the main profile keeps the old place)
+    private fun spot(c: Context) = Profiles.key(c, "vod_seen")
+    private fun seen(c: Context) = try { JSONObject(prefs(c).getString(spot(c), "{}") ?: "{}") } catch (_: Exception) { JSONObject() }
 
     fun save(c: Context, key: String, pos: Long, dur: Long) {
         if (dur <= 0) return
@@ -109,7 +114,7 @@ object VodData {
             val ks = o.keys().asSequence().toList().sortedBy { o.optJSONObject(it)?.optLong("w") ?: 0L }
             ks.take(o.length() - 100).forEach { o.remove(it) }
         }
-        prefs(c).edit().putString("vod_seen", o.toString()).apply()
+        prefs(c).edit().putString(spot(c), o.toString()).apply()
     }
 
     fun pos(c: Context, key: String): Long = seen(c).optJSONObject(key)?.optLong("p") ?: 0L
@@ -128,7 +133,7 @@ object VodData {
         for (k in o.keys()) {
             val id = k.substringBefore('#')
             val ep = k.substringAfter('#', "0").toIntOrNull() ?: 0
-            val it = items.firstOrNull { x -> x.id == id } ?: continue
+            val it = shown(c).firstOrNull { x -> x.id == id } ?: continue
             if (out.any { x -> x.first.id == id }) {
                 val w = o.optJSONObject(k)?.optLong("w") ?: 0L
                 val old = out.indexOfFirst { x -> x.first.id == id }
