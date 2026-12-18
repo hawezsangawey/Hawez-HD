@@ -1,0 +1,130 @@
+package com.hawez.iptv
+
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+
+// Hawez VOD's films and series, as the server gives them to this code (GET /vod?code=, vod.js on the server), and
+// what has been watched of them. The list is kept on the TV and asked for again only after half an hour, so that
+// opening VOD costs the free server almost nothing. A «💎 Premium» item comes to a Free code with the locked link
+// in place of its own (Premium.locked, Trial.kt): it is shown, and asks for Premium when it is opened.
+class VodEp(val t: String, val src: String)
+
+class VodItem(
+    val id: String, val series: Boolean, val title: String, val poster: String, val desc: String,
+    val cat: String, val year: Int, val pay: Boolean, val src: String, val eps: List<VodEp>
+) {
+    // The link of the film, or of episode "i" of a series.
+    fun link(i: Int) = if (series) eps.getOrNull(i)?.src ?: "" else src
+    fun locked(i: Int) = Premium.locked(link(i))
+    // The key its watched minutes are kept under.
+    fun key(i: Int) = if (series) "$id#$i" else id
+}
+
+object VodData {
+    val cats = listOf("kurdi" to "فیلمی کوردی", "dub" to "فیلمی دۆبلاژ", "series" to "زنجیرە", "kids" to "منداڵان", "doc" to "دۆکیۆمێنتاری")
+    fun catName(k: String) = cats.firstOrNull { it.first == k }?.second ?: k
+
+    private const val FRESH_MS = 30 * 60_000L
+    @Volatile var items: List<VodItem> = emptyList()
+    @Volatile private var at = 0L
+    private val main = Handler(Looper.getMainLooper())
+
+    private fun prefs(c: Context) = c.getSharedPreferences("kurdtv", Context.MODE_PRIVATE)
+
+    private fun parse(s: String): List<VodItem> {
+        val a = JSONObject(s).optJSONArray("items") ?: JSONArray()
+        val out = ArrayList<VodItem>()
+        for (i in 0 until a.length()) {
+            val o = a.optJSONObject(i) ?: continue
+            val e = o.optJSONArray("eps") ?: JSONArray()
+            val eps = (0 until e.length()).mapNotNull { j -> e.optJSONObject(j)?.let { VodEp(it.optString("t"), it.optString("src")) } }
+            out.add(VodItem(o.optString("id"), o.optString("kind") == "series", o.optString("title"), o.optString("poster"),
+                o.optString("desc"), o.optString("cat"), o.optInt("year"), o.optBoolean("pay"), o.optString("src"), eps))
+        }
+        return out.filter { it.id.isNotEmpty() && (if (it.series) it.eps.isNotEmpty() else it.src.isNotEmpty()) }
+    }
+
+    // The list: at once from what is kept, then from the server when it is older than half an hour (or "again").
+    // "done" is called on the main thread, once or twice; "err" when nothing at all could be shown.
+    fun load(c: Context, again: Boolean, done: (List<VodItem>) -> Unit, err: (String) -> Unit) {
+        val p = prefs(c)
+        if (items.isEmpty()) {
+            try { items = parse(p.getString("vod_list", "") ?: "") ; at = p.getLong("vod_at", 0L) } catch (_: Exception) {}
+        }
+        if (items.isNotEmpty()) done(items)
+        if (!again && items.isNotEmpty() && System.currentTimeMillis() - at < FRESH_MS) return
+        if (Guard.found(c) != null) { if (items.isEmpty()) err("VOD لەگەڵ VPN یان ئەپی گرتنی لینک کار ناکات"); return }
+        val code = p.getString("code", "") ?: ""
+        val u = c.getString(R.string.api_url).trimEnd('/') + "/vod?code=" + URLEncoder.encode(code, "UTF-8") + "&device=" + Access.deviceKey(c)
+        val app = c.applicationContext
+        Thread {
+            try {
+                val h = URL(u).openConnection() as HttpURLConnection
+                h.connectTimeout = 10_000
+                h.readTimeout = 15_000
+                val text = try {
+                    if (h.responseCode == 403) throw IllegalStateException("code")
+                    h.inputStream.bufferedReader().use { it.readText() }
+                } finally { h.disconnect() }
+                val l = parse(text)
+                items = l
+                at = System.currentTimeMillis()
+                prefs(app).edit().putString("vod_list", text).putLong("vod_at", at).apply()
+                main.post { done(l) }
+            } catch (e: Exception) {
+                val why = if (e.message == "code") "کۆدەکەت بۆ VOD کار ناکات" else "ئینتەرنێت نییە یان سێرڤەر وەڵام نادات"
+                main.post { if (items.isEmpty()) err(why) }
+            }
+        }.start()
+    }
+
+    // ---- what has been watched: where each one was left, how long it is, and when (kept on the TV only)
+    private fun seen(c: Context) = try { JSONObject(prefs(c).getString("vod_seen", "{}") ?: "{}") } catch (_: Exception) { JSONObject() }
+
+    fun save(c: Context, key: String, pos: Long, dur: Long) {
+        if (dur <= 0) return
+        val o = seen(c)
+        if (pos > dur * 95 / 100) o.remove(key)
+        else o.put(key, JSONObject().put("p", pos).put("d", dur).put("w", System.currentTimeMillis()))
+        // Only the newest hundred are kept.
+        if (o.length() > 100) {
+            val ks = o.keys().asSequence().toList().sortedBy { o.optJSONObject(it)?.optLong("w") ?: 0L }
+            ks.take(o.length() - 100).forEach { o.remove(it) }
+        }
+        prefs(c).edit().putString("vod_seen", o.toString()).apply()
+    }
+
+    fun pos(c: Context, key: String): Long = seen(c).optJSONObject(key)?.optLong("p") ?: 0L
+
+    // How much of it was watched, 0 to 1 (0 when never, or watched to the end).
+    fun part(c: Context, key: String): Float {
+        val o = seen(c).optJSONObject(key) ?: return 0f
+        val d = o.optLong("d")
+        return if (d <= 0) 0f else (o.optLong("p").toFloat() / d).coerceIn(0f, 1f)
+    }
+
+    // «بەردەوامبوون لە سەیرکردن»: the films and series left halfway, the last first; with each, its episode.
+    fun going(c: Context): List<Pair<VodItem, Int>> {
+        val o = seen(c)
+        val out = ArrayList<Triple<VodItem, Int, Long>>()
+        for (k in o.keys()) {
+            val id = k.substringBefore('#')
+            val ep = k.substringAfter('#', "0").toIntOrNull() ?: 0
+            val it = items.firstOrNull { x -> x.id == id } ?: continue
+            if (out.any { x -> x.first.id == id }) {
+                val w = o.optJSONObject(k)?.optLong("w") ?: 0L
+                val old = out.indexOfFirst { x -> x.first.id == id }
+                if (w > out[old].third) out[old] = Triple(it, ep, w)
+                continue
+            }
+            out.add(Triple(it, ep, o.optJSONObject(k)?.optLong("w") ?: 0L))
+        }
+        return out.sortedByDescending { it.third }.map { it.first to it.second }
+    }
+}
