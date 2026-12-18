@@ -13,12 +13,17 @@ import java.net.URLEncoder
 // what has been watched of them. The list is kept on the TV and asked for again only after half an hour, so that
 // opening VOD costs the free server almost nothing. A «💎 Premium» item comes to a Free code with the locked link
 // in place of its own (Premium.locked, Trial.kt): it is shown, and asks for Premium when it is opened.
-class VodEp(val t: String, val src: String)
+class VodEp(val t: String, val src: String, val s: Int = 1)
 
 class VodItem(
     val id: String, val series: Boolean, val title: String, val poster: String, val desc: String,
-    val cat: String, val year: Int, val pay: Boolean, val src: String, val eps: List<VodEp>
+    val cat: String, val year: Int, val pay: Boolean, val src: String, val eps: List<VodEp>,
+    // VF3 of the panel: «Skip Intro» from and to (seconds), a subtitle file, a trailer, its collections, the next
+    // episode by itself, and when it was added (for «نوێ», the last seven days).
+    val intro: Pair<Int, Int>? = null, val sub: String = "", val trailer: String = "", val coll: List<String> = emptyList(),
+    val next: Boolean = true, val added: Long = 0L
 ) {
+    val fresh get() = added > 0 && System.currentTimeMillis() - added < 7 * 86_400_000L
     // The link of the film, or of episode "i" of a series.
     fun link(i: Int) = if (series) eps.getOrNull(i)?.src ?: "" else src
     fun locked(i: Int) = Premium.locked(link(i))
@@ -43,9 +48,16 @@ object VodData {
         for (i in 0 until a.length()) {
             val o = a.optJSONObject(i) ?: continue
             val e = o.optJSONArray("eps") ?: JSONArray()
-            val eps = (0 until e.length()).mapNotNull { j -> e.optJSONObject(j)?.let { VodEp(it.optString("t"), it.optString("src")) } }
+            val eps = (0 until e.length()).mapNotNull { j -> e.optJSONObject(j)?.let { VodEp(it.optString("t"), it.optString("src"), it.optInt("s", 1)) } }
+            val ia = o.optJSONArray("intro")
+            val co = o.optJSONArray("coll")
+            val added = try { java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", java.util.Locale.US).also { f -> f.timeZone = java.util.TimeZone.getTimeZone("UTC") }
+                .parse(o.optString("at").take(19))?.time ?: 0L } catch (_: Exception) { 0L }
             out.add(VodItem(o.optString("id"), o.optString("kind") == "series", o.optString("title"), o.optString("poster"),
-                o.optString("desc"), o.optString("cat"), o.optInt("year"), o.optBoolean("pay"), o.optString("src"), eps))
+                o.optString("desc"), o.optString("cat"), o.optInt("year"), o.optBoolean("pay"), o.optString("src"), eps,
+                if (ia != null && ia.length() == 2) ia.optInt(0) to ia.optInt(1) else null, o.optString("sub"), o.optString("trailer"),
+                if (co == null) emptyList() else (0 until co.length()).map { co.optString(it) }.filter { it.isNotBlank() },
+                o.optBoolean("next", true), added))
         }
         return out.filter { it.id.isNotEmpty() && (if (it.series) it.eps.isNotEmpty() else it.src.isNotEmpty()) }
     }
