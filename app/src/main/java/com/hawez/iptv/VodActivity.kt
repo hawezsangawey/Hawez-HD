@@ -1,0 +1,331 @@
+package com.hawez.iptv
+
+import android.animation.ValueAnimator
+import android.app.Activity
+import android.app.Dialog
+import android.content.Intent
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
+import android.os.Bundle
+import android.text.TextUtils
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.KeyEvent
+import android.view.View
+import android.view.ViewGroup
+import android.view.Window
+import android.view.WindowManager
+import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import androidx.appcompat.app.AppCompatActivity
+import coil.load
+
+// Hawez VOD, as sample V6: a slim menu on the right (the parts), and rows of posters; the poster the remote is on
+// grows, with its name, year, a few words and «▶». OK on a film plays it (VodPlayActivity.kt); on a series it opens
+// its episodes. Opened by OK held three seconds on a channel (OkHold.kt). Back goes back to the channel.
+class VodActivity : AppCompatActivity() {
+    companion object {
+        fun open(a: Activity) = a.startActivity(Intent(a, VodActivity::class.java))
+        private const val Y = 0xFFFFD400.toInt()
+        private const val INK = 0xFF0A1A44.toInt()
+        private val GR = intArrayOf(0xFF7C2D12.toInt(), 0xFF1E3A8A.toInt(), 0xFF4C1D95.toInt(), 0xFF064E3B.toInt(), 0xFF7F1D1D.toInt(), 0xFF0C4A6E.toInt())
+    }
+
+    private var part = 0 // 0 home, then the categories in VodData.cats
+    private lateinit var rail: LinearLayout
+    private lateinit var body: LinearLayout
+    private lateinit var scroll: ScrollView
+    private lateinit var title: TextView
+    private lateinit var sub: TextView
+    private lateinit var note: TextView
+    private val tabs = ArrayList<TextView>()
+
+    private fun dp(v: Float) = (v * resources.displayMetrics.density).toInt()
+    private fun text(s: String, sp: Float, c: Int = Color.WHITE, bold: Boolean = false): TextView {
+        val t = TextView(this)
+        t.text = s
+        t.setTextColor(c)
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
+        if (bold) t.typeface = Typeface.DEFAULT_BOLD
+        Fonts.fit(t)
+        return t
+    }
+    private fun round(c: Int, r: Float, stroke: Int = 0, sc: Int = 0) =
+        GradientDrawable().also { it.setColor(c); it.cornerRadius = r * resources.displayMetrics.density; if (stroke > 0) it.setStroke(stroke, sc) }
+
+    override fun onCreate(b: Bundle?) {
+        super.onCreate(b)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        val root = FrameLayout(this)
+        root.background = GradientDrawable(GradientDrawable.Orientation.TR_BL, intArrayOf(0xFF0E1E48.toInt(), 0xFF060E26.toInt(), 0xFF040A1C.toInt()))
+        // The menu on the right.
+        rail = LinearLayout(this)
+        rail.orientation = LinearLayout.VERTICAL
+        rail.gravity = Gravity.CENTER_HORIZONTAL
+        rail.setPadding(dp(10f), dp(22f), dp(10f), dp(22f))
+        rail.background = round(0xCC08122E.toInt(), 0f)
+        val logo = ImageView(this)
+        logo.setImageResource(R.drawable.logo_h)
+        rail.addView(logo, LinearLayout.LayoutParams(dp(46f), dp(46f)).also { it.bottomMargin = dp(20f) })
+        val names = listOf("سەرەکی") + VodData.cats.map { it.second.removePrefix("فیلمی ") }
+        names.forEachIndexed { i, n ->
+            val t = text(n, 14f)
+            t.gravity = Gravity.CENTER
+            t.isFocusable = true
+            t.setPadding(dp(6f), dp(10f), dp(6f), dp(10f))
+            t.setOnClickListener { show(i) }
+            t.setOnFocusChangeListener { _, _ -> paintTabs() }
+            rail.addView(t, LinearLayout.LayoutParams(dp(104f), -2).also { it.bottomMargin = dp(8f) })
+            tabs.add(t)
+        }
+        root.addView(rail, FrameLayout.LayoutParams(dp(124f), -1, Gravity.RIGHT))
+        // The rows.
+        scroll = ScrollView(this)
+        scroll.isFillViewport = true
+        scroll.isVerticalScrollBarEnabled = false
+        body = LinearLayout(this)
+        body.orientation = LinearLayout.VERTICAL
+        body.layoutDirection = View.LAYOUT_DIRECTION_RTL
+        body.setPadding(dp(20f), dp(22f), dp(28f), dp(28f))
+        title = text("Hawez VOD", 30f, bold = true)
+        sub = text("", 14f, 0xFFA9B8E0.toInt())
+        body.addView(title)
+        body.addView(sub)
+        note = text("…", 18f, 0xFFC9D3EE.toInt())
+        note.gravity = Gravity.CENTER
+        scroll.addView(body)
+        root.addView(scroll, FrameLayout.LayoutParams(-1, -1).also { it.rightMargin = dp(124f) })
+        root.addView(note, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER).also { it.rightMargin = dp(124f) })
+        setContentView(root)
+        load(false)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Back from a film: its place in «بەردەوامبوون» has changed.
+        if (VodData.items.isNotEmpty() && body.childCount > 2) show(part, keep = true)
+    }
+
+    private fun load(again: Boolean) {
+        VodData.load(this, again, { l ->
+            if (l.isEmpty()) { note.text = "هێشتا هیچ فیلم و زنجیرەیەک نییە"; note.visibility = View.VISIBLE; Fonts.fit(note) }
+            else show(part)
+        }, { why -> note.text = why; note.visibility = View.VISIBLE; Fonts.fit(note) })
+    }
+
+    private fun paintTabs() {
+        tabs.forEachIndexed { i, t ->
+            val on = i == part
+            t.setTextColor(if (on) INK else if (t.hasFocus()) Color.WHITE else 0xFF8EA2D6.toInt())
+            t.typeface = if (on) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+            t.background = if (on) round(Y, 14f) else if (t.hasFocus()) round(0x33FFFFFF, 14f, dp(2f), Color.WHITE) else null
+            Fonts.fit(t)
+        }
+    }
+
+    // One part: the home (going on, the newest, then each category), or one category in rows of six.
+    private fun show(p: Int, keep: Boolean = false) {
+        val all = VodData.items
+        part = p
+        paintTabs()
+        while (body.childCount > 2) body.removeViewAt(2)
+        note.visibility = View.GONE
+        var first: View? = null
+        fun add(name: String, l: List<Pair<VodItem, Int>>) {
+            if (l.isEmpty()) return
+            val v = row(name, l)
+            if (first == null) first = v
+        }
+        if (p == 0) {
+            title.text = "Hawez VOD"
+            sub.text = kurdishDigits(all.count { !it.series }.toString()) + " فیلم · " + kurdishDigits(all.count { it.series }.toString()) + " زنجیرە"
+            add("بەردەوامبوون لە سەیرکردن", VodData.going(this))
+            add("نوێترین", all.take(20).map { it to 0 })
+            VodData.cats.forEach { c -> add(c.second, all.filter { it.cat == c.first }.map { it to 0 }) }
+        } else {
+            val c = VodData.cats[p - 1]
+            val l = all.filter { it.cat == c.first }
+            title.text = c.second
+            sub.text = kurdishDigits(l.size.toString()) + " دانە"
+            l.chunked(6).forEachIndexed { i, g -> add(if (i == 0) "هەمووی" else "", g.map { it to 0 }) }
+            if (l.isEmpty()) { note.text = "لەم بەشەدا هێشتا هیچ نییە"; note.visibility = View.VISIBLE }
+        }
+        Fonts.fit(title); Fonts.fit(sub); Fonts.fit(note)
+        if (!keep) { scroll.scrollTo(0, 0); (first ?: tabs[p]).post { (first ?: tabs[p]).requestFocus() } }
+    }
+
+    // A row: its name with the yellow mark, and its posters from right to left. Gives back its first poster.
+    private fun row(name: String, l: List<Pair<VodItem, Int>>): View? {
+        if (name.isNotEmpty()) {
+            val h = LinearLayout(this)
+            h.gravity = Gravity.CENTER_VERTICAL
+            val bar = View(this)
+            bar.background = round(Y, 2f)
+            h.addView(bar, LinearLayout.LayoutParams(dp(4f), dp(20f)).also { it.marginEnd = dp(8f) })
+            h.addView(text(name, 17f))
+            body.addView(h, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(18f); it.bottomMargin = dp(8f) })
+        }
+        val hs = HorizontalScrollView(this)
+        hs.isHorizontalScrollBarEnabled = false
+        hs.clipToPadding = false
+        hs.layoutDirection = View.LAYOUT_DIRECTION_RTL
+        val line = LinearLayout(this)
+        line.layoutDirection = View.LAYOUT_DIRECTION_RTL
+        line.setPadding(dp(4f), dp(6f), dp(4f), dp(6f))
+        var first: View? = null
+        l.forEachIndexed { i, (it, ep) -> val c = card(it, ep, i); line.addView(c); if (first == null) first = c }
+        hs.addView(line)
+        body.addView(hs, LinearLayout.LayoutParams(-1, dp(248f)).also { if (name.isEmpty()) it.topMargin = dp(10f) })
+        return first
+    }
+
+    // A poster. On the remote it grows and tells what it is.
+    private fun card(it: VodItem, ep: Int, i: Int): View {
+        val w = dp(150f)
+        val big = dp(400f)
+        val c = FrameLayout(this)
+        c.isFocusable = true
+        c.background = round(GR[i % GR.size], 12f)
+        if (android.os.Build.VERSION.SDK_INT >= 21) c.clipToOutline = true
+        val img = ImageView(this)
+        img.scaleType = ImageView.ScaleType.CENTER_CROP
+        if (it.poster.isNotEmpty()) img.load(it.poster) { crossfade(true) }
+        c.addView(img, FrameLayout.LayoutParams(-1, -1))
+        val shade = View(this)
+        shade.background = GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, intArrayOf(0xE6000000.toInt(), 0x00000000))
+        c.addView(shade, FrameLayout.LayoutParams(-1, dp(90f), Gravity.BOTTOM))
+        val name = text(it.title, 14f, bold = true)
+        name.maxLines = 2
+        name.ellipsize = TextUtils.TruncateAt.END
+        name.setPadding(dp(10f), 0, dp(10f), dp(12f))
+        c.addView(name, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+        if (it.pay) {
+            val p = text("$", 14f, INK, true)
+            p.gravity = Gravity.CENTER
+            p.background = round(Y, 99f)
+            c.addView(p, FrameLayout.LayoutParams(dp(26f), dp(26f), Gravity.TOP or Gravity.LEFT).also { m -> m.setMargins(dp(8f), dp(8f), 0, 0) })
+        }
+        val done = VodData.part(this, it.key(ep))
+        if (done > 0f) {
+            val track = FrameLayout(this)
+            track.background = ColorDrawable(0x55FFFFFF)
+            val f = View(this)
+            f.background = ColorDrawable(Y)
+            track.addView(f, FrameLayout.LayoutParams(0, -1, Gravity.RIGHT))
+            track.post { f.layoutParams = FrameLayout.LayoutParams((track.width * done).toInt(), -1, Gravity.RIGHT) }
+            c.addView(track, FrameLayout.LayoutParams(-1, dp(4f), Gravity.BOTTOM))
+        }
+        // What is told when the remote is on it.
+        val info = LinearLayout(this)
+        info.orientation = LinearLayout.VERTICAL
+        info.layoutDirection = View.LAYOUT_DIRECTION_RTL
+        info.gravity = Gravity.BOTTOM
+        info.setPadding(dp(18f), dp(16f), dp(18f), dp(16f))
+        info.background = GradientDrawable(GradientDrawable.Orientation.RIGHT_LEFT, intArrayOf(0xF0060E26.toInt(), 0xB0060E26.toInt(), 0x00060E26))
+        info.visibility = View.GONE
+        info.addView(text(it.title, 22f, bold = true))
+        val meta = (if (it.year > 0) kurdishDigits(it.year.toString()) + " · " else "") + VodData.catName(it.cat) +
+            (if (it.series) " · " + kurdishDigits(it.eps.size.toString()) + " ئەڵقە" else "") + (if (it.series && ep > 0) " · ئەڵقەی " + kurdishDigits((ep + 1).toString()) else "")
+        info.addView(text(meta, 13f, 0xFFC9D3EE.toInt()), LinearLayout.LayoutParams(-2, -2).also { m -> m.topMargin = dp(4f) })
+        if (it.desc.isNotEmpty()) {
+            val d = text(it.desc, 13f, 0xFFE2E8F5.toInt())
+            d.maxLines = 3
+            d.ellipsize = TextUtils.TruncateAt.END
+            info.addView(d, LinearLayout.LayoutParams(dp(300f), -2).also { m -> m.topMargin = dp(8f) })
+        }
+        val go = text("▶  " + (if (done > 0f) "بەردەوامبوون" else if (it.series) "ئەڵقەکان" else "سەیرکردن"), 15f, INK, true)
+        go.background = round(Y, 10f)
+        go.setPadding(dp(16f), dp(8f), dp(16f), dp(8f))
+        info.addView(go, LinearLayout.LayoutParams(-2, -2).also { m -> m.topMargin = dp(12f) })
+        c.addView(info, FrameLayout.LayoutParams(-1, -1))
+        c.setOnFocusChangeListener { v, has ->
+            val lp = v.layoutParams
+            ValueAnimator.ofInt(lp.width, if (has) big else w).apply {
+                duration = 180
+                addUpdateListener { a -> lp.width = a.animatedValue as Int; v.layoutParams = lp }
+                start()
+            }
+            info.visibility = if (has) View.VISIBLE else View.GONE
+            name.visibility = if (has) View.GONE else View.VISIBLE
+            (v as FrameLayout).foreground = if (has) round(0, 12f, dp(3f), Y) else null
+        }
+        c.setOnClickListener { _ -> open(it, ep) }
+        c.layoutParams = LinearLayout.LayoutParams(w, -1).also { m -> m.marginStart = dp(7f); m.marginEnd = dp(7f) }
+        return c
+    }
+
+    private fun open(it: VodItem, ep: Int) {
+        if (!it.series) return play(it, 0)
+        // A series left halfway goes on at its episode; else its episodes are shown.
+        if (VodData.part(this, it.key(ep)) > 0f) return play(it, ep)
+        episodes(it)
+    }
+
+    private fun play(it: VodItem, ep: Int) {
+        if (it.locked(ep)) return premium(it)
+        VodPlayActivity.start(this, it.id, ep)
+    }
+
+    private fun premium(it: VodItem) {
+        val head = LinearLayout(this)
+        head.gravity = Gravity.CENTER_VERTICAL
+        head.layoutDirection = View.LAYOUT_DIRECTION_RTL
+        head.addView(Trial.coin(this, 64f, 34f))
+        head.addView(Trial.text(this, it.title, 22f, Color.WHITE, true), LinearLayout.LayoutParams(-2, -2).also { m -> m.marginStart = Trial.dp(this, 14f) })
+        Trial.window(this, "فیلمی Premium", "PREMIUM", head, "ئەمە تەنها بۆ بەشداربووانی 💎 Premiumـە", "بۆ کڕینی Premium پەیوەندیمان پێوە بکە", null, "گەڕانەوە")
+    }
+
+    // The episodes of a series, in a window: OK plays one; the one left halfway has its yellow line.
+    private fun episodes(it: VodItem) {
+        val d = Dialog(this)
+        d.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        val box = LinearLayout(this)
+        box.orientation = LinearLayout.VERTICAL
+        box.layoutDirection = View.LAYOUT_DIRECTION_RTL
+        box.background = round(0xF20E1E48.toInt(), 18f, dp(1f), 0x4D78AAFF)
+        val head = text(it.title, 18f, bold = true)
+        head.setPadding(dp(16f), dp(12f), dp(16f), dp(12f))
+        head.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xFF2A5BD7.toInt(), 0xFF173A9A.toInt())).also { g -> g.cornerRadii = FloatArray(8) { j -> if (j < 4) dp(18f).toFloat() else 0f } }
+        box.addView(head)
+        val line = View(this)
+        line.setBackgroundColor(Y)
+        box.addView(line, LinearLayout.LayoutParams(-1, dp(2f)))
+        val list = LinearLayout(this)
+        list.orientation = LinearLayout.VERTICAL
+        list.setPadding(dp(10f), dp(8f), dp(10f), dp(10f))
+        it.eps.forEachIndexed { i, e ->
+            val r = text(kurdishDigits((i + 1).toString()) + "   " + e.t + (if (Premium.locked(e.src)) "   $" else ""), 15f)
+            r.isFocusable = true
+            r.setPadding(dp(14f), dp(11f), dp(14f), dp(11f))
+            val seen = VodData.part(this, it.key(i))
+            r.setOnFocusChangeListener { v, has ->
+                (v as TextView).setTextColor(if (has) INK else Color.WHITE)
+                v.background = if (has) round(Y, 10f) else if (seen > 0f) round(0x22FFD400, 10f) else null
+            }
+            if (seen > 0f) r.background = round(0x22FFD400, 10f)
+            r.setOnClickListener { _ -> d.dismiss(); play(it, i) }
+            list.addView(r, LinearLayout.LayoutParams(-1, -2).also { m -> m.topMargin = dp(3f) })
+        }
+        val sc = ScrollView(this)
+        sc.addView(list)
+        box.addView(sc, LinearLayout.LayoutParams(-1, -2))
+        d.setContentView(box)
+        d.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        d.window?.setLayout(dp(460f), ViewGroup.LayoutParams.WRAP_CONTENT)
+        d.show()
+        val at = it.eps.indices.firstOrNull { i -> VodData.part(this, it.key(i)) > 0f } ?: 0
+        list.getChildAt(at)?.post { list.getChildAt(at)?.requestFocus() }
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        // MENU: the list asked for again.
+        if (keyCode == KeyEvent.KEYCODE_MENU) { load(true); return true }
+        return super.onKeyDown(keyCode, event)
+    }
+}
