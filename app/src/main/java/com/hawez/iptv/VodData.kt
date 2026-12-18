@@ -18,6 +18,10 @@ class VodEp(val t: String, val src: String, val s: Int = 1)
 // One film of «کەناڵی ٩٠٠» (N6): from "at" (ms) for "mins" minutes; "ep", the episode of a series.
 class VodSlot(val at: Long, val id: String, val ep: Int, val mins: Int) { val end get() = at + mins * 60_000L }
 
+// N11: what comes out when, in «خشتەی ئەم هەفتەیە» ("t": «ئەڵقەی ٥»). N12: one of the actors or the people behind it.
+class VodRel(val at: Long, val id: String, val t: String)
+class VodPerson(val n: String, val r: String, val p: String)
+
 class VodItem(
     val id: String, val series: Boolean, val title: String, val poster: String, val desc: String,
     val cat: String, val year: Int, val pay: Boolean, val src: String, val eps: List<VodEp>,
@@ -26,7 +30,7 @@ class VodItem(
     val intro: Pair<Int, Int>? = null, val sub: String = "", val trailer: String = "", val coll: List<String> = emptyList(),
     val next: Boolean = true, val added: Long = 0L,
     // N5: for Premium first, until the day "early" (YYYY-MM-DD); "soon" while that day has not come.
-    val soon: Boolean = false, val early: String = ""
+    val soon: Boolean = false, val early: String = "", val cast: List<VodPerson> = emptyList()
 ) {
     val fresh get() = added > 0 && System.currentTimeMillis() - added < 7 * 86_400_000L
     // The link of the film, or of episode "i" of a series.
@@ -61,13 +65,15 @@ object VodData {
             val eps = (0 until e.length()).mapNotNull { j -> e.optJSONObject(j)?.let { VodEp(it.optString("t"), it.optString("src"), it.optInt("s", 1)) } }
             val ia = o.optJSONArray("intro")
             val co = o.optJSONArray("coll")
+            val ca = o.optJSONArray("cast") ?: JSONArray()
+            val cast = (0 until ca.length()).mapNotNull { j -> ca.optJSONObject(j)?.let { VodPerson(it.optString("n"), it.optString("r"), it.optString("p")) } }.filter { it.n.isNotBlank() }
             val added = try { java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", java.util.Locale.US).also { f -> f.timeZone = java.util.TimeZone.getTimeZone("UTC") }
                 .parse(o.optString("at").take(19))?.time ?: 0L } catch (_: Exception) { 0L }
             out.add(VodItem(o.optString("id"), o.optString("kind") == "series", o.optString("title"), o.optString("poster"),
                 o.optString("desc"), o.optString("cat"), o.optInt("year"), o.optBoolean("pay"), o.optString("src"), eps,
                 if (ia != null && ia.length() == 2) ia.optInt(0) to ia.optInt(1) else null, o.optString("sub"), o.optString("trailer"),
                 if (co == null) emptyList() else (0 until co.length()).map { co.optString(it) }.filter { it.isNotBlank() },
-                o.optBoolean("next", true), added, o.optBoolean("soon"), o.optString("early")))
+                o.optBoolean("next", true), added, o.optBoolean("soon"), o.optString("early"), cast))
         }
         return out.filter { it.id.isNotEmpty() && (if (it.series) it.eps.isNotEmpty() else it.src.isNotEmpty()) }
     }
@@ -124,6 +130,24 @@ object VodData {
                 l = (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { VodSlot(it.optLong("at"), it.optString("id"), it.optInt("ep"), it.optInt("mins", 120)) } }
             } catch (_: Exception) {}
             main.post { done(l, skew) }
+        }.start()
+    }
+
+    // N11: the week's calendar, as «sched» above; "done" on the main thread, empty when it could not be had.
+    fun cal(c: Context, done: (List<VodRel>) -> Unit) {
+        val code = prefs(c).getString("code", "") ?: ""
+        val u = c.getString(R.string.api_url).trimEnd('/') + "/vod?cal=1&code=" + URLEncoder.encode(code, "UTF-8") + "&device=" + Access.deviceKey(c)
+        Thread {
+            var l = emptyList<VodRel>()
+            try {
+                val h = URL(u).openConnection() as HttpURLConnection
+                h.connectTimeout = 10_000
+                h.readTimeout = 15_000
+                val o = try { JSONObject(h.inputStream.bufferedReader().use { it.readText() }) } finally { h.disconnect() }
+                val a = o.optJSONArray("cal") ?: JSONArray()
+                l = (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { VodRel(it.optLong("at"), it.optString("id"), it.optString("t")) } }
+            } catch (_: Exception) {}
+            main.post { done(l) }
         }.start()
     }
 
