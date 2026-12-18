@@ -132,6 +132,11 @@
             android:name=".VodPlayActivity"
             android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout" />
+        <!-- «کەناڵی ٩٠٠»: the films of Hawez VOD at their times, as a live channel (VodLiveActivity.kt). -->
+        <activity
+            android:name=".VodLiveActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout" />
 
         <!-- Opens the app on a channel chosen in the row of the TV's home screen (HomeRow.kt). -->
         <activity android:name=".HomeOpen" android:exported="true" android:theme="@android:style/Theme.Translucent.NoTitleBar" />
