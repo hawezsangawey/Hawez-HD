@@ -11,6 +11,8 @@ object MatchAlert {
     private var asked = 0L
 
     fun check(a: Activity, all: List<Channel>, playing: Channel?, play: (Channel) -> Unit) {
+        // What the viewer asked to be told of in «خشتەی ئەم هەفتەیە» of Hawez VOD (VodWeek.kt), with or without this switch.
+        VodWeek.check(a)
         if (!Features.on(a, Features.ALERTS)) return
         if (SystemClock.elapsedRealtime() - asked > 60 * 60_000L) {
             asked = SystemClock.elapsedRealtime()
