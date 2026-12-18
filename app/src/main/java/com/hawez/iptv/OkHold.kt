@@ -25,13 +25,18 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 
-// For a remote with no coloured keys: OK held for two seconds while a channel fills the screen opens a small
-// window with four colours around OK: ▲ red, the subtitles; ▶ green, the sound tracks (both in TrackMenu,
-// Tracks.kt); ▼ yellow (Multi-View, or the sound and the subtitles) and ◀ blue (Settings), as those keys of a
-// remote. OK or Back close the window. While OK is held, a ring at the bottom fills up. OK let go sooner does
-// what it always did: the press is given on to the app (MainActivity) as it came.
+// Two keys held while a channel fills the screen, a ring at the bottom filling up meanwhile:
+// - OK, three seconds: Hawez VOD (VodActivity.kt), as in samples H1/H2.
+// - MENU, two seconds: for a remote with no coloured keys, a small window with four colours around OK: ▲ red, the
+//   subtitles; ▶ green, the sound tracks (both in TrackMenu, Tracks.kt); ▼ yellow (Multi-View, or the sound and the
+//   subtitles) and ◀ blue (Settings), as those keys of a remote. OK or Back close the window.
+// A key let go sooner does what it always did: the press is given on to the app (MainActivity) as it came.
 object OkHold {
-    private const val HOLD_MS = 2000L
+    private const val OK_MS = 3000L
+    private const val MENU_MS = 2000L
+    // The key held: 1 OK, 2 MENU.
+    private var what = 0
+    private val hold get() = if (what == 1) OK_MS else MENU_MS
     private const val SHOW_MS = 400L
     private val h = Handler(Looper.getMainLooper())
     private var held = false
@@ -44,15 +49,18 @@ object OkHold {
     private var says: TextView? = null
 
     private fun isOk(k: Int) = k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER || k == KeyEvent.KEYCODE_NUMPAD_ENTER
+    private fun kind(k: Int) = if (isOk(k)) 1 else if (k == KeyEvent.KEYCODE_MENU) 2 else 0
 
     // Called first for every key. "full": a channel fills the screen and nothing else is being done.
     fun key(a: Activity, e: KeyEvent, full: Boolean): Boolean {
-        if (passing || !isOk(e.keyCode)) return false
+        val w = kind(e.keyCode)
+        if (passing || w == 0) return false
         when (e.action) {
             KeyEvent.ACTION_DOWN -> {
-                if (held) return true
+                if (held) return w == what
                 if (e.repeatCount != 0 || !full) return false
                 held = true
+                what = w
                 opened = false
                 downAt = SystemClock.uptimeMillis()
                 first = KeyEvent(e)
@@ -60,7 +68,7 @@ object OkHold {
                 return true
             }
             KeyEvent.ACTION_UP -> {
-                if (!held) return false
+                if (!held || w != what) return false
                 held = false
                 h.removeCallbacksAndMessages(null)
                 hideRing(a)
@@ -80,13 +88,13 @@ object OkHold {
     private fun tick(a: Activity) {
         if (!held || opened) return
         val gone = SystemClock.uptimeMillis() - downAt
-        if (gone >= HOLD_MS) {
-            // From here OK belongs to the window; its letting go is not waited for.
+        if (gone >= hold) {
+            // From here the key belongs to what it opened; its letting go is not waited for.
             opened = true
             held = false
             first = null
             hideRing(a)
-            open(a)
+            if (what == 1) VodActivity.open(a) else open(a)
             return
         }
         if (gone >= SHOW_MS) showRing(a, gone)
@@ -96,6 +104,7 @@ object OkHold {
     // ---- the ring that fills while OK is held
     private class Ring(private val dp: Float) : Drawable() {
         var part = 0f
+        var label = "OK"
         private val p = Paint(Paint.ANTI_ALIAS_FLAG)
         override fun draw(c: Canvas) {
             val w = 4 * dp
@@ -110,10 +119,10 @@ object OkHold {
             c.drawArc(r, -90f, 360f * part, false, p)
             p.style = Paint.Style.FILL
             p.color = Color.WHITE
-            p.textSize = 10 * dp
+            p.textSize = (if (label.length > 2) 7.5f else 10f) * dp
             p.typeface = Typeface.DEFAULT_BOLD
             p.textAlign = Paint.Align.CENTER
-            c.drawText("OK", r.centerX(), r.centerY() + 3.5f * dp, p)
+            c.drawText(label, r.centerX(), r.centerY() + 3.5f * dp, p)
         }
         override fun setAlpha(alpha: Int) {}
         override fun setColorFilter(colorFilter: ColorFilter?) {}
@@ -144,11 +153,12 @@ object OkHold {
             part = r
             says = t
         }
-        val left = ((HOLD_MS - gone + 999) / 1000).coerceAtLeast(1)
-        part?.part = ((gone - SHOW_MS).toFloat() / (HOLD_MS - SHOW_MS)).coerceIn(0f, 1f)
+        val left = ((hold - gone + 999) / 1000).coerceAtLeast(1)
+        part?.label = if (what == 1) "OK" else "MENU"
+        part?.part = ((gone - SHOW_MS).toFloat() / (hold - SHOW_MS)).coerceIn(0f, 1f)
         ring?.invalidate()
         (ring as? ViewGroup)?.getChildAt(0)?.invalidate()
-        says?.text = "ڕایبگرە… " + kurdishDigits(left.toString())
+        says?.text = (if (what == 1) "Hawez VOD · ڕایبگرە… " else "ڕایبگرە… ") + kurdishDigits(left.toString())
         says?.let { Fonts.fit(it) }
     }
 
