@@ -2,7 +2,6 @@ package com.hawez.iptv
 
 import android.animation.ValueAnimator
 import android.app.Activity
-import android.app.Dialog
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
@@ -14,8 +13,6 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
-import android.view.ViewGroup
-import android.view.Window
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
@@ -28,7 +25,8 @@ import coil.load
 
 // Hawez VOD, as sample V6: a slim menu on the right (the parts), and rows of posters; the poster the remote is on
 // grows, with its name, year, a few words and «▶». OK on a film plays it (VodPlayActivity.kt); on a series it opens
-// its episodes. Opened by OK held three seconds on a channel (OkHold.kt). Back goes back to the channel.
+// its episodes (VodEpisodes.kt); the yellow key plays its trailer. Rows: going on, «نوێ» (the last seven days),
+// the collections of the panel, then the categories. Opened by OK held three seconds on a channel (OkHold.kt).
 class VodActivity : AppCompatActivity() {
     companion object {
         fun open(a: Activity) = a.startActivity(Intent(a, VodActivity::class.java))
@@ -45,6 +43,7 @@ class VodActivity : AppCompatActivity() {
     private lateinit var sub: TextView
     private lateinit var note: TextView
     private val tabs = ArrayList<TextView>()
+    private var onIt: VodItem? = null
 
     private fun dp(v: Float) = (v * resources.displayMetrics.density).toInt()
     private fun text(s: String, sp: Float, c: Int = Color.WHITE, bold: Boolean = false): TextView {
@@ -146,7 +145,9 @@ class VodActivity : AppCompatActivity() {
             title.text = "Hawez VOD"
             sub.text = kurdishDigits(all.count { !it.series }.toString()) + " فیلم · " + kurdishDigits(all.count { it.series }.toString()) + " زنجیرە"
             add("بەردەوامبوون لە سەیرکردن", VodData.going(this))
-            add("نوێترین", all.take(20).map { it to 0 })
+            val fresh = all.filter { it.fresh }
+            if (fresh.isNotEmpty()) add("نوێ", fresh.map { it to 0 }) else add("نوێترین", all.take(20).map { it to 0 })
+            all.flatMap { it.coll }.distinct().forEach { c -> add(c, all.filter { c in it.coll }.map { it to 0 }) }
             VodData.cats.forEach { c -> add(c.second, all.filter { it.cat == c.first }.map { it to 0 }) }
         } else {
             val c = VodData.cats[p - 1]
@@ -211,6 +212,12 @@ class VodActivity : AppCompatActivity() {
             p.background = round(Y, 99f)
             c.addView(p, FrameLayout.LayoutParams(dp(26f), dp(26f), Gravity.TOP or Gravity.LEFT).also { m -> m.setMargins(dp(8f), dp(8f), 0, 0) })
         }
+        if (it.fresh) {
+            val n = text("نوێ", 12f, INK, true)
+            n.background = round(Y, 6f)
+            n.setPadding(dp(8f), dp(2f), dp(8f), dp(2f))
+            c.addView(n, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.RIGHT).also { m -> m.setMargins(0, dp(8f), dp(8f), 0) })
+        }
         val done = VodData.part(this, it.key(ep))
         if (done > 0f) {
             val track = FrameLayout(this)
@@ -242,7 +249,16 @@ class VodActivity : AppCompatActivity() {
         val go = text("▶  " + (if (done > 0f) "بەردەوامبوون" else if (it.series) "ئەڵقەکان" else "سەیرکردن"), 15f, INK, true)
         go.background = round(Y, 10f)
         go.setPadding(dp(16f), dp(8f), dp(16f), dp(8f))
-        info.addView(go, LinearLayout.LayoutParams(-2, -2).also { m -> m.topMargin = dp(12f) })
+        val keys = LinearLayout(this)
+        keys.gravity = Gravity.CENTER_VERTICAL
+        keys.addView(go)
+        if (it.trailer.isNotEmpty()) {
+            val tr = text("ترەیلەر", 13f, Color.WHITE, true)
+            tr.setCompoundDrawablesRelativeWithIntrinsicBounds(round(Y, 3f).also { d -> d.setSize(dp(12f), dp(12f)) }, null, null, null)
+            tr.compoundDrawablePadding = dp(6f)
+            keys.addView(tr, LinearLayout.LayoutParams(-2, -2).also { m -> m.marginStart = dp(14f) })
+        }
+        info.addView(keys, LinearLayout.LayoutParams(-2, -2).also { m -> m.topMargin = dp(12f) })
         c.addView(info, FrameLayout.LayoutParams(-1, -1))
         c.setOnFocusChangeListener { v, has ->
             val lp = v.layoutParams
@@ -254,6 +270,7 @@ class VodActivity : AppCompatActivity() {
             info.visibility = if (has) View.VISIBLE else View.GONE
             name.visibility = if (has) View.GONE else View.VISIBLE
             (v as FrameLayout).foreground = if (has) round(0, 12f, dp(3f), Y) else null
+            if (has) onIt = it
         }
         c.setOnClickListener { _ -> open(it, ep) }
         c.layoutParams = LinearLayout.LayoutParams(w, -1).also { m -> m.marginStart = dp(7f); m.marginEnd = dp(7f) }
@@ -264,7 +281,7 @@ class VodActivity : AppCompatActivity() {
         if (!it.series) return play(it, 0)
         // A series left halfway goes on at its episode; else its episodes are shown.
         if (VodData.part(this, it.key(ep)) > 0f) return play(it, ep)
-        episodes(it)
+        VodEpisodes.show(this, it) { i -> play(it, i) }
     }
 
     private fun play(it: VodItem, ep: Int) {
@@ -281,51 +298,14 @@ class VodActivity : AppCompatActivity() {
         Trial.window(this, "فیلمی Premium", "PREMIUM", head, "ئەمە تەنها بۆ بەشداربووانی 💎 Premiumـە", "بۆ کڕینی Premium پەیوەندیمان پێوە بکە", null, "گەڕانەوە")
     }
 
-    // The episodes of a series, in a window: OK plays one; the one left halfway has its yellow line.
-    private fun episodes(it: VodItem) {
-        val d = Dialog(this)
-        d.requestWindowFeature(Window.FEATURE_NO_TITLE)
-        val box = LinearLayout(this)
-        box.orientation = LinearLayout.VERTICAL
-        box.layoutDirection = View.LAYOUT_DIRECTION_RTL
-        box.background = round(0xF20E1E48.toInt(), 18f, dp(1f), 0x4D78AAFF)
-        val head = text(it.title, 18f, bold = true)
-        head.setPadding(dp(16f), dp(12f), dp(16f), dp(12f))
-        head.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xFF2A5BD7.toInt(), 0xFF173A9A.toInt())).also { g -> g.cornerRadii = FloatArray(8) { j -> if (j < 4) dp(18f).toFloat() else 0f } }
-        box.addView(head)
-        val line = View(this)
-        line.setBackgroundColor(Y)
-        box.addView(line, LinearLayout.LayoutParams(-1, dp(2f)))
-        val list = LinearLayout(this)
-        list.orientation = LinearLayout.VERTICAL
-        list.setPadding(dp(10f), dp(8f), dp(10f), dp(10f))
-        it.eps.forEachIndexed { i, e ->
-            val r = text(kurdishDigits((i + 1).toString()) + "   " + e.t + (if (Premium.locked(e.src)) "   $" else ""), 15f)
-            r.isFocusable = true
-            r.setPadding(dp(14f), dp(11f), dp(14f), dp(11f))
-            val seen = VodData.part(this, it.key(i))
-            r.setOnFocusChangeListener { v, has ->
-                (v as TextView).setTextColor(if (has) INK else Color.WHITE)
-                v.background = if (has) round(Y, 10f) else if (seen > 0f) round(0x22FFD400, 10f) else null
-            }
-            if (seen > 0f) r.background = round(0x22FFD400, 10f)
-            r.setOnClickListener { _ -> d.dismiss(); play(it, i) }
-            list.addView(r, LinearLayout.LayoutParams(-1, -2).also { m -> m.topMargin = dp(3f) })
-        }
-        val sc = ScrollView(this)
-        sc.addView(list)
-        box.addView(sc, LinearLayout.LayoutParams(-1, -2))
-        d.setContentView(box)
-        d.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-        d.window?.setLayout(dp(460f), ViewGroup.LayoutParams.WRAP_CONTENT)
-        d.show()
-        val at = it.eps.indices.firstOrNull { i -> VodData.part(this, it.key(i)) > 0f } ?: 0
-        list.getChildAt(at)?.post { list.getChildAt(at)?.requestFocus() }
-    }
-
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         // MENU: the list asked for again.
         if (keyCode == KeyEvent.KEYCODE_MENU) { load(true); return true }
+        // The yellow key (or 3): the trailer of the poster the remote is on.
+        if (keyCode == KeyEvent.KEYCODE_PROG_YELLOW || keyCode == KeyEvent.KEYCODE_3) {
+            val t = onIt
+            if (t != null && t.trailer.isNotEmpty() && currentFocus?.parent?.parent is HorizontalScrollView) { VodPlayActivity.start(this, t.id, 0, true); return true }
+        }
         return super.onKeyDown(keyCode, event)
     }
 }
