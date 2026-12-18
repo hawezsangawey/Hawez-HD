@@ -96,6 +96,24 @@ object VodData {
         }.start()
     }
 
+    // One small call to the server (vod.js), not waited for: "w" when a film is left or ends (N17), "ask" for a film
+    // looked for and not found (N4).
+    private fun tell(c: Context, what: String) {
+        val code = prefs(c).getString("code", "") ?: ""
+        val u = c.getString(R.string.api_url).trimEnd('/') + "/vod?code=" + URLEncoder.encode(code, "UTF-8") + "&device=" + Access.deviceKey(c) + "&" + what
+        Thread { try { val h = URL(u).openConnection() as HttpURLConnection; h.connectTimeout = 10_000; h.readTimeout = 10_000; h.responseCode; h.disconnect() } catch (_: Exception) {} }.start()
+    }
+    fun report(c: Context, it: VodItem, ep: Int, mins: Int, stop: Int, done: Boolean) =
+        tell(c, "w=" + URLEncoder.encode(it.id + "|" + ep + "|" + mins + "|" + stop + "|" + (if (done) "1" else "0"), "UTF-8"))
+    private val asked = HashSet<String>()
+    // False when this film was already asked for from this TV.
+    fun ask(c: Context, name: String): Boolean {
+        val n = name.trim().take(60)
+        if (n.isEmpty() || !asked.add(n.lowercase())) return false
+        tell(c, "ask=" + URLEncoder.encode(n, "UTF-8"))
+        return true
+    }
+
     // What the profile in use may see (Profiles.kt): a children's profile, only «منداڵان».
     fun shown(c: Context): List<VodItem> = if (Profiles.now(c).kids) items.filter { it.cat == "kids" } else items
 
