@@ -123,6 +123,16 @@
             android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout" />
 
+        <!-- Hawez VOD: the films and series (VodActivity.kt), and one of them playing (VodPlayActivity.kt). -->
+        <activity
+            android:name=".VodActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout" />
+        <activity
+            android:name=".VodPlayActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout" />
+
         <!-- Opens the app on a channel chosen in the row of the TV's home screen (HomeRow.kt). -->
         <activity android:name=".HomeOpen" android:exported="true" android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
