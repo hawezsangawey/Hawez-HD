@@ -3,6 +3,7 @@ package com.hawez.iptv
 import android.animation.ValueAnimator
 import android.app.Activity
 import android.content.Intent
+import android.widget.EditText
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
@@ -44,6 +45,8 @@ class VodActivity : AppCompatActivity() {
     private lateinit var note: TextView
     private val tabs = ArrayList<TextView>()
     private var onIt: VodItem? = null
+    private val find get() = VodData.cats.size + 1
+    private var box: EditText? = null
 
     private fun dp(v: Float) = (v * resources.displayMetrics.density).toInt()
     private fun text(s: String, sp: Float, c: Int = Color.WHITE, bold: Boolean = false): TextView {
@@ -72,7 +75,7 @@ class VodActivity : AppCompatActivity() {
         val logo = ImageView(this)
         logo.setImageResource(R.drawable.logo_h)
         rail.addView(logo, LinearLayout.LayoutParams(dp(46f), dp(46f)).also { it.bottomMargin = dp(20f) })
-        val names = listOf("سەرەکی") + VodData.cats.map { it.second.removePrefix("فیلمی ") }
+        val names = listOf("سەرەکی") + VodData.cats.map { it.second.removePrefix("فیلمی ") } + "گەڕان"
         names.forEachIndexed { i, n ->
             val t = text(n, 14f)
             t.gravity = Gravity.CENTER
@@ -130,7 +133,7 @@ class VodActivity : AppCompatActivity() {
 
     // One part: the home (going on, the newest, then each category), or one category in rows of six.
     private fun show(p: Int, keep: Boolean = false) {
-        val all = VodData.items
+        val all = VodData.shown(this)
         part = p
         paintTabs()
         while (body.childCount > 2) body.removeViewAt(2)
@@ -141,7 +144,15 @@ class VodActivity : AppCompatActivity() {
             val v = row(name, l)
             if (first == null) first = v
         }
-        if (p == 0) {
+        if (p == find) {
+            title.text = "گەڕان"
+            sub.text = "بنووسە یان «دەنگ» داگرە"
+            val (bar, b) = VodSearch.bar(this) { q -> results(listOf(q)) }
+            body.addView(bar, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(14f) })
+            box = b
+            first = b
+            results(listOf(VodSearch.last))
+        } else if (p == 0) {
             title.text = "Hawez VOD"
             sub.text = kurdishDigits(all.count { !it.series }.toString()) + " فیلم · " + kurdishDigits(all.count { it.series }.toString()) + " زنجیرە"
             add("بەردەوامبوون لە سەیرکردن", VodData.going(this))
@@ -159,6 +170,37 @@ class VodActivity : AppCompatActivity() {
         }
         Fonts.fit(title); Fonts.fit(sub); Fonts.fit(note)
         if (!keep) { scroll.scrollTo(0, 0); (first ?: tabs[p]).post { (first ?: tabs[p]).requestFocus() } }
+    }
+
+    // «گەڕان»: the films that answer, in rows of six under the box.
+    private fun results(heard: List<String>) {
+        while (body.childCount > 3) body.removeViewAt(3)
+        val l = VodSearch.find(VodData.shown(this), heard)
+        val asked = heard.any { it.isNotBlank() }
+        note.text = "هیچ شتێک نەدۆزرایەوە"
+        note.visibility = if (asked && l.isEmpty()) View.VISIBLE else View.GONE
+        Fonts.fit(note)
+        l.chunked(6).forEachIndexed { i, g -> row(if (i == 0) kurdishDigits(l.size.toString()) + " ئەنجام" else "", g.map { it to 0 }) }
+        // N4: nothing found, so it may be asked for; the panel shows what was asked, and by how many.
+        val q = heard.firstOrNull { it.isNotBlank() }?.trim() ?: return
+        if (l.isNotEmpty()) return
+        val b = text("داوای «$q» بکە", 16f, INK, true)
+        b.isFocusable = true
+        b.setPadding(dp(18f), dp(10f), dp(18f), dp(10f))
+        b.background = round(Y, 12f)
+        b.setOnFocusChangeListener { v, has -> v.background = if (has) round(Y, 12f, dp(3f), Color.WHITE) else round(Y, 12f) }
+        b.setOnClickListener { b.text = if (VodData.ask(this, q)) "داواکارییەکەت گەیشت، سوپاس" else "پێشتر داوات کردووە"; Fonts.fit(b) }
+        body.addView(b, LinearLayout.LayoutParams(-2, -2).also { it.topMargin = dp(16f) })
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(req: Int, res: Int, data: Intent?) {
+        super.onActivityResult(req, res, data)
+        if (req != VodSearch.HEAR) return
+        val h = VodSearch.heard(data)
+        if (h.isEmpty()) return
+        box?.setText(h[0])
+        results(h)
     }
 
     // A row: its name with the yellow mark, and its posters from right to left. Gives back its first poster.
