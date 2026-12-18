@@ -3,6 +3,7 @@ package com.hawez.iptv
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -21,7 +22,9 @@ import android.widget.FrameLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -33,12 +36,14 @@ import androidx.media3.ui.PlayerView
 
 // A film or an episode of Hawez VOD, full screen. Its own link (mp4, m3u8) plays here; a YouTube one ("yt:" and
 // its id) in YouTube's own player, in a web page. ◀ ▶ go back or on ten seconds, OK stops and goes on. It starts
-// where it was left (VodData.kt), and a series goes on to its next episode by itself. Back goes back to VOD.
+// where it was left (VodData.kt), and a series goes on to its next episode by itself (unless the panel says not).
+// While its intro plays, «Skip Intro» shows, and OK jumps over it; a subtitle file of the panel is shown under the
+// picture. "trailer": its trailer, played once. Back goes back to VOD.
 @OptIn(UnstableApi::class)
 class VodPlayActivity : AppCompatActivity() {
     companion object {
-        fun start(c: Context, id: String, ep: Int) =
-            c.startActivity(Intent(c, VodPlayActivity::class.java).putExtra("id", id).putExtra("ep", ep))
+        fun start(c: Context, id: String, ep: Int, trailer: Boolean = false) =
+            c.startActivity(Intent(c, VodPlayActivity::class.java).putExtra("id", id).putExtra("ep", ep).putExtra("trailer", trailer))
     }
 
     private var item: VodItem? = null
@@ -48,6 +53,12 @@ class VodPlayActivity : AppCompatActivity() {
     private var web: WebView? = null
     private lateinit var root: FrameLayout
     private lateinit var title: TextView
+    private lateinit var skip: TextView
+    private var trailer = false
+    // Where it is now, in seconds; -1 when not known.
+    private fun now(): Double = player?.let { it.currentPosition / 1000.0 } ?: if (web != null) ytAt else -1.0
+    private fun inIntro(): Boolean { val i = item?.intro ?: return false; val t = now(); return !trailer && t >= i.first && t < i.second - 1 }
+    private val watch = object : Runnable { override fun run() { skip.visibility = if (inIntro()) View.VISIBLE else View.GONE; h.postDelayed(this, 500) } }
     private val h = Handler(Looper.getMainLooper())
     private val hide = Runnable { title.visibility = View.GONE }
     private val keep = object : Runnable { override fun run() { savePos(); h.postDelayed(this, 5000) } }
@@ -63,6 +74,7 @@ class VodPlayActivity : AppCompatActivity() {
         val it = VodData.items.firstOrNull { x -> x.id == intent.getStringExtra("id") }
         if (it == null) { finish(); return }
         item = it
+        trailer = intent.getBooleanExtra("trailer", false) && it.trailer.isNotEmpty()
         ep = intent.getIntExtra("ep", 0).coerceIn(0, (it.eps.size - 1).coerceAtLeast(0))
         root = FrameLayout(this)
         root.setBackgroundColor(Color.BLACK)
@@ -72,21 +84,31 @@ class VodPlayActivity : AppCompatActivity() {
         title.typeface = Typeface.DEFAULT_BOLD
         title.setPadding(dp(18f), dp(10f), dp(18f), dp(10f))
         title.background = GradientDrawable().also { g -> g.setColor(0xCC0E1E48.toInt()); g.cornerRadius = dp(12f).toFloat(); g.setStroke(dp(1f), 0x55FFD400) }
+        skip = TextView(this)
+        skip.text = "⏭  Skip Intro  ·  OK"
+        skip.setTextColor(0xFF0A1A44.toInt())
+        skip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
+        skip.typeface = Typeface.DEFAULT_BOLD
+        skip.setPadding(dp(20f), dp(12f), dp(20f), dp(12f))
+        skip.background = GradientDrawable().also { g -> g.setColor(0xFFFFD400.toInt()); g.cornerRadius = dp(12f).toFloat() }
+        skip.visibility = View.GONE
         setContentView(root)
         begin()
+        h.postDelayed(watch, 500)
     }
 
     // The film, or the episode "ep", from where it was left.
     private fun begin() {
         val it = item ?: return
-        if (it.locked(ep)) { finish(); return }
+        if (!trailer && it.locked(ep)) { finish(); return }
         stopAll()
         root.removeAllViews()
-        val link = it.link(ep)
-        val from = VodData.pos(this, it.key(ep))
-        if (link.startsWith("yt:")) youtube(link.removePrefix("yt:"), from) else media(link, from)
+        val link = if (trailer) it.trailer else it.link(ep)
+        val from = if (trailer) 0L else VodData.pos(this, it.key(ep))
+        if (link.startsWith("yt:")) youtube(link.removePrefix("yt:"), from) else media(link, from, if (trailer) "" else it.sub)
+        root.addView(skip, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.RIGHT).also { m -> m.setMargins(0, 0, dp(40f), dp(90f)) })
         root.addView(title, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.RIGHT).also { m -> m.setMargins(0, dp(24f), dp(28f), 0) })
-        title.text = it.title + if (it.series) "  ·  " + (it.eps[ep].t.ifEmpty { "ئەڵقەی " + kurdishDigits((ep + 1).toString()) }) else ""
+        title.text = (if (trailer) "ترەیلەر · " else "") + it.title + if (it.series && !trailer) "  ·  " + (it.eps[ep].t.ifEmpty { "ئەڵقەی " + kurdishDigits((ep + 1).toString()) }) else ""
         Fonts.fit(title)
         say()
         h.removeCallbacks(keep)
@@ -99,7 +121,7 @@ class VodPlayActivity : AppCompatActivity() {
         h.postDelayed(hide, 4000)
     }
 
-    private fun media(link: String, from: Long) {
+    private fun media(link: String, from: Long, sub: String) {
         val ds = DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true).setUserAgent("Mozilla/5.0")
         val p = ExoPlayer.Builder(this)
             .setMediaSourceFactory(DefaultMediaSourceFactory(this).setDataSourceFactory(DefaultDataSource.Factory(this, ds)))
@@ -117,7 +139,12 @@ class VodPlayActivity : AppCompatActivity() {
         v.setShowNextButton(false)
         v.setShowPreviousButton(false)
         root.addView(v, FrameLayout.LayoutParams(-1, -1))
-        p.setMediaItem(MediaItem.fromUri(link))
+        val m = MediaItem.Builder().setUri(link)
+        // The subtitle file of the panel, shown at once: .vtt, or else .srt.
+        if (sub.isNotEmpty()) m.setSubtitleConfigurations(listOf(MediaItem.SubtitleConfiguration.Builder(Uri.parse(sub))
+            .setMimeType(if (sub.lowercase().substringBefore('?').endsWith(".srt")) MimeTypes.APPLICATION_SUBRIP else MimeTypes.TEXT_VTT)
+            .setLanguage("ku").setSelectionFlags(C.SELECTION_FLAG_DEFAULT).build()))
+        p.setMediaItem(m.build())
         if (from > 0) p.seekTo(from)
         p.prepare()
         p.playWhenReady = true
@@ -154,13 +181,14 @@ class VodPlayActivity : AppCompatActivity() {
     // At the end: the next episode of a series (when it may be opened), else back to VOD.
     private fun ended() {
         val it = item ?: return
-        val k = it.key(ep)
-        VodData.save(this, k, 1, 1)
-        if (it.series && ep + 1 < it.eps.size && !it.locked(ep + 1)) { ep++; begin() } else finish()
+        if (trailer) { finish(); return }
+        VodData.save(this, it.key(ep), 1, 1)
+        if (it.series && it.next && ep + 1 < it.eps.size && !it.locked(ep + 1)) { ep++; begin() } else finish()
     }
 
     private fun savePos() {
         val it = item ?: return
+        if (trailer) return
         val p = player
         if (p != null) { if (p.duration > 0) VodData.save(this, it.key(ep), p.currentPosition, p.duration); return }
         if (web != null && ytAll > 0) VodData.save(this, it.key(ep), (ytAt * 1000).toLong(), (ytAll * 1000).toLong())
@@ -188,6 +216,10 @@ class VodPlayActivity : AppCompatActivity() {
                 p?.seekForward(); w?.evaluateJavascript("sk(10)", null); view?.showController(); return true
             }
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> {
+                if (e.repeatCount == 0 && inIntro()) {
+                    val to = item?.intro?.second ?: 0
+                    p?.seekTo(to * 1000L); w?.evaluateJavascript("if(pl)pl.seekTo($to,true)", null); skip.visibility = View.GONE; return true
+                }
                 if (e.repeatCount == 0) { if (p != null) p.playWhenReady = !p.playWhenReady; w?.evaluateJavascript("tg()", null); view?.showController(); say() }
                 return true
             }
