@@ -18,7 +18,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 
 // Two windows of the receiver's main menu (ReceiverMenu.kt):
-//   «Skins»   the looks of the app (Looks.offered), each with its two colours; OK puts it on, and the screen is
+//   «Skins»   every look of the channel list and the colours (Looks.offered); OK puts one on, and the screen is
 //             drawn again in it (the app's page starts again, and the channel plays again);
 //   «Hotkeys» what each key of the remote does, as a receiver's help page.
 object RxExtras {
@@ -102,14 +102,65 @@ object RxExtras {
         v.setOnFocusChangeListener { _, has -> words.forEachIndexed { i, t -> t.setTextColor(if (has) ink else cols[i]) } }
     }
 
-    // «Skins»: the looks, each with its round sample; the one on now has a ✓.
+    // «Skins»: every look of the channel list on the right (the styles, iCone, the receiver's list and the skins, with
+    // a small picture of each; «$» for Premium), the colours on the left (for the styles without colours of their
+    // own). The one on now has a ✓; OK puts one on, and the page starts again in it, the channel playing again.
+    // Nothing of this is in Settings any more on a television (SettingsLook.kt).
     fun skins(a: MainActivity) {
         val dp = a.resources.displayMetrics.density
         fun px(v: Float) = (v * dp).toInt()
         val p = a.getSharedPreferences("kurdtv", Context.MODE_PRIVATE)
-        val now = Looks.now(a).key
-        val w = window(a, "🎨 ڕووکارەکان", "Skins · ${Looks.offered.size}", "▲ ▼ هەڵبژاردن     ·     OK دانان     ·     BACK گەڕانەوە", .5f)
+        // Each look: its key, its name, Premium or not, and what it keeps.
+        class Look(val key: String, val name: String, val pay: Boolean, val keep: (android.content.SharedPreferences.Editor) -> Unit)
+        val looks = Style2.styles.map { (k, n) -> Look("s:$k", n, false) { it.putString("style", k).putString("list_style", "") } } +
+            listOf(Look("l:icone", "iCone", true) { it.putString("list_style", "icone") },
+                Look("l:rx", "ڕیسیڤەر (٩ کەناڵ)", true) { it.putString("list_style", "rx") }) +
+            Skins.ids.zip(Skins.names).map { (k, n) -> Look("l:$k", n, true) { it.putString("list_style", k) } }
+        val ls = p.getString("list_style", "") ?: ""
+        val nowLook = if (ls.isNotEmpty()) "l:$ls" else "s:" + Style2.of(a)
+        val nowColour = Looks.now(a).key
+        val plain = Style2.of(a).isEmpty()
+        val w = window(a, "🎨 ڕووکارەکان", "Skins · ${looks.size} · ${Looks.offered.size}",
+            "▲ ▼ هەڵبژاردن     ·     ◀ ▶ شێوە / ڕەنگ     ·     OK دانان     ·     BACK گەڕانەوە", .86f)
+        val cols = LinearLayout(a)
+        cols.layoutDirection = View.LAYOUT_DIRECTION_RTL
+        val right = LinearLayout(a)
+        right.orientation = LinearLayout.VERTICAL
+        val left = LinearLayout(a)
+        left.orientation = LinearLayout.VERTICAL
+        cols.addView(right, LinearLayout.LayoutParams(0, -2, 1.15f))
+        cols.addView(left, LinearLayout.LayoutParams(0, -2, 1f).also { it.marginStart = px(16f) })
+        w.body.addView(cols, LinearLayout.LayoutParams(-1, -2))
+        right.addView(word(a, "شێوەی لیستی کەناڵەکان", 14f, yellow, true))
+        left.addView(word(a, if (plain) "ڕەنگ" else "ڕەنگ (تەنها بۆ شێوە بنەڕەتییەکان)", 14f, yellow, true))
+        fun again() { a.window.decorView.postDelayed({ a.recreate() }, 350) }
         var first: View? = null
+        for (l in looks) {
+            val r = LinearLayout(a)
+            r.gravity = Gravity.CENTER_VERTICAL
+            r.setPadding(px(10f), 0, px(14f), 0)
+            val pic = View(a)
+            pic.background = if (l.key.startsWith("s:")) StyleMini(l.key.drop(2), dp) else Thumb(l.key.drop(2), dp)
+            r.addView(pic, LinearLayout.LayoutParams(px(50f), px(30f)))
+            val n = word(a, l.name, 15f, Color.WHITE, l.key == nowLook)
+            r.addView(n, LinearLayout.LayoutParams(-2, -2).also { it.marginStart = px(12f) })
+            val words = arrayListOf(n)
+            if (l.pay) word(a, "$", 13f, yellow, true).also { words.add(it); r.addView(it, LinearLayout.LayoutParams(-2, -2).also { q -> q.marginStart = px(8f) }) }
+            r.addView(View(a), LinearLayout.LayoutParams(0, 1, 1f))
+            val mark = word(a, if (l.key == nowLook) "✓" else "", 18f, yellow, true)
+            r.addView(mark)
+            words.add(mark)
+            focusable(a, r, words)
+            r.setOnClickListener {
+                w.d.dismiss()
+                if (l.key == nowLook) return@setOnClickListener
+                p.edit().also { l.keep(it) }.apply()
+                a.say("ڕووکار دانرا: ${l.name}")
+                again()
+            }
+            if (first == null || l.key == nowLook) first = r
+            right.addView(r, LinearLayout.LayoutParams(-1, px(44f)).also { it.topMargin = px(5f) })
+        }
         for ((key, name, colours) in Looks.offered) {
             val r = LinearLayout(a)
             r.gravity = Gravity.CENTER_VERTICAL
@@ -120,36 +171,54 @@ object RxExtras {
                 it.shape = GradientDrawable.OVAL; it.setStroke(px(1.5f), 0x99FFFFFF.toInt())
             }
             r.addView(dot, LinearLayout.LayoutParams(px(26f), px(26f)))
-            val n = word(a, name, 16f, Color.WHITE, key == now)
+            val n = word(a, name, 15f, Color.WHITE, key == nowColour)
             r.addView(n, LinearLayout.LayoutParams(0, -2, 1f).also { it.marginStart = px(14f) })
-            val mark = word(a, if (key == now) "✓" else "", 18f, yellow, true)
+            val mark = word(a, if (key == nowColour) "✓" else "", 18f, yellow, true)
             r.addView(mark)
             focusable(a, r, listOf(n, mark))
+            if (!plain) r.alpha = 0.4f
             r.setOnClickListener {
                 w.d.dismiss()
-                if (key == now) return@setOnClickListener
+                if (key == nowColour) return@setOnClickListener
                 p.edit().putString("look", key).apply()
-                a.say("ڕووکار دانرا: $name")
-                // The whole page is drawn again in the new look; the channel plays again after.
-                a.window.decorView.postDelayed({ a.recreate() }, 350)
+                a.say("ڕەنگ دانرا: $name")
+                again()
             }
-            if (first == null || key == now) first = r
-            w.body.addView(r, LinearLayout.LayoutParams(-1, px(48f)).also { it.topMargin = px(5f) })
+            left.addView(r, LinearLayout.LayoutParams(-1, px(44f)).also { it.topMargin = px(5f) })
         }
-        // «Hawez Home»: the launcher has a window of its own (LauncherInfo.kt), with whether it is on.
-        val on = LauncherInfo.active(a)
-        val r = LinearLayout(a)
-        r.gravity = Gravity.CENTER_VERTICAL
-        r.setPadding(px(14f), 0, px(14f), 0)
-        val n = word(a, "Hawez Launcher · لەنچەر", 15f)
-        val mark = word(a, if (on) "● چالاکە  ›" else "›", 15f, if (on) Color.parseColor("#2ED47A") else 0x99FFFFFF.toInt(), true)
-        r.addView(n, LinearLayout.LayoutParams(0, -2, 1f))
-        r.addView(mark)
-        focusable(a, r, listOf(n, mark))
-        r.setOnClickListener { w.d.dismiss(); LauncherInfo.show(a) }
-        w.body.addView(r, LinearLayout.LayoutParams(-1, px(48f)).also { it.topMargin = px(14f) })
         open(w)
         first?.requestFocus()
+    }
+
+    // A small picture of a list that is not one of the styles: iCone, the receiver's list and each skin.
+    private class Thumb(private val kind: String, private val dp: Float) : android.graphics.drawable.Drawable() {
+        private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        private fun box(c: android.graphics.Canvas, l: Float, t: Float, r: Float, b: Float, col: Int, rad: Float = 0f) {
+            paint.style = android.graphics.Paint.Style.FILL; paint.color = col
+            c.drawRoundRect(android.graphics.RectF(l, t, r, b), rad, rad, paint)
+        }
+        override fun draw(c: android.graphics.Canvas) {
+            val b = android.graphics.RectF(bounds)
+            val w = b.width(); val h = b.height(); val x = b.left; val y = b.top
+            val back = when (kind) { "r1" -> 0xFF3B0764.toInt(); "r2" -> 0xFF064E3B.toInt(); "rx" -> 0xFF0E1E48.toInt(); else -> 0xFF16285E.toInt() }
+            box(c, x, y, x + w, y + h, back, 5 * dp)
+            val line = when (kind) { "r1" -> 0x80FACC15.toInt(); "r2" -> 0x9934D399.toInt(); else -> 0x55FFFFFF }
+            when (kind) {
+                "icone" -> { box(c, x + w * .08f, y + h * .58f, x + w * .92f, y + h * .9f, 0xE60A1A44.toInt(), 3 * dp)
+                    for ((i, col) in listOf(0xFFFFD400.toInt(), 0xFF2A5BD7.toInt(), 0xFF2A5BD7.toInt()).withIndex())
+                        box(c, x + w * (.14f + i * .2f), y + h * .63f, x + w * (.28f + i * .2f), y + h * .85f, col, 9 * dp) }
+                "u1" -> { box(c, x, y + h * .62f, x + w, y + h, 0xFF060E26.toInt()); box(c, x + w * .06f, y + h * .7f, x + w * .4f, y + h * .78f, 0xFFFFD400.toInt()) }
+                "s4" -> { paint.style = android.graphics.Paint.Style.STROKE; paint.strokeWidth = 3 * dp; paint.color = 0xA6FFD400.toInt()
+                    c.drawArc(android.graphics.RectF(x - w * .3f, y - h * .2f, x + w * .55f, y + h * 1.2f), -60f, 120f, false, paint) }
+                "s5" -> { box(c, x + w * .1f, y + h * .14f, x + w * .6f, y + h * .86f, 0xFF60A5FA.toInt(), 2 * dp); box(c, x + w * .13f, y + h * .2f, x + w * .57f, y + h * .8f, 0xFF16285E.toInt(), 2 * dp) }
+                else -> { if (kind == "rx") box(c, x, y, x + w, y + h * .2f, 0xFF2A5BD7.toInt())
+                    for (i in 0 until 4) box(c, x + w * .08f, y + h * (.3f + i * .16f), x + w * .62f, y + h * (.39f + i * .16f), if (i == 1) 0xFFFFD400.toInt() else line) }
+            }
+        }
+        override fun setAlpha(alpha: Int) {}
+        override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) {}
+        @Deprecated("Deprecated in Java")
+        override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
     }
 
     // «Hotkeys»: the keys of the remote and what they do.
