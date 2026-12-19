@@ -75,7 +75,18 @@ class SettingsScreen(
     private val sections = listOf(
         Part(2, "ڕووکار", "APPEARANCE", "sun"), Part(1, "لێدەر و دەنگ", "PLAYER", "tv"), Part(10, "پلاگینەکان", "PLUGINS", "star"),
         Part(3, "منداڵان", "PARENTAL", "kid"), Part(0, "ئەژمێر", "ACCOUNT", "lock"), Part(4, "تۆڕ", "NETWORK", "wifi"),
-        Part(5, "نوێکردنەوە", "UPDATE", "down"), Part(6, "پەیوەندی", "CONTACT", "menu"), Part(7, "دەربارە", "ABOUT", "gear"))
+        Part(5, "نوێکردنەوە", "UPDATE", "down"), Part(6, "پەیوەندی", "CONTACT", "menu"), Part(7, "دەربارە", "ABOUT", "gear"),
+        Part(8, "کاتی بانگ", "PRAYER", "moon"))
+    // On a television the receiver menu has its own tiles for plugins, parental, network and update: each opens here
+    // alone (ReceiverMenu.kt), and Settings lists the rest. A phone, with no such menu, lists every part.
+    private val menuOnly = setOf(10, 3, 4, 5)
+    private val shown: List<Int> by lazy {
+        when {
+            PhoneLook.phone(a) -> sections.indices.toList()
+            sections.getOrNull(start)?.id in menuOnly -> listOf(start)
+            else -> listOf(2, 1, 8, 0, 6, 7).map { id -> sections.indexOfFirst { it.id == id } }.filter { it >= 0 }
+        }
+    }
 
     internal fun px(v: Float) = (v * dp).toInt()
 
@@ -243,7 +254,7 @@ class SettingsScreen(
         root.addView(top, lp())
 
         // The sections: each an icon and a name, yellow under the remote, framed in yellow while open.
-        for ((i, p) in sections.withIndex()) {
+        for ((i, p) in shown.map { sections[it] }.withIndex()) {
             val r = LinearLayout(a)
             r.gravity = Gravity.CENTER_VERTICAL
             r.layoutDirection = View.LAYOUT_DIRECTION_RTL
@@ -315,7 +326,7 @@ class SettingsScreen(
         }
         dialog.show()
         dialog.window?.setLayout(fill, fill)
-        val first = start.coerceIn(0, items.size - 1)
+        val first = shown.indexOf(start).coerceIn(0, items.size - 1)
         open(first)
         items[first].requestFocus()
     }
@@ -325,7 +336,7 @@ class SettingsScreen(
         if (i == at) return
         at = i
         items.forEachIndexed { k, v -> v.isSelected = k == i }
-        val p = sections[i]
+        val p = sections[shown[i]]
         barTitle.text = p.name
         barEn.text = p.en
         Fonts.fit(barTitle)
@@ -340,6 +351,7 @@ class SettingsScreen(
             5 -> { title("نوێکردنەوەی ئەپ"); pages.update() }
             6 -> { title("پەیوەندی"); pages.contact() }
             10 -> features()
+            8 -> prayerPage()
             else -> { title("دەربارە"); pages.about() }
         }
     }
@@ -375,14 +387,10 @@ class SettingsScreen(
 
     // The rest of the look page, under the styles and the colours (SettingsLook.kt).
     internal fun lookRest() {
-        // The usual list, the receiver's (RxList.kt), iCone's (IconeList.kt) or a skin's (Skin.kt).
-        choice("لیستی کەناڵەکان", "list_style", listOf("", "rx", "icone") + Skins.ids, listOf("ئاسایی") + (listOf("ڕیسیڤەر (٩ کەناڵ)", "iCone") + Skins.names).map { "\$ $it" },
-            Skins.of(a) ?: if (IconeList.on(a)) "icone" else if (RxList.on(a)) "rx" else "")
         choice("شێوەی Resolution لەسەر کارتی کەناڵ", "res_style", listOf("p", "name"), listOf("1080p", "FHD 1080p"), "p")
         choice("ماوەی دەرکەوتنی کارتی کەناڵ", "info_s", listOf("3", "5", "8"), listOf("٣ چرکە", "٥ چرکە", "٨ چرکە"), "5")
         choice("شێوەی دەنگ (Volume)", "vol_style", listOf("capsule", "bar"), listOf("کەپسوول", "شریت"), "capsule")
         choice("پەڕەی نوێکردنەوەی ئەپ", "upd_look", listOf("steps", "card"), listOf("هەنگاوەکان", "کارتی شووشەیی"), "steps")
-        add(button("📍 شار: ${City.now(a)} · گۆڕین (کەشوهەوا و کاتی بانگ)") { City.show(a) { again() } }, 6f)
         yesNo("کاتژمێری ١٢ کاتژمێری", "clock12", false)
         yesNo("بەرنامەکان (EPG) لەسەر کارتی کەناڵ", "epg_on", true)
         yesNo("کردنەوەی خۆکار لە کاتی هەڵکردنی تەلەفیزیۆن", "autostart", true) { if (it) AutoStart.offer(a, true) }
@@ -394,6 +402,4 @@ class SettingsScreen(
 
     companion object {
         // How long the channel card stays, as chosen in Settings (milliseconds).
-        fun infoMs(c: Context): Long = (c.getSharedPreferences("kurdtv", Context.MODE_PRIVATE).getString("info_s", "5")?.toLongOrNull() ?: 5L) * 1000
-    }
-}
+        fun infoMs(
