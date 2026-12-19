@@ -144,6 +144,11 @@ internal fun SettingsScreen.lookGallery() {
         v.setOnFocusChangeListener { _, has -> v.animate().scaleX(if (has) 1.1f else 1f).scaleY(if (has) 1.1f else 1f).setDuration(150).start() }
     }
 
+    // On a television the list's look and its colour are chosen in the receiver menu → ڕووکارەکان · Skins (RxExtras.kt);
+    // a phone, with no such menu, chooses them here.
+    if (!PhoneLook.phone(a)) {
+        note("شێوە و ڕەنگی لیستی کەناڵەکان لە مێنیووی سەرەکی ← ڕووکارەکان · Skins ـە.")
+    } else {
     centre("ستایلێک هەڵبژێرە", 4f)
     val cards = row()
     for ((key, name) in Style2.styles) {
@@ -208,6 +213,8 @@ internal fun SettingsScreen.lookGallery() {
         val t = text("ڕەنگ تەنها بۆ «ستایلی بنەڕەت»ە؛ ئەم ستایلە ڕەنگی خۆی هەیە.", 13f, "#9FB0D8")
         t.gravity = Gravity.CENTER
         add(t, 0f)
+    }
+
     }
 
     // The language, and on a phone its own look (PhoneLook.kt), which makes the screen anew.
