@@ -1,15 +1,22 @@
 package com.hawez.iptv
 
+import android.os.Looper
 import androidx.media3.common.C
+import androidx.media3.common.DrmInitData
+import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
+import androidx.media3.exoplayer.analytics.PlayerId
 import androidx.media3.exoplayer.drm.DefaultDrmSessionManager
 import androidx.media3.exoplayer.drm.DefaultDrmSessionManagerProvider
+import androidx.media3.exoplayer.drm.DrmSessionEventListener
 import androidx.media3.exoplayer.drm.DrmSessionManager
 import androidx.media3.exoplayer.drm.DrmSessionManagerProvider
 import androidx.media3.exoplayer.drm.FrameworkMediaDrm
 import androidx.media3.exoplayer.drm.LocalMediaDrmCallback
+import java.nio.ByteBuffer
 
 // A channel's DRM, as a list writes it (the way Kodi and other players know it):
 //   #KODIPROP:inputstream.adaptive.license_type=clearkey | com.widevine.alpha
@@ -108,10 +115,56 @@ class DrmPicker(http: DataSource.Factory) : DrmSessionManagerProvider {
     override fun get(item: MediaItem): DrmSessionManager {
         val keys = item.localConfiguration?.tag as? String
         if (keys != null && keys.startsWith("{\"keys\"")) {
-            return DefaultDrmSessionManager.Builder()
+            val m = DefaultDrmSessionManager.Builder()
                 .setUuidAndExoMediaDrmProvider(C.CLEARKEY_UUID, FrameworkMediaDrm.DEFAULT_PROVIDER)
                 .build(LocalMediaDrmCallback(keys.toByteArray(Charsets.UTF_8)))
+            val kids = kidsOf(keys)
+            return if (kids.isEmpty()) m else KeysHere(m, kids)
         }
         return usual.get(item)
     }
+}
+
+// The KIDs of the keys above (base64url in the JSON) as 16 bytes each.
+private fun kidsOf(keys: String): List<ByteArray> =
+    Regex("\"kid\":\"([A-Za-z0-9_-]+)\"").findAll(keys).mapNotNull { m ->
+        val b = try {
+            android.util.Base64.decode(m.groupValues[1], android.util.Base64.URL_SAFE or android.util.Base64.NO_PADDING or android.util.Base64.NO_WRAP)
+        } catch (_: Exception) { null }
+        if (b != null && b.size == 16) b else null
+    }.toList()
+
+// A pssh box (version 1) of the common system that names the KIDs: what ClearKey is opened with.
+private fun commonPssh(kids: List<ByteArray>): ByteArray {
+    val size = 32 + 16 * kids.size + 4
+    val sys = C.COMMON_PSSH_UUID
+    val bb = ByteBuffer.allocate(size)
+    bb.putInt(size).putInt(0x70737368).putInt(0x01000000)
+    bb.putLong(sys.mostSignificantBits).putLong(sys.leastSignificantBits)
+    bb.putInt(kids.size)
+    kids.forEach { bb.put(it) }
+    bb.putInt(0)
+    return bb.array()
+}
+
+// Many DASH links (STARZPLAY among them) name only Widevine and PlayReady in their manifest, with no ClearKey and no
+// common box. The player then counts every track as one it cannot open, and plays nothing: a black screen with no
+// sound and no error. Here every locked track is told it is ClearKey, with the KIDs written in the panel.
+@OptIn(UnstableApi::class)
+private class KeysHere(private val inner: DrmSessionManager, kids: List<ByteArray>) : DrmSessionManager {
+    private val box = DrmInitData.SchemeData(C.CLEARKEY_UUID, MimeTypes.VIDEO_MP4, commonPssh(kids))
+
+    private fun fix(f: Format): Format {
+        val d = f.drmInitData ?: return f
+        return f.buildUpon().setDrmInitData(DrmInitData(d.schemeType, box)).build()
+    }
+
+    override fun prepare() = inner.prepare()
+    override fun release() = inner.release()
+    override fun setPlayer(playbackLooper: Looper, playerId: PlayerId) = inner.setPlayer(playbackLooper, playerId)
+    override fun getCryptoType(format: Format): Int = inner.getCryptoType(fix(format))
+    override fun preacquireSession(eventDispatcher: DrmSessionEventListener.EventDispatcher?, format: Format) =
+        inner.preacquireSession(eventDispatcher, fix(format))
+    override fun acquireSession(eventDispatcher: DrmSessionEventListener.EventDispatcher?, format: Format) =
+        inner.acquireSession(eventDispatcher, fix(format))
 }
