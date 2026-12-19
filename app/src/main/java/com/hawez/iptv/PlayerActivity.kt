@@ -1,18 +1,25 @@
 package com.hawez.iptv
 
 import android.os.Bundle
+import android.util.Base64
 import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.drm.DefaultDrmSessionManager
+import androidx.media3.exoplayer.drm.DrmSessionManager
+import androidx.media3.exoplayer.drm.FrameworkMediaDrm
+import androidx.media3.exoplayer.drm.LocalMediaDrmCallback
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.PlayerView
 
@@ -22,6 +29,9 @@ class PlayerActivity : AppCompatActivity() {
     private lateinit var view: PlayerView
     private lateinit var title: TextView
     private val hideTitle = Runnable { title.visibility = View.GONE }
+
+    // ClearKey JSON of the channel being played (null = no DRM)
+    private var clearJson: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -38,12 +48,26 @@ class PlayerActivity : AppCompatActivity() {
         val ds = DefaultHttpDataSource.Factory()
             .setAllowCrossProtocolRedirects(true)
             .setUserAgent("Mozilla/5.0")
+        val factory = DefaultMediaSourceFactory(this)
+            .setDataSourceFactory(ds)
+            .setDrmSessionManagerProvider { item ->
+                val json = clearJson
+                if (json != null && item.localConfiguration?.drmConfiguration != null) {
+                    DefaultDrmSessionManager.Builder()
+                        .setUuidAndExoMediaDrmProvider(C.CLEARKEY_UUID, FrameworkMediaDrm.DEFAULT_PROVIDER)
+                        .build(LocalMediaDrmCallback(json.toByteArray()))
+                } else DrmSessionManager.DRM_UNSUPPORTED
+            }
         val p = ExoPlayer.Builder(this)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(this).setDataSourceFactory(ds))
+            .setMediaSourceFactory(factory)
             .build()
         p.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
-                Toast.makeText(this@PlayerActivity, R.string.stream_error, Toast.LENGTH_SHORT).show()
+                Toast.makeText(
+                    this@PlayerActivity,
+                    getString(R.string.stream_error) + " (" + error.errorCodeName + ")",
+                    Toast.LENGTH_LONG
+                ).show()
             }
         })
         view.player = p
@@ -58,10 +82,42 @@ class PlayerActivity : AppCompatActivity() {
         player = null
     }
 
+    private fun b64(hex: String): String {
+        val b = ByteArray(hex.length / 2) { hex.substring(it * 2, it * 2 + 2).toInt(16).toByte() }
+        return Base64.encodeToString(b, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
+    }
+
+    // "url|kid:key" or "url|kid:key,kid2:key2"
+    private fun buildItem(raw: String): MediaItem {
+        var url = raw.trim()
+        var json: String? = null
+        val cut = url.lastIndexOf('|')
+        if (cut > 0) {
+            val tail = url.substring(cut + 1).trim()
+            val pairs = tail.split(",").map { it.trim() }
+            val ok = pairs.isNotEmpty() && pairs.all { Regex("^[0-9a-fA-F]{32}:[0-9a-fA-F]{32}$").matches(it) }
+            if (ok) {
+                url = url.substring(0, cut).trim()
+                val keys = pairs.joinToString(",") {
+                    val (kid, k) = it.split(":")
+                    "{\"kty\":\"oct\",\"k\":\"" + b64(k) + "\",\"kid\":\"" + b64(kid) + "\"}"
+                }
+                json = "{\"keys\":[$keys],\"type\":\"temporary\"}"
+            }
+        }
+        clearJson = json
+        val b = MediaItem.Builder().setUri(url)
+        if (url.substringBefore('?').endsWith(".mpd", true)) b.setMimeType(MimeTypes.APPLICATION_MPD)
+        if (json != null) {
+            b.setDrmConfiguration(MediaItem.DrmConfiguration.Builder(C.CLEARKEY_UUID).build())
+        }
+        return b.build()
+    }
+
     private fun playCurrent() {
         val ch = Store.list[Store.index]
         player?.apply {
-            setMediaItem(MediaItem.fromUri(ch.url))
+            setMediaItem(buildItem(ch.url))
             prepare()
             playWhenReady = true
         }
