@@ -65,7 +65,7 @@ class PlayerActivity : AppCompatActivity() {
             override fun onPlayerError(error: PlaybackException) {
                 Toast.makeText(
                     this@PlayerActivity,
-                    getString(R.string.stream_error) + " (" + error.errorCodeName + ")",
+                    error.errorCodeName + " " + (error.cause?.message ?: error.message ?: ""),
                     Toast.LENGTH_LONG
                 ).show()
             }
@@ -121,7 +121,7 @@ class PlayerActivity : AppCompatActivity() {
             prepare()
             playWhenReady = true
         }
-        title.text = ch.name
+        title.text = ch.name + if (clearJson != null) "  [DRM]" else "  [NO-DRM]"
         title.visibility = View.VISIBLE
         title.removeCallbacks(hideTitle)
         title.postDelayed(hideTitle, 3000)
