@@ -15,7 +15,7 @@ import kotlin.math.tan
 
 // The five prayer times of the city chosen (City.kt), worked out on the TV from where the city is and the day:
 // nothing is asked of any server. The way of counting (the sun's angle for dawn and night) and a few minutes
-// earlier or later are chosen in «گۆڕینی شار». Used by the home screen (HomeSky.kt).
+// earlier or later for each prayer are chosen in Settings → کاتی بانگ (SettingsPrayer.kt). Used by the home screen (HomeSky.kt).
 object Prayer {
     val NAMES = listOf("بەیانی", "نیوەڕۆ", "عەسر", "ئێوارە", "خەوتنان")
 
@@ -29,17 +29,23 @@ object Prayer {
 
     private fun prefs(c: Context) = c.getSharedPreferences("kurdtv", Context.MODE_PRIVATE)
     fun way(c: Context) = WAYS.firstOrNull { it.key == prefs(c).getString("prayer_way", "mwl") } ?: WAYS[0]
-    fun shift(c: Context) = prefs(c).getInt("prayer_shift", 0)
-
-    // The five times of a day, as minutes from that day's midnight (fajr, dhuhr, asr, maghrib, isha).
-    fun times(c: Context, day: Calendar): List<Int> {
+    // Minutes earlier or later for each prayer (0 fajr … 4 isha), set in Settings → کاتی بانگ. The one shift of
+    // older versions ("prayer_shift", for all five) is where each starts.
+    fun shift(c: Context, i: Int) = prefs(c).getInt("prayer_shift_$i", prefs(c).getInt("prayer_shift", 0))
+    fun setShift(c: Context, i: Int, m: Int) = prefs(c).edit().putInt("prayer_shift_$i", m.coerceIn(-30, 30)).apply()
+    fun resetShifts(c: Context) = prefs(c).edit().also { e -> e.remove("prayer_shift"); for (i in 0..4) e.putInt("prayer_shift_$i", 0) }.apply()
+    // The five times as counted, before any shift.
+    fun counted(c: Context, day: Calendar): List<Int> {
         val p = prefs(c)
         val lat = p.getFloat("city_lat", 0f).let { if (it == 0f) 36.19 else it.toDouble() }
         val lon = p.getFloat("city_lon", 0f).let { if (it == 0f) 44.01 else it.toDouble() }
         val zone = TimeZone.getDefault().getOffset(day.timeInMillis) / 3_600_000.0
         return count(lat, lon, zone, day.get(Calendar.YEAR), day.get(Calendar.MONTH) + 1, day.get(Calendar.DAY_OF_MONTH), way(c))
-            .map { Math.round(it * 60).toInt() + shift(c) }
+            .map { Math.round(it * 60).toInt() }
     }
+
+    // The five times of a day, as minutes from that day's midnight (fajr, dhuhr, asr, maghrib, isha), each with its shift.
+    fun times(c: Context, day: Calendar): List<Int> = counted(c, day).mapIndexed { i, m -> m + shift(c, i) }
 
     // The next prayer from now: its place in NAMES and the time in milliseconds.
     fun next(c: Context, now: Long = System.currentTimeMillis()): Pair<Int, Long> {
