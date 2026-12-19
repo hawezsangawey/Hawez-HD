@@ -10,7 +10,6 @@ import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.StateListDrawable
 import android.util.TypedValue
 import android.view.Gravity
-import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.Window
@@ -20,17 +19,27 @@ import android.widget.ScrollView
 import android.widget.TextView
 
 // «گۆڕینی شار» (sample W2): the city of the weather and of the prayer times, chosen again at any time after the
-// first setup (Setup.kt keeps the same three values: city, city_lat, city_lon). Under the cities, the way the
-// prayer times are counted and a few minutes earlier or later. Opened from the receiver menu's weather
-// (Plugins.kt), Settings → ڕووکار (SettingsScreen.kt) and the launcher's settings (HomeSettings.kt).
+// first setup (Setup.kt keeps the same three values: city, city_lat, city_lon). The cities and towns by
+// governorate; under them, today's prayer times (their counting is in Settings → کاتی بانگ, SettingsPrayer.kt). Opened from the receiver menu's weather
+// (Plugins.kt), Settings → کاتی بانگ (SettingsPrayer.kt) and the launcher's settings (HomeSettings.kt).
 object City {
     private val Y = Color.parseColor("#FFD400")
     private val INK = Color.parseColor("#0A1A44")
-    val ALL = listOf(
-        "هەولێر" to (36.19 to 44.01), "سلێمانی" to (35.56 to 45.43), "دهۆک" to (36.87 to 42.99), "کەرکووک" to (35.47 to 44.39),
-        "هەڵەبجە" to (35.18 to 45.99), "زاخۆ" to (37.14 to 42.68), "ڕانیە" to (36.25 to 44.88), "سۆران" to (36.65 to 44.55),
-        "کۆیە" to (36.08 to 44.63), "چەمچەماڵ" to (35.53 to 44.83), "ئاکرێ" to (36.74 to 43.89), "کەلار" to (34.63 to 45.32),
-        "خانەقین" to (34.35 to 45.39), "مووسڵ" to (36.34 to 43.13), "بەغدا" to (33.31 to 44.37), "بەسرە" to (30.51 to 47.78))
+    // The cities and towns, by governorate: name, latitude, longitude.
+    val GROUPS = listOf(
+        "هەولێر" to listOf("هەولێر" to (36.19 to 44.01), "سۆران" to (36.65 to 44.55), "کۆیە" to (36.08 to 44.63), "شەقڵاوە" to (36.40 to 44.32),
+            "خەبات" to (36.27 to 43.67), "مەخموور" to (35.78 to 43.58), "چۆمان" to (36.64 to 44.89), "ڕەواندز" to (36.61 to 44.52),
+            "تەقتەق" to (35.89 to 44.59), "مێرگەسۆر" to (36.84 to 44.31), "بنەسڵاوە" to (36.15 to 44.14)),
+        "سلێمانی" to listOf("سلێمانی" to (35.56 to 45.43), "ڕانیە" to (36.25 to 44.88), "چەمچەماڵ" to (35.53 to 44.83), "کەلار" to (34.63 to 45.32),
+            "سەیدسادق" to (35.35 to 45.87), "عەربەت" to (35.43 to 45.58), "پێنجوێن" to (35.62 to 45.94), "دوکان" to (35.95 to 44.95),
+            "قەڵادزێ" to (36.18 to 45.13), "چوارتا" to (35.72 to 45.58), "ماوەت" to (35.90 to 45.41), "بازیان" to (35.60 to 45.14),
+            "سەنگاو" to (35.27 to 45.17), "دەربەندیخان" to (35.11 to 45.69), "کفری" to (34.69 to 44.96)),
+        "هەڵەبجە" to listOf("هەڵەبجە" to (35.18 to 45.99), "خورماڵ" to (35.31 to 46.05)),
+        "دهۆک" to listOf("دهۆک" to (36.87 to 42.99), "زاخۆ" to (37.14 to 42.68), "ئاکرێ" to (36.74 to 43.89), "ئامێدی" to (37.09 to 43.49),
+            "سێمێل" to (36.86 to 42.85), "بەردەڕەش" to (36.50 to 43.59), "شێخان" to (36.69 to 43.35)),
+        "کەرکووک و خانەقین" to listOf("کەرکووک" to (35.47 to 44.39), "دووز خورماتوو" to (34.89 to 44.63), "خانەقین" to (34.35 to 45.39)),
+        "عێراق" to listOf("مووسڵ" to (36.34 to 43.13), "بەغدا" to (33.31 to 44.37), "بەسرە" to (30.51 to 47.78)))
+    val ALL = GROUPS.flatMap { it.second }
 
     fun now(c: Context) = (c.getSharedPreferences("kurdtv", Context.MODE_PRIVATE).getString("city", "") ?: "").ifEmpty { "هەولێر" }
 
@@ -88,9 +97,11 @@ object City {
             it.gravity = Gravity.START; it.maxLines = 2 })
         var first: View? = null
         val cols = 4
-        for (k in ALL.indices step cols) {
+        for ((gname, list) in GROUPS) {
+          body.addView(word(gname, 14f, Y, true).also { it.gravity = Gravity.START }, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = px(12f) })
+          for (k in list.indices step cols) {
             val row = LinearLayout(a)
-            for ((i, c) in ALL.subList(k, minOf(k + cols, ALL.size)).withIndex()) {
+            for ((i, c) in list.subList(k, minOf(k + cols, list.size)).withIndex()) {
                 val (name, ll) = c
                 val on = name == cur
                 val t = word((if (on) "✓ " else "") + name, 15f, Color.WHITE, true)
@@ -105,51 +116,15 @@ object City {
                 row.addView(t, LinearLayout.LayoutParams(0, px(44f), 1f).also { if (i > 0) it.marginStart = px(8f) })
             }
             body.addView(row, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = px(8f) })
+          }
         }
 
-        // The prayer times: the way of counting and minutes earlier or later; ◀ ▶ change them.
-        fun stepper(label: String, value: () -> String, step: (Int) -> Unit) {
-            val r = LinearLayout(a)
-            r.gravity = Gravity.CENTER_VERTICAL
-            r.setPadding(px(14f), 0, px(14f), 0)
-            val n = word(label, 14f)
-            val v = word(value(), 14f, Y, true)
-            r.addView(n)
-            r.addView(View(a), LinearLayout.LayoutParams(0, 1, 1f))
-            r.addView(v)
-            focusable(r, listOf(n, v), round(0x10FFFFFF, 12f, 0x4078AAFF))
-            r.setOnKeyListener { _, k, e ->
-                if (e.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
-                when (k) {
-                    KeyEvent.KEYCODE_DPAD_LEFT -> { step(1); v.text = value(); true }
-                    KeyEvent.KEYCODE_DPAD_RIGHT -> { step(-1); v.text = value(); true }
-                    else -> false
-                }
-            }
-            r.setOnClickListener { step(1); v.text = value() }
-            body.addView(r, LinearLayout.LayoutParams(-1, px(42f)).also { it.topMargin = px(8f) })
-        }
-        body.addView(word("🕌 کاتی بانگ", 14f, Y, true).also { it.gravity = Gravity.START },
+        // Today's prayer times here; the way of counting and each prayer's minutes are in Settings → کاتی بانگ.
+        body.addView(word("🕌 کاتی بانگ · ڕێکخستنی لە ڕێکخستن ← کاتی بانگ ـە", 14f, Y, true).also { it.gravity = Gravity.START },
             LinearLayout.LayoutParams(-1, -2).also { it.topMargin = px(14f) })
-        stepper("ڕێگەی ژماردن", { "◀ ${Prayer.way(a).name} ▶" }) { by ->
-            val i = Prayer.WAYS.indexOf(Prayer.way(a))
-            p.edit().putString("prayer_way", Prayer.WAYS[((i + by) % Prayer.WAYS.size + Prayer.WAYS.size) % Prayer.WAYS.size].key).apply()
-        }
-        stepper("پێش یان دوا خستن", { Prayer.shift(a).let { "◀ ${if (it > 0) "+" else ""}$it خولەک ▶" } }) { by ->
-            p.edit().putInt("prayer_shift", (Prayer.shift(a) + by).coerceIn(-15, 15)).apply()
-        }
         val today = Prayer.times(a, java.util.Calendar.getInstance())
         body.addView(word(Prayer.NAMES.indices.joinToString("   ·   ") { "${Prayer.NAMES[it]} ${Prayer.hm(today[it])}" }, 12f, 0xB3FFFFFF.toInt()),
             LinearLayout.LayoutParams(-1, -2).also { it.topMargin = px(8f) })
-
-        // The prayer alerts and Ramadan (PrayerAlert.kt), opened from here.
-        val more = LinearLayout(a)
-        more.gravity = Gravity.CENTER
-        val mw = word("🔔 ئاگادارکردنەوەی بانگ و ڕەمەزان  ›", 14f, Color.WHITE, true)
-        more.addView(mw)
-        focusable(more, listOf(mw), round(0x10FFFFFF, 12f, 0x4078AAFF))
-        more.setOnClickListener { d.setOnDismissListener(null); d.dismiss(); PrayerAlert.settings(a, done) }
-        body.addView(more, LinearLayout.LayoutParams(-1, px(42f)).also { it.topMargin = px(10f) })
 
         val foot = word("▲ ▼ ◀ ▶ هەڵبژاردن   ·   OK دانان   ·   BACK گەڕانەوە", 12f, 0xB3FFFFFF.toInt())
         foot.setPadding(0, px(7f), 0, px(7f))
