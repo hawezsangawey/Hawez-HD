@@ -19,7 +19,8 @@ import android.widget.TextView
 
 // Two windows of the receiver's main menu (ReceiverMenu.kt):
 //   «Skins»   every look of the channel list and the colours (Looks.offered); OK puts one on, and the screen is
-//             drawn again in it (the app's page starts again, and the channel plays again);
+//             drawn again in it (the app's page starts again, and the channel plays again); under the colours, the
+//             look of the sound, of the Resolution words and of the update page;
 //   «Hotkeys» what each key of the remote does, as a receiver's help page.
 object RxExtras {
     private val yellow = Color.parseColor("#FFD400")
@@ -186,6 +187,33 @@ object RxExtras {
             }
             left.addView(r, LinearLayout.LayoutParams(-1, px(44f)).also { it.topMargin = px(5f) })
         }
+        // The other looks, each kept as a word in "kurdtv"; OK puts one on here, with its ✓, and the window stays.
+        fun looks(title: String, key: String, keys: List<String>, names: List<String>, start: String) {
+            left.addView(word(a, title, 14f, yellow, true), LinearLayout.LayoutParams(-2, -2).also { it.topMargin = px(14f) })
+            val marks = ArrayList<TextView>()
+            val now = p.getString(key, start) ?: start
+            for ((i, k) in keys.withIndex()) {
+                val r = LinearLayout(a)
+                r.gravity = Gravity.CENTER_VERTICAL
+                r.setPadding(px(14f), 0, px(14f), 0)
+                val n = word(a, names[i], 15f, Color.WHITE)
+                r.addView(n, LinearLayout.LayoutParams(0, -2, 1f))
+                val mark = word(a, if (k == now) "✓" else "", 18f, yellow, true)
+                r.addView(mark)
+                marks.add(mark)
+                focusable(a, r, listOf(n, mark))
+                r.setOnClickListener {
+                    p.edit().putString(key, k).apply()
+                    marks.forEachIndexed { j, m -> m.text = if (j == i) "✓" else "" }
+                    a.say(title + ": " + names[i])
+                }
+                left.addView(r, LinearLayout.LayoutParams(-1, px(44f)).also { it.topMargin = px(5f) })
+            }
+        }
+        looks("شێوەی دەنگ (Volume)", "vol_style", listOf("capsule", "bar", "v3", "v4", "v5", "v6"),
+            listOf("کەپسوول", "شریت", "V3 ڕیسیڤەری کلاسیک", "V4 ئەڵقە", "V5 ستوونی لای ڕاست", "V6 مینی لە سەرەوە"), "capsule")
+        looks("شێوەی Resolution لەسەر کارتی کەناڵ", "res_style", listOf("p", "name"), listOf("1080p", "FHD 1080p"), "p")
+        looks("پەڕەی نوێکردنەوەی ئەپ", "upd_look", listOf("steps", "card"), listOf("هەنگاوەکان", "کارتی شووشەیی"), "steps")
         open(w)
         first?.requestFocus()
     }
