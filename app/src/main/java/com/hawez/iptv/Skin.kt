@@ -24,10 +24,11 @@ import java.util.Locale
 // The receiver skins chosen in Settings → ڕووکار → «لیستی کەناڵەکان» (pref list_style): each has its info bar
 // when zapping (SkinBar, through infoFor in InfoLine.kt) and its channel list (SkinList.kt). Everything is drawn
 // on one canvas as on a drawing 1600 × 900 (IcFrame in Icone.kt keeps 2% free at every side): the shapes and the
-// words by Pen, the logos as they come. The looks: SkinR.kt (R1, R2), SkinS.kt (S4, S5), SkinU.kt (U1).
+// words by Pen, the logos as they come. The looks: SkinR.kt (R1, R2), SkinS.kt (S4, S5), SkinU.kt (U1),
+// SkinC.kt (C1).
 object Skins {
-    val ids = listOf("r1", "r2", "s4", "s5", "u1")
-    val names = listOf("R1 وەنەوشەیی و زێڕین", "R2 سەوزی زمرودی", "S4 کەوانە", "S5 پەنجەرە", "U1 Mini guide")
+    val ids = listOf("r1", "r2", "s4", "s5", "u1", "c1")
+    val names = listOf("R1 وەنەوشەیی و زێڕین", "R2 سەوزی زمرودی", "S4 کەوانە", "S5 پەنجەرە", "U1 Mini guide", "C1 ڕیسیڤەری کلاسیک")
 
     fun of(c: Context): String? {
         if (PhoneLook.phone(c)) return null
@@ -42,6 +43,7 @@ object Skins {
         "r2" -> SkinR(true)
         "s4" -> SkinWheel()
         "s5" -> SkinSplit()
+        "c1" -> SkinClassic()
         else -> SkinGuide()
     }
 
@@ -97,6 +99,11 @@ class SkinData {
     var clock = ""
     var date = ""
     var epgOn = true
+    // For C1 (SkinC.kt): the city and its temperature, when the home screen has read the weather, and the TV's
+    // address on the home network.
+    var city = ""
+    var temp = ""
+    var ip = ""
 
     fun at(off: Int): Pair<Channel?, Int> {
         if (list.isEmpty()) return Pair(null, -1)
@@ -262,6 +269,25 @@ internal fun skinTime(a: Activity, d: SkinData) {
     d.epgOn = prefs.getBoolean("epg_on", true)
     d.clock = d.hm(d.now, prefs.getBoolean("clock12", false))
     d.date = SimpleDateFormat("dd/MM/yyyy", Locale.US).format(Date(d.now))
+    d.city = prefs.getString("city", "") ?: ""
+    d.temp = try {
+        org.json.JSONObject(prefs.getString("home_wx", "") ?: "").optJSONObject("current")?.optDouble("temperature_2m")
+            ?.takeIf { !it.isNaN() }?.let { String.format(Locale.US, "%.1f°C", it) } ?: ""
+    } catch (_: Exception) { "" }
+    d.ip = localIp()
+}
+
+// The TV's address on the home network (as 192.168.1.20), looked for at most once a minute.
+private var ipAt = 0L
+private var ipKept = ""
+internal fun localIp(): String {
+    if (System.currentTimeMillis() - ipAt < 60_000) return ipKept
+    ipAt = System.currentTimeMillis()
+    ipKept = try {
+        java.net.NetworkInterface.getNetworkInterfaces()?.toList().orEmpty().filter { it.isUp && !it.isLoopback }
+            .flatMap { it.inetAddresses.toList() }.firstOrNull { it is java.net.Inet4Address && !it.isLoopbackAddress }?.hostAddress ?: ""
+    } catch (_: Exception) { "" }
+    return ipKept
 }
 
 // The skin's info bar when zapping, as one of the cards of infoFor (InfoLine.kt).
