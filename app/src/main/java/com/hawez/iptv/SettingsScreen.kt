@@ -387,19 +387,17 @@ class SettingsScreen(
 
     // The rest of the look page, under the styles and the colours (SettingsLook.kt).
     internal fun lookRest() {
-        choice("شێوەی Resolution لەسەر کارتی کەناڵ", "res_style", listOf("p", "name"), listOf("1080p", "FHD 1080p"), "p")
+        // On a television the looks (the Resolution words, the sound, the update page) are in the receiver menu →
+        // ڕووکارەکان · Skins (RxExtras.kt); a phone, with no such menu, keeps them here.
+        if (PhoneLook.phone(a)) {
+            choice("شێوەی Resolution لەسەر کارتی کەناڵ", "res_style", listOf("p", "name"), listOf("1080p", "FHD 1080p"), "p")
+            choice("شێوەی دەنگ (Volume)", "vol_style", listOf("capsule", "bar"), listOf("کەپسوول", "شریت"), "capsule")
+            choice("پەڕەی نوێکردنەوەی ئەپ", "upd_look", listOf("steps", "card"), listOf("هەنگاوەکان", "کارتی شووشەیی"), "steps")
+        }
         choice("ماوەی دەرکەوتنی کارتی کەناڵ", "info_s", listOf("3", "5", "8"), listOf("٣ چرکە", "٥ چرکە", "٨ چرکە"), "5")
-        choice("شێوەی دەنگ (Volume)", "vol_style", listOf("capsule", "bar"), listOf("کەپسوول", "شریت"), "capsule")
-        choice("پەڕەی نوێکردنەوەی ئەپ", "upd_look", listOf("steps", "card"), listOf("هەنگاوەکان", "کارتی شووشەیی"), "steps")
         yesNo("کاتژمێری ١٢ کاتژمێری", "clock12", false)
         yesNo("بەرنامەکان (EPG) لەسەر کارتی کەناڵ", "epg_on", true)
         yesNo("کردنەوەی خۆکار لە کاتی هەڵکردنی تەلەفیزیۆن", "autostart", true) { if (it) AutoStart.offer(a, true) }
         yesNo("دوو جار Back بۆ دەرچوون لە ئەپ", "dback", true)
         yesNo("یارییەکانی ئەمڕۆ لە کاتی کردنەوەی ئەپ", "games_start", false)
-        yesNo("بیرخستنەوەی بەرنامەکان (لە خشتەی بەرنامەکان)", "remind_on", true)
-        note("دڵخواز: لەسەر کەناڵێک OK دابگرە و بەری مەدە. ژمارەی کەناڵ بە دوگمەی ژمارەکان، 0 بۆ کەناڵی پێشوو.")
-    }
-
-    companion object {
-        // How long the channel card stays, as chosen in Settings (milliseconds).
-        fun infoMs(
+        yesNo("بیرخستنەوەی بەرنامەکان (لە خشتەی بەرنامەکان)", "r
