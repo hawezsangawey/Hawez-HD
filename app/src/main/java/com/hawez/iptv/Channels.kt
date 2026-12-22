@@ -97,6 +97,11 @@ object ChannelOrder {
     }
 }
 
+// Whether a channel's name says HD, also in the small raised letters some lists write it with («ᴴᴰ», «ᶠᴴᴰ», «ᵁᴴᴰ»):
+// NFKC turns those into plain ones.
+fun saysHd(name: String): Boolean =
+    java.text.Normalizer.normalize(name, java.text.Normalizer.Form.NFKC).contains("HD", ignoreCase = true)
+
 class ChannelAdapter(
     private val selected: Set<String>,
     private val onFocus: (Int) -> Unit,
@@ -171,7 +176,7 @@ class ChannelAdapter(
             b.append("NEW", Pill(h.itemView.resources.displayMetrics.density), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE).append(" ")
             if (ages) b.append(Fresh.ageText(a)).append(" ")
         }
-        h.badge.text = b.append(if (c.name.contains("HD", ignoreCase = true)) "\$HD" else "\$")
+        h.badge.text = b.append(if (saysHd(c.name)) "\$HD" else "\$")
         // In a look whose row under the remote is light (blue), its number and name turn dark there.
         val sk = Looks.now(h.itemView.context)
         val nameCol = h.name.currentTextColor
