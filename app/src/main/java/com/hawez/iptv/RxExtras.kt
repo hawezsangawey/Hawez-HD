@@ -104,7 +104,7 @@ object RxExtras {
     }
 
     // «Skins»: every look of the channel list on the right (the styles, iCone, the receiver's list and the skins, with
-    // a small picture of each; «$» for Premium), the colours on the left (for the styles without colours of their
+    // a small picture of each; «$» for Premium, not shown to a code that has it), the colours on the left (for the styles without colours of their
     // own). The one on now has a ✓; OK puts one on, and the page starts again in it, the channel playing again.
     // Nothing of this is in Settings any more on a television (SettingsLook.kt).
     fun skins(a: MainActivity) {
@@ -146,7 +146,7 @@ object RxExtras {
             val n = word(a, l.name, 15f, Color.WHITE, l.key == nowLook)
             r.addView(n, LinearLayout.LayoutParams(-2, -2).also { it.marginStart = px(12f) })
             val words = arrayListOf(n)
-            if (l.pay) word(a, "$", 13f, yellow, true).also { words.add(it); r.addView(it, LinearLayout.LayoutParams(-2, -2).also { q -> q.marginStart = px(8f) }) }
+            if (l.pay && !Premium.on(a)) word(a, "$", 13f, yellow, true).also { words.add(it); r.addView(it, LinearLayout.LayoutParams(-2, -2).also { q -> q.marginStart = px(8f) }) }
             r.addView(View(a), LinearLayout.LayoutParams(0, 1, 1f))
             val mark = word(a, if (l.key == nowLook) "✓" else "", 18f, yellow, true)
             r.addView(mark)
