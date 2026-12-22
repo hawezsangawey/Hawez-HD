@@ -207,12 +207,13 @@ class VodLiveActivity : AppCompatActivity() {
         w.settings.mediaPlaybackRequiresUserGesture = false
         w.webChromeClient = WebChromeClient()
         w.isFocusable = false
-        w.addJavascriptInterface(object { @JavascriptInterface fun end() { h.post { stopAll(); waiting() } } }, "H")
-        val html = "<html><head><meta name=viewport content='width=device-width,initial-scale=1'><style>html,body,#p{margin:0;width:100%;height:100%;background:#000;overflow:hidden}</style></head><body><div id=p></div>" +
+        w.addJavascriptInterface(object { @JavascriptInterface fun err(code: Int) { h.post { Toastish.say(this@VodLiveActivity, YouTube.why(code)) } }
+            @JavascriptInterface fun end() { h.post { stopAll(); waiting() } } }, "H")
+        val html = "<html><head>${YouTube.HEAD}<meta name=viewport content='width=device-width,initial-scale=1'><style>html,body,#p{margin:0;width:100%;height:100%;background:#000;overflow:hidden}</style></head><body><div id=p></div>" +
             "<script src='https://www.youtube.com/iframe_api'></script><script>" +
-            "function onYouTubeIframeAPIReady(){new YT.Player('p',{width:'100%',height:'100%',videoId:'$id',playerVars:{autoplay:1,controls:0,disablekb:1,rel:0,playsinline:1,start:${from / 1000}}," +
-            "events:{onReady:function(e){e.target.playVideo()},onStateChange:function(e){if(e.data===0)H.end()}}})}</script></body></html>"
-        w.loadDataWithBaseURL("https://www.youtube.com", html, "text/html", "utf-8", null)
+            "function onYouTubeIframeAPIReady(){new YT.Player('p',{width:'100%',height:'100%',videoId:'$id',playerVars:{autoplay:1,controls:0,disablekb:1,rel:0,playsinline:1,${YouTube.who(this)},start:${from / 1000}}," +
+            "events:{onReady:function(e){e.target.playVideo()},onStateChange:function(e){if(e.data===0)H.end()},onError:function(e){H.err(e.data)}}})}</script></body></html>"
+        w.loadDataWithBaseURL(YouTube.site(this), html, "text/html", "utf-8", null)
         stage.addView(w, FrameLayout.LayoutParams(-1, -1))
         web = w
     }
