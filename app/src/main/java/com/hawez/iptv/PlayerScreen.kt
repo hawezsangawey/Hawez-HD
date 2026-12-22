@@ -29,69 +29,6 @@ import androidx.media3.ui.PlayerView
 import coil.load
 import kotlin.math.roundToInt
 
-// The empty space beside (first) and above (second) a picture fitted, centred, into a box (pixels).
-fun pictureGap(boxW: Int, boxH: Int, picW: Float, picH: Float): Pair<Int, Int> {
-    if (boxW <= 0 || boxH <= 0 || picW <= 0f || picH <= 0f) return Pair(0, 0)
-    val scale = minOf(boxW / picW, boxH / picH)
-    return Pair(((boxW - picW * scale) / 2).toInt(), ((boxH - picH * scale) / 2).toInt())
-}
-
-// Shows the Hawez mark (logo_h) small, in the top right corner of the screen, close to its edge.
-// "own" is a picture named my_logo, when the app has one.
-fun showWatermark(image: ImageView, own: Int, dp: Float) {
-    image.setImageResource(if (own != 0) own else R.drawable.logo_h)
-    (image.layoutParams as? ViewGroup.MarginLayoutParams)?.let {
-        it.topMargin = (7 * dp).toInt()
-        it.rightMargin = (14 * dp).toInt()
-        image.layoutParams = it
-    }
-    image.visibility = View.VISIBLE
-}
-
-// How far a channel's own logo stays from the top or the bottom of the screen (pixels); "gap" is the space
-// beside and above the picture. A logo that would touch the Hawez mark (top right corner) goes below it.
-fun markEdge(pos: String, gap: Pair<Int, Int>, dp: Float): Int {
-    val edge = gap.second + (12 * dp).toInt()
-    val touches = pos == "tr" && gap.first < 28 * dp && gap.second < 20 * dp
-    return if (touches) maxOf(edge, (32 * dp).toInt()) else edge
-}
-
-// How the size of a picture is written in the info bar: "1080p" (style "p"), or a name such as FHD.
-fun resolutionLabel(width: Int, height: Int, style: String): String {
-    if (width <= 0 || height <= 0) return ""
-    if (style == "p") return height.toString() + "p"
-    return when {
-        width >= 3800 || height >= 2000 -> "4K"
-        width >= 2500 || height >= 1400 -> "2K"
-        width >= 1900 || height >= 1000 -> "FHD"
-        width >= 1200 || height >= 700 -> "HD"
-        else -> "SD"
-    }
-}
-
-// Which link of a channel to play: its own link first, then its backups in turn,
-// and round to the first again after the last.
-class LinkTurn(private val links: List<String>) {
-    private var at = 0
-    private var failed = 0
-
-    val current: String get() = links[at]
-
-    // The link in use has failed after playing for "playedMs" (0 when it never played).
-    // Moves on to the next link, or returns false when every link has failed in a row.
-    fun next(playedMs: Long): Boolean {
-        // A link that played well for a while starts the count again.
-        if (playedMs > 10_000) failed = 0
-        failed++
-        if (failed >= links.size) {
-            failed = 0
-            return false
-        }
-        at = (at + 1) % links.size
-        return true
-    }
-}
-
 // What the channels' servers are told the player is, unless a channel names something else (M3u.kt).
 private const val AGENT = "Mozilla/5.0"
 
@@ -114,7 +51,7 @@ abstract class PlayerScreen : AppCompatActivity() {
     private lateinit var markView: ImageView
     private lateinit var down: DownNotice
     // Stands in the way while a VPN, a proxy or a capture app is found on the device (Guard.kt).
-    private val guard by lazy { GuardNotice(this) { down.hide(); player?.stop() } }
+    private val guard by lazy { GuardNotice(this) { down.hide(); player?.stop(); YouTube.stop() } }
     private var marked: Channel? = null
     private var turn = LinkTurn(emptyList())
     private var readyAt = 0L
@@ -271,6 +208,7 @@ abstract class PlayerScreen : AppCompatActivity() {
         guard.close()
         Notices.stop()
         Watch.stop()
+        YouTube.stop()
         down.pause()
         playerView.player = null
         player?.release()
@@ -300,6 +238,17 @@ abstract class PlayerScreen : AppCompatActivity() {
         showResolution()
         val link = turn.current
         val c = playing
+        YouTube.stop()
+        // On YouTube: in YouTube's own player (YouTube.kt).
+        if (YouTube.of(link)) {
+            player?.stop()
+            player?.clearMediaItems()
+            down.hide()
+            YouTube.play(this, videoBox, infoBar, link) { bad ->
+                if (bad != null && turn.next(0)) playLink() else if (bad != null) { YouTube.stop(); down.show(bad); Problems.report(this, c, "YOUTUBE") }
+            }
+            return
+        }
         // A web page with a player in it (Embed.kt): its stream is found first.
         if (Embed.of(link)) Embed.find(link, c) { if (turn.current == link && playing === c) give(it ?: link, c) } else give(link, c)
     }
@@ -437,7 +386,7 @@ abstract class PlayerScreen : AppCompatActivity() {
     }
 
     // Stops the picture while the service is under repair or the code is out (Live.kt), or lets it go.
-    fun hold(on: Boolean) { player?.playWhenReady = !on }
+    fun hold(on: Boolean) { player?.playWhenReady = !on; YouTube.hold(on) }
 
     protected fun prefs(): SharedPreferences = getSharedPreferences("kurdtv", MODE_PRIVATE)
 
