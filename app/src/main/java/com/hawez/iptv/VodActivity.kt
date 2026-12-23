@@ -25,7 +25,7 @@ import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import coil.load
 
-// Hawez VOD, as sample V6: a slim menu on the right (the parts), and rows of posters; the poster the remote is on
+// Hawez VOD, as sample V6: a slim menu on the right (the parts, VodRail.kt), and rows of posters; the poster the remote is on
 // grows, with its name, year, a few words and «▶». OK on a film plays it (VodPlayActivity.kt); on a series it opens
 // its episodes (VodEpisodes.kt); the yellow key plays its trailer. Rows: going on, «نوێ» (the last seven days),
 // the collections of the panel, then the categories. Opened by OK held three seconds on a channel (OkHold.kt).
@@ -39,16 +39,15 @@ class VodActivity : AppCompatActivity() {
         private val GR = intArrayOf(0xFF7C2D12.toInt(), 0xFF1E3A8A.toInt(), 0xFF4C1D95.toInt(), 0xFF064E3B.toInt(), 0xFF7F1D1D.toInt(), 0xFF0C4A6E.toInt())
     }
 
-    private var part = 0 // 0 home, then the categories in VodData.cats
-    private lateinit var rail: LinearLayout
+    // The part open: VodRail.HOME, VodRail.FIND, or a category's id (VodData.cats).
+    private var part = VodRail.HOME
+    private lateinit var rail: VodRail
     private lateinit var body: LinearLayout
     private lateinit var scroll: ScrollView
     private lateinit var title: TextView
     private lateinit var sub: TextView
     private lateinit var note: TextView
-    private val tabs = ArrayList<TextView>()
     private var onIt: VodItem? = null
-    private val find get() = VodData.cats.size + 1
     private var box: EditText? = null
 
     private fun dp(v: Float) = (v * resources.displayMetrics.density).toInt()
@@ -70,26 +69,8 @@ class VodActivity : AppCompatActivity() {
         val root = FrameLayout(this)
         root.background = GradientDrawable(GradientDrawable.Orientation.TR_BL, intArrayOf(0xFF0E1E48.toInt(), 0xFF060E26.toInt(), 0xFF040A1C.toInt()))
         // The menu on the right.
-        rail = LinearLayout(this)
-        rail.orientation = LinearLayout.VERTICAL
-        rail.gravity = Gravity.CENTER_HORIZONTAL
-        rail.setPadding(dp(10f), dp(16f), dp(10f), dp(16f))
-        rail.background = round(0xCC08122E.toInt(), 0f)
-        val logo = ImageView(this)
-        logo.setImageResource(R.drawable.logo_h)
-        rail.addView(logo, LinearLayout.LayoutParams(dp(40f), dp(40f)).also { it.bottomMargin = dp(10f) })
-        val names = listOf("سەرەکی") + VodData.cats.map { it.second.removePrefix("فیلمی ") } + "گەڕان" + "کەناڵی ٩٠٠" + "خشتە"
-        names.forEachIndexed { i, n ->
-            val t = text(n, 14f)
-            t.gravity = Gravity.CENTER
-            t.isFocusable = true
-            t.setPadding(dp(6f), dp(8f), dp(6f), dp(8f))
-            t.setOnClickListener { if (i == find + 1) VodLiveActivity.start(this) else if (i > find) VodWeek.show(this) else show(i) }
-            t.setOnFocusChangeListener { _, _ -> paintTabs() }
-            rail.addView(t, LinearLayout.LayoutParams(dp(104f), -2).also { it.bottomMargin = dp(6f) })
-            tabs.add(t)
-        }
-        root.addView(rail, FrameLayout.LayoutParams(dp(124f), -1, Gravity.RIGHT))
+        rail = VodRail(this) { k -> if (k == VodRail.LIVE) VodLiveActivity.start(this) else if (k == VodRail.WEEK) VodWeek.show(this) else show(k) }
+        root.addView(rail.view, FrameLayout.LayoutParams(dp(VodRail.WIDE), -1, Gravity.RIGHT))
         // The rows.
         scroll = ScrollView(this)
         scroll.isFillViewport = true
@@ -105,8 +86,8 @@ class VodActivity : AppCompatActivity() {
         note = text("…", 18f, 0xFFC9D3EE.toInt())
         note.gravity = Gravity.CENTER
         scroll.addView(body)
-        root.addView(scroll, FrameLayout.LayoutParams(-1, -1).also { it.rightMargin = dp(124f) })
-        root.addView(note, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER).also { it.rightMargin = dp(124f) })
+        root.addView(scroll, FrameLayout.LayoutParams(-1, -1).also { it.rightMargin = dp(VodRail.WIDE) })
+        root.addView(note, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER).also { it.rightMargin = dp(VodRail.WIDE) })
         setContentView(root)
         load(false)
     }
@@ -124,21 +105,11 @@ class VodActivity : AppCompatActivity() {
         }, { why -> note.text = why; note.visibility = View.VISIBLE; Fonts.fit(note) })
     }
 
-    private fun paintTabs() {
-        tabs.forEachIndexed { i, t ->
-            val on = i == part
-            t.setTextColor(if (on) INK else if (t.hasFocus()) Color.WHITE else 0xFF8EA2D6.toInt())
-            t.typeface = if (on) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
-            t.background = if (on) round(Y, 14f) else if (t.hasFocus()) round(0x33FFFFFF, 14f, dp(2f), Color.WHITE) else null
-            Fonts.fit(t)
-        }
-    }
-
     // One part: the home (going on, the newest, then each category), or one category in rows of six.
-    private fun show(p: Int, keep: Boolean = false) {
+    private fun show(p: String, keep: Boolean = false) {
         val all = VodData.shown(this)
         part = p
-        paintTabs()
+        rail.paint(p)
         while (body.childCount > 2) body.removeViewAt(2)
         note.visibility = View.GONE
         var first: View? = null
@@ -147,7 +118,7 @@ class VodActivity : AppCompatActivity() {
             val v = row(name, l)
             if (first == null) first = v
         }
-        if (p == find) {
+        if (p == VodRail.FIND) {
             title.text = "گەڕان"
             sub.text = "بنووسە یان «دەنگ» داگرە"
             val (bar, b) = VodSearch.bar(this) { q -> results(listOf(q)) }
@@ -155,7 +126,7 @@ class VodActivity : AppCompatActivity() {
             box = b
             first = b
             results(listOf(VodSearch.last))
-        } else if (p == 0) {
+        } else if (p == VodRail.HOME) {
             title.text = "Hawez VOD"
             sub.text = kurdishDigits(all.count { !it.series }.toString()) + " فیلم · " + kurdishDigits(all.count { it.series }.toString()) + " زنجیرە"
             add("بەردەوامبوون لە سەیرکردن", VodData.going(this))
@@ -165,17 +136,16 @@ class VodActivity : AppCompatActivity() {
             val fresh = all.filter { it.fresh }
             if (fresh.isNotEmpty()) add("نوێ", fresh.map { it to 0 }) else add("نوێترین", all.take(20).map { it to 0 })
             all.flatMap { it.coll }.distinct().forEach { c -> add(c, all.filter { c in it.coll }.map { it to 0 }) }
-            VodData.cats.forEach { c -> add(c.second, all.filter { it.cat == c.first }.map { it to 0 }) }
+            VodData.cats.forEach { c -> add(c.name, all.filter { it.cat == c.id }.map { it to 0 }) }
         } else {
-            val c = VodData.cats[p - 1]
-            val l = all.filter { it.cat == c.first }
-            title.text = c.second
+            val l = all.filter { it.cat == p }
+            title.text = VodData.catName(p)
             sub.text = kurdishDigits(l.size.toString()) + " دانە"
             l.chunked(6).forEachIndexed { i, g -> add(if (i == 0) "هەمووی" else "", g.map { it to 0 }) }
             if (l.isEmpty()) { note.text = "لەم بەشەدا هێشتا هیچ نییە"; note.visibility = View.VISIBLE }
         }
         Fonts.fit(title); Fonts.fit(sub); Fonts.fit(note)
-        if (!keep) { scroll.scrollTo(0, 0); (first ?: tabs[p]).post { (first ?: tabs[p]).requestFocus() } }
+        if (!keep) { scroll.scrollTo(0, 0); val f = first ?: rail.tab(p); f?.post { f.requestFocus() } }
     }
 
     // «گەڕان»: the films that answer, in rows of six under the box.
@@ -351,19 +321,8 @@ class VodActivity : AppCompatActivity() {
     }
 
     private fun play(it: VodItem, ep: Int) {
-        if (it.locked(ep)) return premium(it)
+        if (it.locked(ep)) return vodPremium(this, it)
         VodPlayActivity.start(this, it.id, ep)
-    }
-
-    private fun premium(it: VodItem) {
-        val head = LinearLayout(this)
-        head.gravity = Gravity.CENTER_VERTICAL
-        head.layoutDirection = View.LAYOUT_DIRECTION_RTL
-        head.addView(Trial.coin(this, 64f, 34f))
-        head.addView(Trial.text(this, it.title, 22f, Color.WHITE, true), LinearLayout.LayoutParams(-2, -2).also { m -> m.marginStart = Trial.dp(this, 14f) })
-        val why = if (it.soon && it.early.length == 10) "بۆ Premium ئێستا · بۆ هەمووان " + kurdishDigits(it.early.substring(8).trimStart('0')) + "ی " +
-            kurdishDigits(it.early.substring(5, 7).trimStart('0')) else "ئەمە تەنها بۆ بەشداربووانی 💎 Premiumـە"
-        Trial.window(this, "فیلمی Premium", "PREMIUM", head, why, "بۆ کڕینی Premium پەیوەندیمان پێوە بکە", null, "گەڕانەوە")
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
