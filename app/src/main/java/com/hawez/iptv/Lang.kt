@@ -4,6 +4,58 @@ import android.app.Activity
 import android.content.Context
 import android.widget.EditText
 import android.widget.TextView
+import org.json.JSONObject
+import java.util.WeakHashMap
+
+// The words the owner changed in the panel («✏ ناو و نووسینەکانی ئەپ», words.js): the app's own, and what is written
+// in their place, wherever they are shown. They come with /status (Live.kt) and are kept on the TV.
+object Words {
+    private const val KEY = "words"
+    @Volatile private var map: Map<String, String>? = null
+    // What was last written on each text by this, so that it is not changed again.
+    private val done = WeakHashMap<TextView, String>()
+    // The signs round a word («🎨 », «✓ », «:»).
+    private val EDGE = Regex("^([^\\p{L}\\p{N}]*)(.*?)([^\\p{L}\\p{N}]*)$", RegexOption.DOT_MATCHES_ALL)
+
+    private fun prefs(c: Context) = c.getSharedPreferences("kurdtv", Context.MODE_PRIVATE)
+    private fun read(o: JSONObject): Map<String, String> {
+        val m = HashMap<String, String>()
+        for (k in o.keys()) { val v = o.optString(k); if (k.isNotBlank() && v.isNotBlank() && v != k) m[k] = v }
+        return m
+    }
+
+    // The words as the server has them now; kept when they are others than before.
+    fun keep(c: Context, o: JSONObject?) {
+        val m = read(o ?: return)
+        if (m == map) return
+        map = m
+        prefs(c).edit().putString(KEY, o.toString()).apply()
+    }
+
+    fun load(c: Context): Map<String, String> = map ?: (try { read(JSONObject(prefs(c).getString(KEY, "{}") ?: "{}")) } catch (_: Exception) { emptyMap() }).also { map = it }
+
+    // What stands in place of "s", or null: the whole of it, or the word within its signs.
+    fun of(s: String): String? {
+        val m = map ?: return null
+        if (m.isEmpty() || s.length > 300) return null
+        m[s]?.let { return it }
+        val g = EDGE.matchEntire(s)?.groupValues ?: return null
+        if (g[2].isEmpty()) return null
+        m[g[2]]?.let { return g[1] + it + g[3] }
+        return m[g[2] + g[3]]?.let { g[1] + it }
+    }
+
+    // Puts it on a text; true when the text is the owner's, and nothing more is to be done to it.
+    fun put(t: TextView, s: String): Boolean {
+        if (load(t.context).isEmpty()) return false
+        if (done[t] == s) return true
+        val n = of(s)
+        if (n == null) { done.remove(t); return false }
+        done[t] = n
+        if (n != s) t.text = n
+        return true
+    }
+}
 
 // The language of the app, chosen in Settings → Look: Kurdish (as the app is written), Arabic or English.
 // Each text the app shows goes through Fonts.fit (Fonts.kt), and there its Kurdish is put into the language
@@ -75,7 +127,12 @@ object Lang {
     fun apply(t: TextView) {
         if (t is EditText) return
         val s = t.text ?: return
-        if (s.isEmpty() || !Fonts.isKurdish(s) || code(t.context) == "ku") return
+        if (s.isEmpty()) return
+        // The owner's own words first; in Arabic and English, only in place of what is not Kurdish.
+        val kurdish = Fonts.isKurdish(s)
+        val ku = code(t.context) == "ku"
+        if ((ku || !kurdish) && Words.put(t, s.toString())) return
+        if (!kurdish || ku) return
         val n = tr(t.context, s.toString())
         if (n != s.toString()) {
             t.text = n
