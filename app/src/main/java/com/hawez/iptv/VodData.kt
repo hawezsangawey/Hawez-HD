@@ -40,9 +40,17 @@ class VodItem(
     fun key(i: Int) = if (series) "$id#$i" else id
 }
 
+// A category: its name, and a short one for the menu of VOD (VodRail.kt).
+class VodCat(val id: String, val name: String, val short: String)
+
 object VodData {
-    val cats = listOf("kurdi" to "فیلمی کوردی", "dub" to "فیلمی دۆبلاژ", "series" to "زنجیرە", "kids" to "منداڵان", "doc" to "دۆکیۆمێنتاری")
-    fun catName(k: String) = cats.firstOrNull { it.first == k }?.second ?: k
+    // The categories, in their order, as the server sends them with the films (vodcats.js); these until it has.
+    @Volatile var cats = listOf(VodCat("kurdi", "فیلمی کوردی", "فیلمی کوردی"), VodCat("dub", "فیلمی دۆبلاژی کوردی", "فیلمی دۆبلاژ"),
+        VodCat("series", "زنجیرە", "زنجیرە"), VodCat("kids", "منداڵان", "منداڵان"), VodCat("doc", "دۆکیۆمێنتاری", "دۆکیۆمێنتاری"))
+        private set
+    fun catName(k: String) = cats.firstOrNull { it.id == k }?.name ?: ""
+    // A child's profile has the children's alone (shown).
+    fun catsOf(c: Context) = if (Profiles.now(c).kids) cats.filter { it.id == "kids" } else cats
 
     private const val FRESH_MS = 30 * 60_000L
     @Volatile var items: List<VodItem> = emptyList()
@@ -58,6 +66,10 @@ object VodData {
         val a = root.optJSONArray("items") ?: JSONArray()
         val tp = root.optJSONArray("top")
         top = if (tp == null) emptyList() else (0 until tp.length()).map { tp.optString(it) }
+        val cs = root.optJSONArray("cats") ?: JSONArray()
+        val got = (0 until cs.length()).mapNotNull { cs.optJSONObject(it) }.filter { it.optString("id").isNotEmpty() && it.optString("n").isNotEmpty() }
+            .map { VodCat(it.optString("id"), it.optString("n"), it.optString("s").ifEmpty { it.optString("n") }) }
+        if (got.isNotEmpty()) cats = got
         val out = ArrayList<VodItem>()
         for (i in 0 until a.length()) {
             val o = a.optJSONObject(i) ?: continue
