@@ -179,8 +179,10 @@ class Pen(val c: Canvas, private val v: View) {
     }
 
     // Words with their middle at y; "align": -1 from x, 0 round x, 1 up to x; cut to "max" wide with "…".
-    fun text(s: String, x: Float, y: Float, size: Float, col: Int, bold: Boolean = false, align: Int = -1, max: Float = 0f): Float {
-        if (s.isEmpty()) return 0f
+    fun text(own: String, x: Float, y: Float, size: Float, col: Int, bold: Boolean = false, align: Int = -1, max: Float = 0f): Float {
+        if (own.isEmpty()) return 0f
+        // As the owner changed it in the panel (Words, Lang.kt).
+        val s = Words.of(own) ?: own
         val k = Fonts.isKurdish(s)
         p.typeface = if (k && ku != null) Typeface.create(ku, if (bold) Typeface.BOLD else Typeface.NORMAL) else if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
         p.textSize = size
