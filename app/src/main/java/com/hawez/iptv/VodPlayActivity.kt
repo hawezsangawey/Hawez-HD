@@ -5,21 +5,16 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.graphics.Color
-import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.util.TypedValue
-import android.view.Gravity
 import android.view.KeyEvent
-import android.view.View
+import android.view.MotionEvent
 import android.view.WindowManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.widget.FrameLayout
-import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.media3.common.C
@@ -34,13 +29,14 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.PlayerView
 
-// A film or an episode of Hawez VOD, full screen. Its own link (mp4, m3u8) plays here; a YouTube one ("yt:" and
-// its id) in YouTube's own player, in a web page. ◀ ▶ go back or on ten seconds, OK stops and goes on. It starts
-// where it was left (VodData.kt), and a series goes on to its next episode by itself (unless the panel says not).
-// While its intro plays, «Skip Intro» shows, and OK jumps over it; a subtitle file of the panel is shown under the
-// picture. "trailer": its trailer, played once. MENU (or the green key, or 2) opens the speed, sample N14; three
-// episodes played one after another with no key pressed ask «هێشتا سەیر دەکەیت؟» before the fourth (N10).
-// Back goes back to VOD.
+// A film or an episode of Hawez VOD, full screen. Its own link (mp4, m3u8, mpd) plays here; a YouTube one ("yt:" and
+// its id) in YouTube's own player, in a web page. Both have the same bar (VodBar.kt): any key shows it, and it goes by
+// itself after five seconds, or stays while the picture is stopped. ◀ ▶ go back or on ten seconds (held: faster),
+// OK stops and goes on. Red (or 1): from the start; green (or 2, MENU): the speed; yellow (or 3): the sound and the
+// subtitles, when there is a choice; blue (or 4): the next episode. It starts where it was left (VodData.kt), and a
+// series goes on to its next episode by itself (unless the panel says not). While its intro plays OK jumps over it.
+// A subtitle file of the panel is shown under the picture. "trailer": its trailer, played once. Three episodes played
+// one after another with no key pressed ask «هێشتا سەیر دەکەیت؟» before the fourth (VodAsk.kt). Back goes back to VOD.
 @OptIn(UnstableApi::class)
 class VodPlayActivity : AppCompatActivity() {
     companion object {
@@ -54,8 +50,9 @@ class VodPlayActivity : AppCompatActivity() {
     private var view: PlayerView? = null
     private var web: WebView? = null
     private lateinit var root: FrameLayout
-    private lateinit var title: TextView
-    private lateinit var skip: TextView
+    // The picture, and the bar under it.
+    private lateinit var stage: FrameLayout
+    private lateinit var bar: VodBar
     private var trailer = false
     private var speed = 1f
     // Episodes begun by themselves since a key was last pressed.
@@ -71,19 +68,32 @@ class VodPlayActivity : AppCompatActivity() {
     // Where it is now, in seconds; -1 when not known.
     private fun now(): Double = player?.let { it.currentPosition / 1000.0 } ?: if (web != null) ytAt else -1.0
     private fun inIntro(): Boolean { val i = item?.intro ?: return false; val t = now(); return !trailer && t >= i.first && t < i.second - 1 }
-    private val watch = object : Runnable { override fun run() { skip.visibility = if (inIntro()) View.VISIBLE else View.GONE; h.postDelayed(this, 500) } }
+    // Twice a second: the time in the bar, and the bar itself when the intro begins, for «Skip Intro».
+    private var intro = false
+    private val watch = object : Runnable { override fun run() {
+        val i = inIntro()
+        if (i != intro) { intro = i; keys(); if (i) show() }
+        if (bar.open && aim < 0) bar.time(now(), all(), on())
+        h.postDelayed(this, 500)
+    } }
+    private fun all(): Double = player?.let { if (it.duration > 0) it.duration / 1000.0 else 0.0 } ?: ytAll
+    private fun on() = player?.playWhenReady ?: ytOn
     private val h = Handler(Looper.getMainLooper())
-    private val hide = Runnable { title.visibility = View.GONE }
+    private val hide = Runnable { if (on()) bar.hide() }
+    // Where ◀ ▶ are going, in seconds, until they are let go; -1: nowhere.
+    private var aim = -1.0
+    private val go = Runnable { val t = aim; aim = -1.0; if (t >= 0) jump(t) }
+    // The bar was open before the finger came down.
+    private var was = false
     private val keep = object : Runnable { override fun run() {
         savePos()
-        if (player?.isPlaying == true || (web != null && ytAll > 0)) secs += 5
+        if (player?.isPlaying == true || (web != null && ytOn)) secs += 5
         h.postDelayed(this, 5000)
     } }
     // What the YouTube page last said of where it is: seconds played and in all.
     @Volatile private var ytAt = 0.0
     @Volatile private var ytAll = 0.0
-
-    private fun dp(v: Float) = (v * resources.displayMetrics.density).toInt()
+    @Volatile private var ytOn = false
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
@@ -95,20 +105,15 @@ class VodPlayActivity : AppCompatActivity() {
         ep = intent.getIntExtra("ep", 0).coerceIn(0, (it.eps.size - 1).coerceAtLeast(0))
         root = FrameLayout(this)
         root.setBackgroundColor(Color.BLACK)
-        title = TextView(this)
-        title.setTextColor(Color.WHITE)
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
-        title.typeface = Typeface.DEFAULT_BOLD
-        title.setPadding(dp(18f), dp(10f), dp(18f), dp(10f))
-        title.background = GradientDrawable().also { g -> g.setColor(0xCC0E1E48.toInt()); g.cornerRadius = dp(12f).toFloat(); g.setStroke(dp(1f), 0x55FFD400) }
-        skip = TextView(this)
-        skip.text = "⏭  Skip Intro  ·  OK"
-        skip.setTextColor(0xFF0A1A44.toInt())
-        skip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
-        skip.typeface = Typeface.DEFAULT_BOLD
-        skip.setPadding(dp(20f), dp(12f), dp(20f), dp(12f))
-        skip.background = GradientDrawable().also { g -> g.setColor(0xFFFFD400.toInt()); g.cornerRadius = dp(12f).toFloat() }
-        skip.visibility = View.GONE
+        stage = object : FrameLayout(this) {
+            // A finger anywhere on the picture shows the bar; the touch goes on to what is under it.
+            override fun onInterceptTouchEvent(e: MotionEvent): Boolean {
+                if (e.actionMasked == MotionEvent.ACTION_DOWN) { was = bar.open; alone = 0; show() }
+                return false
+            }
+        }
+        root.addView(stage, FrameLayout.LayoutParams(-1, -1))
+        bar = VodBar(this, root, stage) { p -> if (all() > 0) { jump(all() * p); show() } }
         setContentView(root)
         begin()
         h.postDelayed(watch, 500)
@@ -119,43 +124,92 @@ class VodPlayActivity : AppCompatActivity() {
         val it = item ?: return
         if (!trailer && it.locked(ep)) { finish(); return }
         stopAll()
-        root.removeAllViews()
+        stage.removeAllViews()
+        bar.hide()
         val link = if (trailer) it.trailer else it.link(ep)
         val from = if (trailer) 0L else VodData.pos(this, it.key(ep))
         if (link.startsWith("yt:")) youtube(link.removePrefix("yt:"), from) else media(link, from, if (trailer) "" else it.sub)
-        root.addView(skip, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.RIGHT).also { m -> m.setMargins(0, 0, dp(40f), dp(90f)) })
-        root.addView(title, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.RIGHT).also { m -> m.setMargins(0, dp(24f), dp(28f), 0) })
-        title.text = (if (trailer) "ترەیلەر · " else "") + it.title + if (it.series && !trailer) "  ·  " + (it.eps[ep].t.ifEmpty { "ئەڵقەی " + kurdishDigits((ep + 1).toString()) }) else ""
-        Fonts.fit(title)
-        say()
+        bar.set(it.title, if (trailer) "ترەیلەر" else if (it.series) (if (it.eps.any { x -> x.s > 1 }) "وەرزی " + kurdishDigits(it.eps[ep].s.toString()) + " · " else "") + it.eps[ep].t.ifEmpty { "ئەڵقەی " + kurdishDigits((ep + 1).toString()) } else "", it.poster)
+        intro = false
+        keys()
         h.removeCallbacks(keep)
         h.postDelayed(keep, 5000)
     }
 
-    private fun say() {
-        title.visibility = View.VISIBLE
+    // The bar, for five seconds; it stays while the picture is stopped.
+    private fun show() {
+        bar.time(if (aim >= 0) aim else now(), all(), on())
+        bar.show()
         h.removeCallbacks(hide)
-        h.postDelayed(hide, 4000)
+        h.postDelayed(hide, 5000)
     }
 
+    // The picture has come: the cover goes, and the bar is shown once.
+    private fun ready() { bar.ready(); keys(); show() }
+
+    private fun nextUp(): Boolean { val it = item ?: return false; return !trailer && it.series && ep + 1 < it.eps.size && !it.locked(ep + 1) }
+
+    // What the colour keys do now.
+    private fun keys() {
+        val l = ArrayList<VodKey>()
+        if (intro) l.add(VodKey(VodBar.OK, "Skip Intro") { skip() })
+        l.add(VodKey(VodBar.RED, "لە سەرەتاوە") { jump(0.0); show() })
+        l.add(VodKey(VodBar.GREEN, "خێرایی " + (if (speed % 1f == 0f) speed.toInt().toString() else speed.toString()) + "×") {
+            VodAsk.speeds(this, speed) { x -> speed = x; player?.setPlaybackSpeed(x); js("pl.setPlaybackRate($x)"); keys(); show() } })
+        val g = player?.currentTracks?.groups
+        if (g != null && (g.any { it.type == C.TRACK_TYPE_TEXT } || g.filter { it.type == C.TRACK_TYPE_AUDIO }.sumOf { it.length } > 1))
+            l.add(VodKey(VodBar.YELLOW, "دەنگ و ژێرنووس") { TrackMenu.show(this, player) })
+        if (nextUp()) l.add(VodKey(VodBar.BLUE, "ئەڵقەی دواتر") { stopAll(); ep++; begin() })
+        bar.keys(l)
+    }
+
+    private fun js(s: String) = web?.evaluateJavascript("if(pl&&pl.getPlayerState){$s}", null)
+    private fun jump(sec: Double) {
+        player?.seekTo((sec * 1000).toLong())
+        if (web != null) { js("pl.seekTo($sec,true)"); ytAt = sec }
+    }
+    private fun skip() { jump((item?.intro?.second ?: 0).toDouble()); show() }
+    private fun toggle() {
+        val p = player
+        if (p != null) p.playWhenReady = !p.playWhenReady else if (web != null) { ytOn = !ytOn; js(if (ytOn) "pl.playVideo()" else "pl.pauseVideo()") }
+        show()
+    }
+
+    // ◀ ▶: the place is shown at once, and gone to when the key has been still for a moment.
+    private fun move(e: KeyEvent, by: Int) {
+        if (e.repeatCount % 3 != 0) return
+        val end = all()
+        if (end <= 0) { show(); return }
+        aim = ((if (aim >= 0) aim else now()) + by * (if (e.repeatCount > 20) 30 else 10)).coerceIn(0.0, (end - 3).coerceAtLeast(0.0))
+        show()
+        h.removeCallbacks(go)
+        h.postDelayed(go, 450)
+    }
+
+    private var begun = false
     private fun media(link: String, from: Long, sub: String) {
         val ds = DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true).setUserAgent("Mozilla/5.0")
         val p = ExoPlayer.Builder(this)
             .setMediaSourceFactory(DefaultMediaSourceFactory(this).setDataSourceFactory(DefaultDataSource.Factory(this, ds)))
-            .setSeekBackIncrementMs(10_000).setSeekForwardIncrementMs(10_000)
             .build()
         p.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
+                bar.ready()
                 Toast.makeText(this@VodPlayActivity, "ئەم ڤیدیۆیە لە ئێستادا ناکرێتەوە", Toast.LENGTH_LONG).show()
             }
-            override fun onPlaybackStateChanged(state: Int) { if (state == Player.STATE_ENDED) ended() }
+            override fun onPlaybackStateChanged(state: Int) {
+                if (state == Player.STATE_READY && !begun) { begun = true; ready() }
+                if (state == Player.STATE_ENDED) ended()
+            }
         })
+        begun = false
         val v = PlayerView(this)
         v.player = p
-        v.controllerShowTimeoutMs = 3500
-        v.setShowNextButton(false)
-        v.setShowPreviousButton(false)
-        root.addView(v, FrameLayout.LayoutParams(-1, -1))
+        v.useController = false
+        v.setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
+        v.setOnClickListener { if (was) toggle() }
+        v.isFocusable = false
+        stage.addView(v, FrameLayout.LayoutParams(-1, -1))
         val m = MediaItem.Builder().setUri(link)
         // The subtitle file of the panel, shown at once: .vtt, or else .srt.
         if (sub.isNotEmpty()) m.setSubtitleConfigurations(listOf(MediaItem.SubtitleConfiguration.Builder(Uri.parse(sub))
@@ -179,34 +233,40 @@ class VodPlayActivity : AppCompatActivity() {
         w.webChromeClient = WebChromeClient()
         w.isFocusable = false
         w.addJavascriptInterface(object {
-            @JavascriptInterface fun err(code: Int) { h.post { Toastish.say(this@VodPlayActivity, YouTube.why(code)) } }
+            @JavascriptInterface fun err(code: Int) { h.post { bar.ready(); Toastish.say(this@VodPlayActivity, YouTube.why(code)) } }
             @JavascriptInterface fun end() { h.post { ended() } }
-            @JavascriptInterface fun at(p: Double, d: Double) { ytAt = p; ytAll = d }
+            // YouTube's player is on the page: it is uncovered at once.
+            @JavascriptInterface fun up() { h.post { if (web != null) ready() } }
+            @JavascriptInterface fun st(n: Int) { h.post { if (web != null) { val o = ytOn; ytOn = n == 1 || n == 3; if ((n == 2 && o) || (n == 1 && !o && bar.open)) show() } } }
+            @JavascriptInterface fun at(p: Double, d: Double) { if (aim < 0) ytAt = p; ytAll = d }
         }, "H")
         val html = "<html><head>${YouTube.HEAD}<meta name=viewport content='width=device-width,initial-scale=1'><style>html,body,#p{margin:0;width:100%;height:100%;background:#000;overflow:hidden}</style></head><body><div id=p></div>" +
             "<script src='https://www.youtube.com/iframe_api'></script><script>var pl;" +
-            "function onYouTubeIframeAPIReady(){pl=new YT.Player('p',{width:'100%',height:'100%',videoId:'$id',playerVars:{autoplay:1,controls:1,rel:0,playsinline:1,${YouTube.who(this)},start:${from / 1000}}," +
-            "events:{onReady:function(e){e.target.setPlaybackRate($speed);e.target.playVideo()},onStateChange:function(e){if(e.data===0)H.end()},onError:function(e){H.err(e.data)}}})}" +
-            "function sk(d){if(pl)pl.seekTo(Math.max(0,pl.getCurrentTime()+d),true)}" +
-            "function tg(){if(pl){if(pl.getPlayerState()===1)pl.pauseVideo();else pl.playVideo()}}" +
-            "setInterval(function(){if(pl&&pl.getCurrentTime)H.at(pl.getCurrentTime(),pl.getDuration())},3000);</script></body></html>"
+            "function onYouTubeIframeAPIReady(){pl=new YT.Player('p',{width:'100%',height:'100%',videoId:'$id',playerVars:{autoplay:1,controls:0,disablekb:1,fs:0,iv_load_policy:3,rel:0,playsinline:1,${YouTube.who(this)},start:${from / 1000}}," +
+            "events:{onReady:function(e){H.up();e.target.setPlaybackRate($speed);e.target.playVideo()},onStateChange:function(e){H.st(e.data);if(e.data===0)H.end()},onError:function(e){H.err(e.data)}}})}" +
+            "setInterval(function(){if(pl&&pl.getCurrentTime)H.at(pl.getCurrentTime(),pl.getDuration())},1000);</script></body></html>"
         w.loadDataWithBaseURL(YouTube.site(this), html, "text/html", "utf-8", null)
-        root.addView(w, FrameLayout.LayoutParams(-1, -1))
+        stage.addView(w, FrameLayout.LayoutParams(-1, -1))
         web = w
         ytAt = from / 1000.0
         ytAll = 0.0
+        ytOn = true
+        // Not reached: said, in place of a cover that never goes.
+        h.postDelayed({ if (web === w && bar.covered) { bar.ready(); Toastish.say(this, "YouTube وەڵامی نەدایەوە") } }, 40_000)
     }
 
     // At the end: the next episode of a series (when it may be opened), else back to VOD.
     private fun ended() {
         val it = item ?: return
         if (trailer) { finish(); return }
-        VodData.save(this, it.key(ep), 1, 1)
         told(true)
-        if (it.series && it.next && ep + 1 < it.eps.size && !it.locked(ep + 1)) {
+        // Let go before "ep" moves on, so that its place is not kept as the next one's.
+        stopAll()
+        VodData.save(this, it.key(ep), 1, 1)
+        if (it.next && nextUp()) {
             ep++
             alone++
-            if (alone >= 3) still() else begin()
+            if (alone >= 3) VodAsk.still(this, { alone = 0; begin() }, { finish() }) else begin()
         } else finish()
     }
 
@@ -221,6 +281,8 @@ class VodPlayActivity : AppCompatActivity() {
     private fun stopAll() {
         savePos()
         told(false)
+        h.removeCallbacks(go)
+        aim = -1.0
         view?.player = null
         player?.release()
         player = null
@@ -229,120 +291,22 @@ class VodPlayActivity : AppCompatActivity() {
         web = null
     }
 
-    // N14: the speed, in a receiver window; for this film and the episodes after it.
-    private fun speeds() {
-        val all = listOf(0.75f, 1f, 1.25f, 1.5f, 2f)
-        val d = android.app.Dialog(this)
-        d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
-        val box = android.widget.LinearLayout(this)
-        box.orientation = android.widget.LinearLayout.VERTICAL
-        box.background = GradientDrawable().also { g -> g.setColor(0xF20E1E48.toInt()); g.cornerRadius = dp(18f).toFloat(); g.setStroke(dp(1f), 0x4D78AAFF) }
-        box.setPadding(dp(16f), dp(14f), dp(16f), dp(16f))
-        val head = TextView(this)
-        head.text = "خێرایی پەخش  ·  SPEED"
-        head.setTextColor(Color.WHITE)
-        head.typeface = Typeface.DEFAULT_BOLD
-        head.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
-        Fonts.fit(head)
-        box.addView(head)
-        val row = android.widget.LinearLayout(this)
-        row.layoutDirection = View.LAYOUT_DIRECTION_LTR
-        var at: View? = null
-        all.forEach { x ->
-            val t = TextView(this)
-            t.text = (if (x % 1f == 0f) x.toInt().toString() else x.toString()) + "×"
-            t.gravity = Gravity.CENTER
-            t.typeface = Typeface.DEFAULT_BOLD
-            t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
-            t.isFocusable = true
-            fun paint(has: Boolean) {
-                t.setTextColor(if (has) 0xFF0A1A44.toInt() else Color.WHITE)
-                t.background = GradientDrawable().also { g -> g.cornerRadius = dp(10f).toFloat(); g.setColor(if (has) 0xFFFFD400.toInt() else if (x == speed) 0x33FFD400 else 0x14FFFFFF) }
-            }
-            paint(false)
-            t.setOnFocusChangeListener { _, has -> paint(has) }
-            t.setOnClickListener {
-                speed = x
-                player?.setPlaybackSpeed(x)
-                web?.evaluateJavascript("if(pl)pl.setPlaybackRate($x)", null)
-                d.dismiss()
-            }
-            row.addView(t, android.widget.LinearLayout.LayoutParams(dp(84f), dp(54f)).also { m -> m.marginEnd = dp(8f) })
-            if (x == speed) at = t
-        }
-        box.addView(row, android.widget.LinearLayout.LayoutParams(-2, -2).also { m -> m.topMargin = dp(12f) })
-        d.setContentView(box)
-        d.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
-        d.show()
-        at?.post { at?.requestFocus() }
-    }
-
-    // N10: after three episodes by themselves, the next one waits for a yes; with no answer in a minute, back to VOD.
-    private fun still() {
-        player?.playWhenReady = false
-        val d = android.app.Dialog(this)
-        d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
-        val box = android.widget.LinearLayout(this)
-        box.orientation = android.widget.LinearLayout.VERTICAL
-        box.gravity = Gravity.CENTER_HORIZONTAL
-        box.background = GradientDrawable().also { g -> g.setColor(0xF20E1E48.toInt()); g.cornerRadius = dp(18f).toFloat(); g.setStroke(dp(1f), 0x4D78AAFF) }
-        box.setPadding(dp(28f), dp(22f), dp(28f), dp(22f))
-        fun line(s: String, sp: Float, bold: Boolean) = TextView(this).also { t -> t.text = s; t.setTextColor(Color.WHITE); t.gravity = Gravity.CENTER
-            t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp); if (bold) t.typeface = Typeface.DEFAULT_BOLD; Fonts.fit(t); box.addView(t) }
-        line("هێشتا سەیر دەکەیت؟", 22f, true)
-        val left = line("", 14f, false)
-        var n = 60
-        val tick = object : Runnable { override fun run() { left.text = "ئەڵقەی دواتر  ·  " + kurdishDigits(n.toString()) + " چرکە"; Fonts.fit(left); if (n-- <= 0) { d.dismiss(); finish() } else h.postDelayed(this, 1000) } }
-        val keys = android.widget.LinearLayout(this)
-        keys.layoutDirection = View.LAYOUT_DIRECTION_RTL
-        listOf("بەڵێ، بەردەوام بە" to true, "نا، بوەستێنە" to false).forEach { (s, go) ->
-            val t = TextView(this)
-            t.text = s
-            t.gravity = Gravity.CENTER
-            t.typeface = Typeface.DEFAULT_BOLD
-            t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-            t.isFocusable = true
-            t.setPadding(dp(18f), dp(10f), dp(18f), dp(10f))
-            t.setOnFocusChangeListener { _, has ->
-                t.setTextColor(if (has) 0xFF0A1A44.toInt() else Color.WHITE)
-                t.background = GradientDrawable().also { g -> g.cornerRadius = dp(10f).toFloat(); g.setColor(if (has) 0xFFFFD400.toInt() else 0x14FFFFFF) }
-            }
-            t.setOnClickListener { h.removeCallbacks(tick); d.dismiss(); alone = 0; if (go) begin() else finish() }
-            t.setTextColor(Color.WHITE)
-            Fonts.fit(t)
-            keys.addView(t, android.widget.LinearLayout.LayoutParams(-2, -2).also { m -> m.marginEnd = dp(10f) })
-        }
-        box.addView(keys, android.widget.LinearLayout.LayoutParams(-2, -2).also { m -> m.topMargin = dp(16f) })
-        d.setContentView(box)
-        d.setCancelable(false)
-        d.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
-        d.show()
-        h.post(tick)
-        keys.getChildAt(0)?.post { keys.getChildAt(0)?.requestFocus() }
-    }
-
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {
-        if (e.action != KeyEvent.ACTION_DOWN) return super.dispatchKeyEvent(e)
+        if (e.action != KeyEvent.ACTION_DOWN || !::bar.isInitialized) return super.dispatchKeyEvent(e)
         alone = 0
-        val p = player
-        val w = web
+        val c = when (e.keyCode) {
+            KeyEvent.KEYCODE_PROG_RED, KeyEvent.KEYCODE_1 -> VodBar.RED
+            KeyEvent.KEYCODE_PROG_GREEN, KeyEvent.KEYCODE_2, KeyEvent.KEYCODE_MENU -> VodBar.GREEN
+            KeyEvent.KEYCODE_PROG_YELLOW, KeyEvent.KEYCODE_3 -> VodBar.YELLOW
+            KeyEvent.KEYCODE_PROG_BLUE, KeyEvent.KEYCODE_4 -> VodBar.BLUE
+            else -> -1
+        }
+        if (c != -1) { if (e.repeatCount == 0 && !bar.press(c)) show(); return true }
         when (e.keyCode) {
-            KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_PROG_GREEN, KeyEvent.KEYCODE_2 -> { if (e.repeatCount == 0) speeds(); return true }
-            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_MEDIA_REWIND -> {
-                p?.seekBack(); w?.evaluateJavascript("sk(-10)", null); view?.showController(); return true
-            }
-            KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> {
-                p?.seekForward(); w?.evaluateJavascript("sk(10)", null); view?.showController(); return true
-            }
-            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> {
-                if (e.repeatCount == 0 && inIntro()) {
-                    val to = item?.intro?.second ?: 0
-                    p?.seekTo(to * 1000L); w?.evaluateJavascript("if(pl)pl.seekTo($to,true)", null); skip.visibility = View.GONE; return true
-                }
-                if (e.repeatCount == 0) { if (p != null) p.playWhenReady = !p.playWhenReady; w?.evaluateJavascript("tg()", null); view?.showController(); say() }
-                return true
-            }
-            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_INFO -> { view?.showController(); say(); return true }
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_MEDIA_REWIND -> { move(e, -1); return true }
+            KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> { move(e, 1); return true }
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> { if (e.repeatCount == 0) { if (inIntro()) skip() else toggle() }; return true }
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_INFO -> { show(); return true }
         }
         return super.dispatchKeyEvent(e)
     }
@@ -351,6 +315,7 @@ class VodPlayActivity : AppCompatActivity() {
         super.onPause()
         savePos()
         player?.playWhenReady = false
+        if (web != null) { ytOn = false; js("pl.pauseVideo()") }
     }
 
     override fun onDestroy() {
