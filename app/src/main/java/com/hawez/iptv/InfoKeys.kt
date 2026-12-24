@@ -4,39 +4,38 @@ import android.app.Activity
 import android.content.Context
 import android.graphics.Color
 import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.text.TextUtils
-import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
-import coil.load
 import java.lang.ref.WeakReference
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
-// The channel card "keys" («کارت بە دوگمەکان»). On top: the number, the logo, the name with LIVE and a heart
-// for a favourite, the labels of the picture and the sound (lit when the channel has them), the clock, the
-// Hawez name. Under it the guide beside the network and S and Q; under a line, what the remote's keys do.
+// The channel card "keys" («کارت بە دوگمەکان»), under a thin line of colours. On top: the number, the logo on its tile, the
+// name with its category, the language of the sound and a heart for a favourite, the labels of the picture and the sound
+// (lit when the channel has them), the weather, the clock, the Hawez name. Under it the next prayer, with a word of the
+// programme, beside the network and S and Q; under a line, what the remote's keys do.
 // A phone has no remote and less room: there the keys and the Hawez name are left out.
-class InfoKeys(private val a: Activity, private val box: LinearLayout) : InfoView {
-    private val dp = a.resources.displayMetrics.density
-    private val big = minOf(a.resources.displayMetrics.widthPixels, a.resources.displayMetrics.heightPixels) / dp >= 480
-    private val wrap = ViewGroup.LayoutParams.WRAP_CONTENT
+class InfoKeys(a: Activity, private val box: LinearLayout) : InfoParts(a), InfoView {
     private val prefs = a.getSharedPreferences("kurdtv", Context.MODE_PRIVATE)
-    private val skin = Looks.now(a)
 
     private val num: TextView
     private val up: TextView
     private val down: TextView
     private val logo: ImageView
     private val name: TextView
-    private val live: TextView
+    private val lang: TextView
+    private val mid: LinearLayout
+    private val sky = SkyIcon("cloud")
+    private var skyBox: LinearLayout? = null
+    private var degrees: TextView? = null
     private val heart: TextView
     private val res: List<TextView>
     private val h264: TextView
@@ -50,10 +49,10 @@ class InfoKeys(private val a: Activity, private val box: LinearLayout) : InfoVie
     private val clock: TextView
     private val date: TextView
     private val guide: LinearLayout
+    private val prayer: TextView
+    private val prayerAt: TextView
+    private val prayerIn: TextView
     private val nowTitle: TextView
-    private val nowDone = Progress()
-    private val nowLeft: TextView
-    private val next: TextView
     private val group: TextView
     private val netIcon = NetIcon()
     private val netText: TextView
@@ -68,58 +67,11 @@ class InfoKeys(private val a: Activity, private val box: LinearLayout) : InfoVie
     private var channel: Channel? = null
     private var bps = 0L
 
-    private fun px(v: Float) = (v * dp).toInt()
-    private fun sz(tv: Float, phone: Float) = if (big) tv else phone
-
-    private fun text(sp: Float, color: Int, bold: Boolean = false, s: String = ""): TextView {
-        val t = TextView(a)
-        t.text = s
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
-        t.setTextColor(color)
-        t.maxLines = 1
-        t.ellipsize = TextUtils.TruncateAt.END
-        t.includeFontPadding = false
-        if (bold) t.typeface = Typeface.DEFAULT_BOLD
-        Fonts.fit(t)
-        return t
-    }
-
-    private fun round(fill: Int, r: Float, stroke: Int? = null) = GradientDrawable().also {
-        it.setColor(fill)
-        it.cornerRadius = r * dp
-        if (stroke != null) it.setStroke(px(1f), stroke)
-    }
-
-    private fun row(): LinearLayout {
-        val r = LinearLayout(a)
-        r.orientation = LinearLayout.HORIZONTAL
-        r.gravity = Gravity.CENTER_VERTICAL
-        return r
-    }
-
-    private fun at(start: Float) = LinearLayout.LayoutParams(wrap, wrap).also { it.marginStart = px(start) }
-    private fun add(r: LinearLayout, v: View, start: Float) = r.addView(v, at(start))
-    private fun grow() = LinearLayout.LayoutParams(0, wrap, 1f)
-
-    // A label of the picture or the sound: lit (the channel has it) or pale.
-    private fun label(s: String): TextView {
-        val t = text(sz(11f, 9f), Color.WHITE, true, s)
-        t.setPadding(px(5f), px(2f), px(5f), px(2f))
-        light(t, false)
-        return t
-    }
-
-    private fun light(t: TextView, on: Boolean, gold: Boolean = false) {
-        t.background = if (on) round(if (gold) skin.accent else 0xEBFFFFFF.toInt(), 6f)
-        else round(Color.TRANSPARENT, 6f, 0x38FFFFFF)
-        t.setTextColor(if (on) skin.ink else 0x61FFFFFF)
-    }
-
     init {
         box.removeAllViews()
         box.orientation = LinearLayout.VERTICAL
         box.layoutDirection = View.LAYOUT_DIRECTION_LTR
-        box.background = Looks.card(a, 24f)
+        box.background = LayerDrawable(arrayOf(Looks.card(a, 24f), ColorLine(dp, 24f)))
         box.setPadding(px(sz(22f, 14f)), px(sz(12f, 9f)), px(sz(22f, 14f)), px(sz(10f, 9f)))
         val white = Color.WHITE
         val pale = 0xD9FFFFFF.toInt()
@@ -142,20 +94,22 @@ class InfoKeys(private val a: Activity, private val box: LinearLayout) : InfoVie
         top.addView(numBox)
         logo = ImageView(a)
         logo.scaleType = ImageView.ScaleType.FIT_CENTER
-        logo.background = round(0x26FFFFFF, 10f, 0x66FFFFFF)
         logo.setPadding(px(4f), px(4f), px(4f), px(4f))
-        top.addView(logo, LinearLayout.LayoutParams(px(sz(80f, 58f)), px(sz(54f, 40f))).also { it.marginStart = px(sz(14f, 10f)) })
+        top.addView(logo, LinearLayout.LayoutParams(px(sz(84f, 58f)), px(sz(56f, 40f))).also { it.marginStart = px(sz(14f, 10f)) })
 
-        val mid = LinearLayout(a)
+        mid = LinearLayout(a)
         mid.orientation = LinearLayout.VERTICAL
         val nameRow = row()
         name = text(sz(24f, 18f), white, true)
-        name.maxWidth = px(sz(400f, 220f))
+        // A long name moves until all of it was read; the category is written whole beside it (room, below).
+        name.also { t -> t.isSingleLine = true; t.ellipsize = TextUtils.TruncateAt.MARQUEE; t.marqueeRepeatLimit = -1; t.isSelected = true }
         nameRow.addView(name)
-        live = text(sz(11f, 9f), white, true, "LIVE")
-        live.background = round(0xFFE11D48.toInt(), 5f)
-        live.setPadding(px(6f), px(2f), px(6f), px(2f))
-        add(nameRow, live, 10f)
+        group = chip()
+        add(nameRow, group, 9f)
+        lang = chip()
+        lang.setCompoundDrawables(AvIcon("sound").also { it.setBounds(0, 0, px(13f), px(13f)) }, null, null, null)
+        lang.compoundDrawablePadding = px(4f)
+        add(nameRow, lang, 7f)
         heart = text(sz(18f, 15f), 0xFF2EE59D.toInt(), true, "♥︎")
         add(nameRow, heart, 8f)
         mid.addView(nameRow, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, wrap))
@@ -172,7 +126,7 @@ class InfoKeys(private val a: Activity, private val box: LinearLayout) : InfoVie
         six = label("5.1")
         val groups = listOf(res, listOf(h264, h265, codec), listOf(hdr), listOf(fps), listOf(sound, dolby, six))
         for ((g, list) in groups.withIndex()) for ((i, t) in list.withIndex()) {
-            if (g == 0 && i == 0) labels.addView(t) else add(labels, t, if (i == 0) 10f else 4f)
+            if (g == 0 && i == 0) labels.addView(t) else add(labels, t, if (i == 0) 9f else 4f)
         }
         mid.addView(labels, LinearLayout.LayoutParams(wrap, wrap).also { it.topMargin = px(6f) })
         top.addView(mid, LinearLayout.LayoutParams(0, wrap, 1f).also { it.marginStart = px(sz(14f, 10f)) })
@@ -180,6 +134,17 @@ class InfoKeys(private val a: Activity, private val box: LinearLayout) : InfoVie
         val time = LinearLayout(a)
         time.orientation = LinearLayout.VERTICAL
         time.gravity = Gravity.END
+        // The weather, on a television.
+        if (big) {
+            val w = LinearLayout(a)
+            w.orientation = LinearLayout.VERTICAL
+            w.gravity = Gravity.CENTER_HORIZONTAL
+            w.addView(ImageView(a).also { it.setImageDrawable(sky) }, LinearLayout.LayoutParams(px(24f), px(24f)))
+            degrees = text(14f, white, true).also { w.addView(it, LinearLayout.LayoutParams(wrap, wrap).also { l -> l.topMargin = px(3f) }) }
+            w.visibility = View.GONE
+            add(top, w, 10f)
+            skyBox = w
+        }
         clock = text(sz(26f, 19f), white, true)
         date = text(sz(13f, 11f), pale)
         time.addView(clock)
@@ -215,24 +180,20 @@ class InfoKeys(private val a: Activity, private val box: LinearLayout) : InfoVie
         guide.layoutDirection = View.LAYOUT_DIRECTION_RTL
         guide.background = round(0x2E000000, 10f)
         guide.setPadding(px(10f), px(4f), px(10f), px(4f))
-        guide.addView(text(sz(13f, 11f), skin.accent, true, a.getString(R.string.epg_now)))
-        nowTitle = text(sz(14f, 12f), white, true)
-        nowTitle.maxWidth = px(sz(170f, 110f))
-        add(guide, nowTitle, 8f)
-        val bar = View(a)
-        bar.background = nowDone
-        guide.addView(bar, LinearLayout.LayoutParams(px(sz(60f, 40f)), px(5f)).also { it.marginStart = px(8f) })
-        nowLeft = text(sz(13f, 11f), skin.accent)
-        add(guide, nowLeft, 8f)
-        next = text(sz(13f, 11f), pale)
-        guide.addView(next, LinearLayout.LayoutParams(0, wrap, 1f).also { it.marginStart = px(8f) })
+        guide.addView(ImageView(a).also { it.setImageDrawable(SkyIcon("moon")) }, LinearLayout.LayoutParams(px(16f), px(16f)))
+        prayer = text(sz(14f, 12f), skin.accent)
+        add(guide, prayer, 7f)
+        prayerAt = text(sz(15f, 12f), white, true)
+        add(guide, prayerAt, 8f)
+        prayerIn = text(sz(13f, 11f), pale)
+        add(guide, prayerIn, 8f)
+        nowTitle = text(sz(13f, 11f), pale)
+        nowTitle.gravity = Gravity.END
+        guide.addView(nowTitle, LinearLayout.LayoutParams(0, wrap, 1f).also { it.marginStart = px(14f) })
         foot.addView(guide, grow())
-        group = text(sz(13f, 11f), pale)
-        group.maxWidth = px(sz(110f, 80f))
-        add(foot, group, 12f)
         val icon = ImageView(a)
         icon.setImageDrawable(netIcon)
-        foot.addView(icon, LinearLayout.LayoutParams(px(16f), px(16f)).also { it.marginStart = px(12f) })
+        foot.addView(icon, LinearLayout.LayoutParams(px(19f), px(19f)).also { it.marginStart = px(12f) })
         netText = text(sz(13f, 11f), pale)
         add(foot, netText, 5f)
         // S over Q, as under the channel list.
@@ -248,22 +209,17 @@ class InfoKeys(private val a: Activity, private val box: LinearLayout) : InfoVie
         now = WeakReference(this)
     }
 
-    // A key of the remote as it looks: framed, with its name on it.
-    private fun cap(s: String, color: Int = Color.WHITE): TextView {
-        val t = text(11f, color, true, s)
-        t.gravity = Gravity.CENTER
-        t.minWidth = px(22f)
-        t.background = round(0x1FFFFFFF, 5f, color and 0x00FFFFFF or (0x99 shl 24))
-        t.setPadding(px(5f), px(2f), px(5f), px(2f))
-        return t
-    }
-
-    private fun hint(r: LinearLayout, key: TextView, what: String, start: Float): LinearLayout {
-        val h = row()
-        h.addView(key)
-        add(h, text(13f, 0xE0FFFFFF.toInt(), false, what), 6f)
-        add(r, h, start)
-        return h
+    // The name has what the words beside it leave, and at least its own hundred.
+    private fun room() {
+        if (mid.width == 0) { mid.post { if (mid.width > 0) room() }; return }
+        val any = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        fun w(v: View, gap: Float) = if (v.visibility == View.GONE) 0 else { v.measure(any, any); v.measuredWidth + px(gap) }
+        // Set only when it changed: each time it is set, a moving name begins again.
+        fun most(t: TextView, m: Int) { if (t.maxWidth != m) t.maxWidth = m }
+        val least = px(sz(110f, 80f))
+        val beside = w(lang, 7f) + w(heart, 8f)
+        most(group, maxOf(least, mid.width - least - px(9f) - beside))
+        most(name, maxOf(least, mid.width - w(group, 9f) - beside))
     }
 
     // The row of the keys, on a television only.
@@ -317,11 +273,12 @@ class InfoKeys(private val a: Activity, private val box: LinearLayout) : InfoVie
             up.text = String.format(Locale.US, "▲%02d", (i + 1) % n + 1)
             down.text = String.format(Locale.US, "▼%02d", (i - 1 + n) % n + 1)
         }
-        if (c.logo.isEmpty()) logo.setImageDrawable(null) else logo.load(c.logo)
+        LogoTile.put(logo, c.logo, 12f)
         name.text = c.name
         Fonts.fit(name)
         group.text = c.group
         Fonts.fit(group)
+        group.visibility = if (c.group.isEmpty()) View.GONE else View.VISIBLE
         val before = (a as? MainActivity)?.prev
         recall?.visibility = if (before == null || before.url == c.url) View.GONE else View.VISIBLE
         if (before != null) {
@@ -342,6 +299,8 @@ class InfoKeys(private val a: Activity, private val box: LinearLayout) : InfoVie
     // What the player says of the picture and the sound: the labels it names are lit, the others pale.
     override fun facts(size: String, coding: String, frames: String, audio: String, isHdr: Boolean, isLive: Boolean) {
         val h = Regex("(\\d{3,4})p").find(size)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+        // What this channel's picture is, for the word in its row of the list (RowParts.kt).
+        Quality.learn(a, (a as? MainActivity)?.onAir, h)
         val tier = when { h == 0 -> -1; h >= 2000 -> 3; h >= 1000 -> 2; h >= 700 -> 1; else -> 0 }
         for ((i, t) in res.withIndex()) {
             t.text = listOf("SD", "HD", "FHD", "4K")[i] + if (i == tier) " ${h}p" else ""
@@ -353,16 +312,27 @@ class InfoKeys(private val a: Activity, private val box: LinearLayout) : InfoVie
         codec.visibility = if (coding.isEmpty() || coding == "H.264" || coding == "HEVC") View.GONE else View.VISIBLE
         light(codec, true)
         light(hdr, isHdr)
+        hdr.visibility = if (isHdr) View.VISIBLE else View.GONE
         fps.text = if (frames.isEmpty()) "fps" else frames.replace(" ", "")
         light(fps, frames.isNotEmpty())
         val kind = audio.substringBefore(" ")
         val isDolby = kind.startsWith("Dolby")
         sound.text = if (kind.isEmpty() || isDolby) "AAC" else kind
         light(sound, kind.isNotEmpty() && !isDolby)
+        sound.visibility = if (isDolby) View.GONE else View.VISIBLE
+        dolby.visibility = if (isDolby) View.VISIBLE else View.GONE
         dolby.text = if (isDolby) kind else "Dolby"
         light(dolby, isDolby)
         light(six, audio.endsWith("5.1"))
-        live.visibility = if (isLive) View.VISIBLE else View.GONE
+        // The language of the sound, when the channel says it.
+        val l = if (audio.isEmpty()) "" else languageName((a as? PlayerScreen)?.exo()?.audioFormat?.language)
+        if (lang.tag != l) {
+            lang.tag = l
+            lang.text = l
+            Fonts.fit(lang)
+            lang.visibility = if (l.isEmpty()) View.GONE else View.VISIBLE
+            room()
+        }
     }
 
     // The bitrate of the stream, after the network (bits a second; 0 = unknown).
@@ -384,32 +354,34 @@ class InfoKeys(private val a: Activity, private val box: LinearLayout) : InfoVie
     fun marks() {
         val c = channel
         heart.visibility = if (c != null && c.url in Lists.favs(a)) View.VISIBLE else View.GONE
+        room()
     }
 
     private fun tick() {
         marks()
         network()
         val now = System.currentTimeMillis()
-        val hm = SimpleDateFormat(if (prefs.getBoolean("clock12", false)) "h:mm" else "HH:mm", Locale.US)
-        clock.text = hm.format(Date(now))
+        clock.text = SkyNow.clock(a, now)
         val cal = Calendar.getInstance()
         date.text = DAYS[cal.get(Calendar.DAY_OF_WEEK) - 1] + " " + kurdishDigits(SimpleDateFormat("d/M", Locale.US).format(Date(now)))
         Fonts.fit(date)
+        val (n, at, left) = SkyNow.prayer(a)
+        prayer.text = n
+        prayerAt.text = at
+        prayerIn.text = "$left ماوە"
         val c = channel
-        val (on, after) = if (c == null || !prefs.getBoolean("epg_on", true)) Pair(null, null) else Epg.of(c, now)
-        guide.visibility = if (on == null && after == null) View.INVISIBLE else View.VISIBLE
-        nowTitle.text = on?.title ?: "—"
-        nowDone.set(if (on == null) 0 else ((now - on.start) * 100 / (on.stop - on.start)).toInt())
-        nowLeft.text = if (on == null) "" else a.getString(R.string.epg_left, kurdishDigits(((on.stop - now + 59_999) / 60_000).toString()))
-        next.text = if (after == null) "" else a.getString(R.string.epg_next) + " " + hm.format(Date(after.start)) + " · " + after.title
-        for (t in listOf(nowTitle, nowLeft, next)) Fonts.fit(t)
+        val on = if (c == null || !prefs.getBoolean("epg_on", true)) null else Epg.of(c, now).first
+        nowTitle.text = if (on == null) "" else a.getString(R.string.epg_now) + ": " + on.title
+        for (t in listOf(prayer, prayerIn, nowTitle)) Fonts.fit(t)
+        val w = SkyNow.now(a)
+        skyBox?.visibility = if (w == null) View.GONE else View.VISIBLE
+        if (w != null) { degrees?.text = "${w.first}°"; sky.kind = w.second }
     }
 
     private fun network() {
         val kind = netKind(a)
         netIcon.kind = kind
-        val r = rateText(bps)
-        netText.text = netWords(a, kind, false) + if (r.isEmpty()) "" else " · $r"
+        netText.text = rateText(bps)
     }
 
     companion object {
