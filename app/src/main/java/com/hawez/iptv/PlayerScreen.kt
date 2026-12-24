@@ -161,13 +161,14 @@ abstract class PlayerScreen : AppCompatActivity() {
                 val played = if (readyAt == 0L) 0L else SystemClock.elapsedRealtime() - readyAt
                 // A web page's stream whose time is up: the page is read again.
                 if (played > 10_000 && Embed.of(turn.current)) { playLink(); return }
-                if (turn.next(played)) playLink() else { down.show(); Problems.report(this@PlayerScreen, playing, error.errorCodeName) }
+                if (turn.next(played)) playLink() else { down.show(); Downs.fail(this@PlayerScreen, playing); Problems.report(this@PlayerScreen, playing, error.errorCodeName) }
             }
 
             override fun onPlaybackStateChanged(state: Int) {
                 if (state != Player.STATE_READY) return
                 if (readyAt == 0L) readyAt = SystemClock.elapsedRealtime()
                 down.hide()
+                Downs.ok(this@PlayerScreen, playing)
             }
 
             override fun onVideoSizeChanged(videoSize: VideoSize) {
@@ -245,7 +246,8 @@ abstract class PlayerScreen : AppCompatActivity() {
             player?.clearMediaItems()
             down.hide()
             YouTube.play(this, videoBox, infoBar, link) { bad ->
-                if (bad != null && turn.next(0)) playLink() else if (bad != null) { YouTube.stop(); down.show(bad); Problems.report(this, c, "YOUTUBE") }
+                if (bad == null) Downs.ok(this, c)
+                else if (turn.next(0)) playLink() else { YouTube.stop(); down.show(bad); Downs.fail(this, c); Problems.report(this, c, "YOUTUBE") }
             }
             return
         }
@@ -256,6 +258,8 @@ abstract class PlayerScreen : AppCompatActivity() {
     private fun give(link: String, c: Channel?) {
         // Premium channel, Free code: window P2 (Trial.kt).
         if (Premium.locked(link)) { player?.stop(); Premium.ask(this, c); return }
+        // The channel's own light, contrast and colour (Picture.kt).
+        Picture.put(playerView, player, c)
         player?.apply {
             if (SoftDecode.set(c)) stop()
             setMediaItem(mediaItem(link, c))
@@ -347,6 +351,7 @@ abstract class PlayerScreen : AppCompatActivity() {
     protected fun showInfo(c: Channel, index: Int) {
         shown = Pair(c, index)
         info.channel(c, index)
+        Hotkeys.relabel(infoBar)
         tellInfo()
         infoBar.removeCallbacks(hideInfo)
         infoBar.animate().cancel()
@@ -383,6 +388,18 @@ abstract class PlayerScreen : AppCompatActivity() {
         infoBar.removeCallbacks(hideInfo)
         infoBar.animate().cancel()
         infoBar.visibility = View.GONE
+    }
+
+    // The picture has stood still for want of the stream: the channel's next link, when it has one (CarLook.kt).
+    fun stalled() { if (!playing?.alts.isNullOrEmpty() && turn.next(0)) playLink() }
+
+    // Fit, fill, zoom in turn (Hotkeys.kt).
+    fun nextZoom() {
+        val l = listOf("fit" to "Fit", "fill" to "Fill", "zoom" to "Zoom")
+        val (k, n) = l[(l.indexOfFirst { it.first == prefs().getString("zoom", "fit") } + 1) % l.size]
+        prefs().edit().putString("zoom", k).apply()
+        applySettings()
+        toast("قەبارەی وێنە: $n")
     }
 
     // Stops the picture while the service is under repair or the code is out (Live.kt), or lets it go.
