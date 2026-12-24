@@ -1,8 +1,10 @@
 package com.hawez.iptv
 
+import android.os.Build
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
 import android.widget.FrameLayout
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
@@ -26,6 +28,7 @@ class SkinList(
     private var sel = 0
     private var back: OnBackPressedCallback? = null
     private var kept: ViewGroup.LayoutParams? = null
+    private var small = false
     private val tick = object : Runnable {
         override fun run() {
             val v = root ?: return
@@ -44,7 +47,7 @@ class SkinList(
         sel = placeIn(list(), playing()).coerceAtLeast(0)
         val look = Skins.look(id)
         if (root == null) build(look) else root?.look = look
-        shrink(look)
+        if (look.window == null) grow() else shrink()
         render()
         hideZap()
         return true
@@ -53,6 +56,7 @@ class SkinList(
     fun close() {
         val v = root ?: return
         v.removeCallbacks(tick)
+        v.viewTreeObserver.removeOnPreDrawListener(seen)
         (v.parent as? ViewGroup)?.removeView(v)
         root = null
         back?.isEnabled = false
@@ -66,6 +70,7 @@ class SkinList(
         v.setOnClickListener { close() }
         content.addView(v, FrameLayout.LayoutParams(-1, -1))
         root = v
+        v.viewTreeObserver.addOnPreDrawListener(seen)
         if (back == null) back = object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() = close()
         }.also { a.onBackPressedDispatcher.addCallback(a, it) }
@@ -73,23 +78,57 @@ class SkinList(
         v.postDelayed(tick, 2000)
     }
 
-    // The picture into the look's window (S5), and back.
-    private fun shrink(look: SkinLook) {
-        val w = look.window ?: return grow()
-        val pv = a.findViewById<View>(R.id.player) ?: return
-        val (sw, sh) = screenOf(a)
-        val f = IcFrame(sw, sh)
-        if (kept == null) kept = pv.layoutParams
-        pv.layoutParams = FrameLayout.LayoutParams(((w.right - w.left) * f.s).toInt(), ((w.bottom - w.top) * f.s).toInt()).also {
-            it.leftMargin = (f.ox + w.left * f.s).toInt()
-            it.topMargin = (f.oy + w.top * f.s).toInt()
+    // The picture into the look's window (S5), and back. Everything of the picture's box goes: the player, YouTube, the
+    // radio and the notice of a channel that is down. It is drawn smaller, as with the religious shoulder (Shoulder.kt),
+    // and its surface keeps its size: a surface laid out anew may stay black on some TVs. Before each drawing it is seen
+    // to again, since a channel chosen in the list may bring a new part (YouTube) or the shoulder with it.
+    private val seen = ViewTreeObserver.OnPreDrawListener { shrink(); true }
+
+    private fun shrink() {
+        val v = root ?: return
+        val win = v.look.window ?: return
+        val vb = a.findViewById<ViewGroup>(R.id.videoBox) ?: return
+        if (vb.width <= 0 || vb.height <= 0 || v.width <= 0 || v.height <= 0) return
+        small = true
+        val f = IcFrame(v.width, v.height)
+        val w = win.width() * f.s
+        val h = win.height() * f.s
+        val k = minOf(w / vb.width, h / vb.height)
+        val x = f.ox + win.left * f.s + (w - vb.width * k) / 2
+        val y = f.oy + win.top * f.s + (h - vb.height * k) / 2
+        for (i in 0 until vb.childCount) {
+            val c = vb.getChildAt(i)
+            if (c.id == R.id.infoBar) continue
+            if (c.id == R.id.player && Build.VERSION.SDK_INT < 24) { layOut(c, x, y, vb.width * k, vb.height * k); continue }
+            c.pivotX = 0f
+            c.pivotY = 0f
+            c.scaleX = k
+            c.scaleY = k
+            c.translationX = x + k * c.left - c.left
+            c.translationY = y + k * c.top - c.top
         }
     }
 
+    // Before Android 7 a surface does not follow the scale of its view: there it is laid out in the window.
+    private fun layOut(c: View, x: Float, y: Float, w: Float, h: Float) {
+        c.scaleX = 1f
+        c.scaleY = 1f
+        c.translationX = 0f
+        c.translationY = 0f
+        if (kept != null) return
+        kept = c.layoutParams
+        c.layoutParams = FrameLayout.LayoutParams(w.toInt(), h.toInt()).also { it.leftMargin = x.toInt(); it.topMargin = y.toInt() }
+    }
+
     private fun grow() {
-        val k = kept ?: return
+        if (!small) return
+        small = false
+        kept?.let { a.findViewById<View>(R.id.player)?.layoutParams = it }
         kept = null
-        a.findViewById<View>(R.id.player)?.layoutParams = k
+        val vb = a.findViewById<ViewGroup>(R.id.videoBox) ?: return
+        for (i in 0 until vb.childCount) vb.getChildAt(i).let { it.scaleX = 1f; it.scaleY = 1f; it.translationX = 0f; it.translationY = 0f }
+        // The religious shoulder places the picture its own way again.
+        if (Shoulder.shown) { Shoulder.close(); Shoulder.place(a, playing(), true) }
     }
 
     private fun render() {
