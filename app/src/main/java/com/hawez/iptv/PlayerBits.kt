@@ -15,7 +15,8 @@ fun pictureGap(boxW: Int, boxH: Int, picW: Float, picH: Float): Pair<Int, Int> {
     return Pair(((boxW - picW * scale) / 2).toInt(), ((boxH - picH * scale) / 2).toInt())
 }
 
-// Shows the Hawez mark (logo_h) small, in the top right corner of the screen, close to its edge.
+// Puts the Hawez mark (logo_h) small, in the top right corner of the screen, close to its edge. It is not seen until a
+// channel starts to play (flashMark).
 // "own" is a picture named my_logo, when the app has one.
 fun showWatermark(image: ImageView, own: Int, dp: Float) {
     image.setImageResource(if (own != 0) own else R.drawable.logo_h)
@@ -24,7 +25,19 @@ fun showWatermark(image: ImageView, own: Int, dp: Float) {
         it.rightMargin = (14 * dp).toInt()
         image.layoutParams = it
     }
-    image.visibility = View.VISIBLE
+    image.visibility = View.INVISIBLE
+}
+
+// A channel has begun to play: the Hawez mark comes softly, stays as long as the channel card does (Settings) and goes.
+fun flashMark(mark: View) {
+    (mark.tag as? Runnable)?.let { mark.removeCallbacks(it) }
+    val go = Runnable { mark.animate().alpha(0f).setDuration(600).withEndAction { mark.visibility = View.INVISIBLE }.start() }
+    mark.tag = go
+    mark.animate().cancel()
+    if (mark.visibility != View.VISIBLE) mark.alpha = 0f
+    mark.visibility = View.VISIBLE
+    mark.animate().alpha(0.85f).setDuration(400).withEndAction(null).start()
+    mark.postDelayed(go, SettingsScreen.infoMs(mark.context))
 }
 
 // How far a channel's own logo stays from the top or the bottom of the screen (pixels); "gap" is the space
