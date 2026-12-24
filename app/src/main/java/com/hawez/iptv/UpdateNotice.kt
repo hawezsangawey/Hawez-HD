@@ -404,15 +404,16 @@ class UpdateDone : BroadcastReceiver() {
     }
 }
 
-// Starts with the app. Each time one of the app's screens comes to the front, a newer version is looked for.
+// Starts with the app. Each time one of the app's screens comes to the front, a newer version is looked for,
+// and a VPN or a capture app (Shut.kt).
 class App : Application() {
     override fun onCreate() {
         super.onCreate()
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             override fun onActivityCreated(activity: Activity, state: Bundle?) {}
             override fun onActivityStarted(activity: Activity) {}
-            override fun onActivityResumed(activity: Activity) { UpdateNotice.look(activity); CacheGuard.check(activity); PrayerAlert.watch(activity); Trial.watch(activity) }
-            override fun onActivityPaused(activity: Activity) { PrayerAlert.leave(activity); Trial.leave(activity) }
+            override fun onActivityResumed(activity: Activity) { UpdateNotice.look(activity); CacheGuard.check(activity); PrayerAlert.watch(activity); Trial.watch(activity); Shut.watch(activity) }
+            override fun onActivityPaused(activity: Activity) { PrayerAlert.leave(activity); Trial.leave(activity); Shut.leave(activity) }
             override fun onActivityStopped(activity: Activity) {}
             override fun onActivitySaveInstanceState(activity: Activity, state: Bundle) {}
             override fun onActivityDestroyed(activity: Activity) = UpdateNotice.closed(activity)
