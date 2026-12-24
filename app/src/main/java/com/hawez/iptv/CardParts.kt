@@ -127,28 +127,26 @@ class Ring(private val dp: Float, private val color: String) : Drawable() {
     override fun getOpacity() = PixelFormat.TRANSLUCENT
 }
 
-// Ten small squares, so many of them lit.
+// The bar of S or Q as the channel list has it (res/drawable/bar.xml): one line with round ends, filled as far as it is.
 class Segments(private val dp: Float) : Drawable() {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private var value = 0
     private var color = Color.WHITE
 
     fun set(v: Int, c: String) {
-        value = v
+        value = v.coerceIn(0, 100)
         color = Color.parseColor(c)
         invalidateSelf()
     }
 
     override fun draw(canvas: Canvas) {
-        val b = bounds
-        val gapPx = 2 * dp
-        val w = (b.width() - 9 * gapPx) / 10f
-        val lit = Math.round(value / 10f)
-        for (i in 0 until 10) {
-            paint.color = if (i < lit) color else Color.parseColor("#2EFFFFFF")
-            val x = b.left + i * (w + gapPx)
-            canvas.drawRoundRect(RectF(x, b.top.toFloat(), x + w, b.bottom.toFloat()), 2 * dp, 2 * dp, paint)
-        }
+        val b = RectF(bounds)
+        val r = minOf(b.height() / 2, 4 * dp)
+        paint.color = 0x33FFFFFF
+        canvas.drawRoundRect(b, r, r, paint)
+        if (value == 0) return
+        paint.color = color
+        canvas.drawRoundRect(RectF(b.left, b.top, b.left + maxOf(b.height(), b.width() * value / 100f), b.bottom), r, r, paint)
     }
 
     override fun setAlpha(alpha: Int) {}
