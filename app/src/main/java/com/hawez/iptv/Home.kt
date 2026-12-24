@@ -29,17 +29,18 @@ import java.util.Locale
 
 // «Hawez Home»: the app as the TV's launcher, in the receiver's blue; put on in «ڕووکارەکان» (RxExtras.kt). Apps on
 // the right; six quick buttons and the last channel, live (HomeLive.kt); the weather and the last channels.
+// On a car's screen it is another one (CarHome.kt).
 // Channels come from the list the app keeps (playlist.m3u): nothing is asked of the server.
 class HomeActivity : AppCompatActivity() {
-    private val y = Color.parseColor("#FFD400")
+    internal val y = Color.parseColor("#FFD400")
     private val ink = Color.parseColor("#0A1A44")
     private val dp by lazy { resources.displayMetrics.density }
-    private fun px(v: Float) = (v * dp).toInt()
+    internal fun px(v: Float) = (v * dp).toInt()
     private val prefs by lazy { getSharedPreferences("kurdtv", Context.MODE_PRIVATE) }
     private lateinit var clock: TextView
     private lateinit var weather: LinearLayout
     private lateinit var lastBox: FrameLayout
-    private lateinit var recent: LinearLayout
+    internal lateinit var recent: LinearLayout
     private lateinit var apps: LinearLayout
     private val liveTv by lazy { HomeLive(this) }
     private val tick = object : Runnable {
@@ -62,7 +63,7 @@ class HomeActivity : AppCompatActivity() {
         }
     }
 
-    private fun word(s: String, sp: Float, col: Int = Color.WHITE, bold: Boolean = false) = TextView(this).also {
+    internal fun word(s: String, sp: Float, col: Int = Color.WHITE, bold: Boolean = false) = TextView(this).also {
         it.text = s
         it.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
         it.setTextColor(col)
@@ -71,7 +72,7 @@ class HomeActivity : AppCompatActivity() {
         Fonts.fit(it)
     }
 
-    private fun round(col: Int, r: Float, edge: Int = 0) = GradientDrawable().also {
+    internal fun round(col: Int, r: Float, edge: Int = 0) = GradientDrawable().also {
         it.setColor(col); it.cornerRadius = r * dp; if (edge != 0) it.setStroke(px(1f), edge)
     }
 
@@ -100,7 +101,7 @@ class HomeActivity : AppCompatActivity() {
     }
 
     // Anything the remote stops on: yellow with dark words while on it; "words" change colour with it.
-    private fun focusable(v: View, r: Float, words: List<TextView>, icons: List<HomeIcon> = emptyList(), go: () -> Unit) {
+    internal fun focusable(v: View, r: Float, words: List<TextView>, icons: List<HomeIcon> = emptyList(), go: () -> Unit) {
         val s = StateListDrawable()
         s.addState(intArrayOf(android.R.attr.state_focused), GradientDrawable(GradientDrawable.Orientation.TL_BR,
             intArrayOf(y, Color.parseColor("#F5B800"))).also { it.cornerRadius = r * dp; it.setStroke(px(2f), Color.WHITE) })
@@ -120,8 +121,13 @@ class HomeActivity : AppCompatActivity() {
         it.gravity = Gravity.TOP or Gravity.START; it.leftMargin = px(l); it.topMargin = px(t)
     }
 
+    // The launcher of a car's screen, in place of all this.
+    private var car: CarHome? = null
+    private fun isCar() = DeviceForm.of(this) == "car"
+
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
+        if (isCar()) { car = CarHome(this).also { it.build() }; return }
         val root = FrameLayout(this)
         root.layoutDirection = View.LAYOUT_DIRECTION_LTR
         root.background = GradientDrawable(GradientDrawable.Orientation.TR_BL, intArrayOf(Color.parseColor("#163A9A"), Color.parseColor("#0A1638"), Color.parseColor("#040810")))
@@ -211,6 +217,8 @@ class HomeActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        if ((car != null) != isCar()) { recreate(); return }
+        car?.let { it.resume(); return }
         tick.run()
         fillApps()
         fillChannels()
@@ -222,21 +230,24 @@ class HomeActivity : AppCompatActivity() {
     // The screensaver: the big clock (Standby.kt) after the minutes set in «ڕێکخستن → شاشە»; any key wakes it.
     private val saver = Runnable { if (!isFinishing) { liveTv.stop(); Standby.show(this) { fillChannels() } } }
     private fun idle() { clock.removeCallbacks(saver); HomeLive.saver(this).let { if (it > 0) clock.postDelayed(saver, it * 60_000L) } }
-    override fun onUserInteraction() { super.onUserInteraction(); idle() }
+    override fun onUserInteraction() { super.onUserInteraction(); if (car == null) idle() }
 
     override fun onPause() {
         super.onPause()
+        car?.let { it.pause(); return }
         clock.removeCallbacks(tick)
         clock.removeCallbacks(saver)
         liveTv.stop()
     }
+
+    override fun onDestroy() { car?.destroy(); super.onDestroy() }
 
     // Back does nothing here.
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {}
 
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {
-        if (e.keyCode == KeyEvent.KEYCODE_PROG_BLUE && e.action == KeyEvent.ACTION_UP) { openSettings(1); return true }
+        if (car == null && e.keyCode == KeyEvent.KEYCODE_PROG_BLUE && e.action == KeyEvent.ACTION_UP) { openSettings(1); return true }
         return super.dispatchKeyEvent(e)
     }
 
@@ -271,6 +282,7 @@ class HomeActivity : AppCompatActivity() {
     }
 
     fun refreshApps(focus: Int = -1) {
+        if (car != null) return
         fillApps()
         if (focus >= 0) apps.post { apps.getChildAt(minOf(focus, apps.childCount - 1))?.requestFocus() }
     }
@@ -343,29 +355,5 @@ class HomeActivity : AppCompatActivity() {
         lastBox.addView(line, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.START).also { it.setMargins(px(12f), 0, px(12f), px(10f)) })
         focusable(lastBox, 10f, listOf(name)) { play(this, c.url) }
         liveTv.show(lastBox, logo, c)
-    }
-
-    private fun showRecent(list: List<Channel>, all: List<Channel>) {
-        recent.removeAllViews()
-        for (r in 0 until 2) {
-            val row = LinearLayout(this)
-            for (k in 0 until 2) {
-                val c = list.getOrNull(r * 2 + k)
-                val t = FrameLayout(this)
-                if (c != null) {
-                    t.background = round(0x18FFFFFF, 10f, 0x3378AAFF)
-                    val logo = ImageView(this)
-                    logo.scaleType = ImageView.ScaleType.FIT_CENTER
-                    if (c.logo.isNotEmpty()) logo.load(c.logo)
-                    t.addView(logo, FrameLayout.LayoutParams(px(60f), px(36f), Gravity.TOP or Gravity.START).also { it.setMargins(px(8f), px(8f), 0, 0) })
-                    t.addView(word(String.format(Locale.US, "%03d", all.indexOf(c) + 1), 12f, y, true), FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).also { it.setMargins(0, px(6f), px(8f), 0) })
-                    val n = word(c.name, 13f, Color.WHITE, true)
-                    t.addView(n, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.END).also { it.setMargins(px(6f), 0, px(8f), px(6f)) })
-                    focusable(t, 10f, listOf(n)) { play(this, c.url) }
-                }
-                row.addView(t, LinearLayout.LayoutParams(0, px(76f), 1f).also { if (k == 1) it.leftMargin = px(8f) })
-            }
-            recent.addView(row, LinearLayout.LayoutParams(-1, -2).also { if (r == 1) it.topMargin = px(8f) })
-        }
     }
 }
