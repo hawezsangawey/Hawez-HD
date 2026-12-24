@@ -88,6 +88,7 @@ class CarLook(private val a: MainActivity) {
 
     fun start() {
         if (!on) return
+        CarSound.stop()
         if (side == null) build()
         // The keys of the steering wheel come here on most cars, as those of a headset.
         session = try {
@@ -116,6 +117,8 @@ class CarLook(private val a: MainActivity) {
 
     fun stop() {
         if (!on) return
+        // Left for the car's launcher: the sound goes on there (CarSound.kt).
+        a.onAir()?.let { if (a.exo()?.playWhenReady == true && !a.isChangingConfigurations) CarSound.carry(a, it, a.shown) }
         h.removeCallbacks(tick)
         h.removeCallbacks(rest)
         due = false
