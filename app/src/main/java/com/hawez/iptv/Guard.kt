@@ -51,6 +51,7 @@ class GuardWatch {
 // set for the network (how a capture program on a computer gets the traffic), and the capture apps themselves
 // when they are only installed. While one of these is there, the list is not asked for and nothing is played.
 // A VPN or a capture app also freezes the app for a time, longer each time (Ice.kt); a proxy only as long as it is there.
+// And it closes the app (Shut.kt).
 // (Capture on the router, or on a rooted device without a VPN, cannot be seen from here.)
 object Guard {
     // The capture apps looked for. AndroidManifest.xml names the same ones under <queries>: without that,
@@ -60,13 +61,20 @@ object Guard {
         "app.greyshirts.sslcapture", "com.minhui.networkcapture", "com.minhui.networkcapture.pro",
         "jp.co.taosoftware.android.packetcapture", "com.reqable.android", "com.network.proxy",
         "tech.httptoolkit.android.v1", "com.evbadroid.proxymon", "com.evbadroid.wicap",
-        "com.egorovandreyrm.pcapremote", "lv.n3o.shark", "su.sniff.cepter"
+        "com.egorovandreyrm.pcapremote", "lv.n3o.shark", "su.sniff.cepter", "org.sandroproxy.drony",
+        // Those that open and change other apps.
+        "bin.mt.plus", "bin.mt.plus.canary", "com.gmail.heagoo.apkeditor", "com.gmail.heagoo.apkeditor.pro",
+        "com.chelpus.lackypatch", "org.lsposed.manager", "de.robv.android.xposed.installer", "org.meowcat.edxposed.manager"
     )
 
     // While no capture app is installed, the device is asked about them again only this often.
     private const val TOOLS_MS = 15_000L
     private var tool: String? = null
     private var toolAt = 0L
+    // Whether what was last found closes the app (Shut.kt): a VPN, one of these apps, or the time it is frozen for them.
+    @Volatile
+    var danger = false
+        private set
 
     // What stands in the way now, in words for the viewer; null when nothing does. A device that cannot be
     // asked counts as clear: nobody is kept out by a mistake of the device.
@@ -81,7 +89,9 @@ object Guard {
             proxy(ctx) -> ctx.getString(R.string.guard_proxy)
             else -> null
         }
-        val ice = Ice.words(ctx) ?: return why
+        val ice = Ice.words(ctx)
+        danger = vpn || app != null || ice != null
+        if (ice == null) return why
         return if (why == null) ice else why + "\n\n" + ice
     }
 
@@ -249,7 +259,7 @@ class GuardNotice(private val a: Activity, private val halt: () -> Unit) {
         card.addView(text(a.getString(R.string.guard_title), if (big) 26f else 20f, "#FFE066", true), below(12))
         val body = text(why, if (big) 21f else 16f, "#FFFFFF")
         card.addView(body, below(6))
-        card.addView(text(a.getString(R.string.guard_note), if (big) 16f else 14f, "#CCFFFFFF"), below(10))
+        card.addView(text(if (Guard.danger) "ئەپەکە ئێستا دادەخرێت" else a.getString(R.string.guard_note), if (big) 16f else 14f, "#CCFFFFFF"), below(10))
 
         // A small turning ring: the app goes on looking, and plays again by itself.
         val ring = ProgressBar(a)
