@@ -146,7 +146,11 @@ internal fun SettingsScreen.lookGallery() {
 
     // On a television the list's look and its colour are chosen in the receiver menu → ڕووکارەکان · Skins (RxExtras.kt);
     // a phone, with no such menu, chooses them here.
-    if (!PhoneLook.phone(a)) {
+    // A phone and a tablet have looks of their own, by their pictures (SettingsGlass.kt); the styles and the colours are
+    // for the usual look of a phone.
+    if (PhoneLook.phone(a)) glassLooks()
+    if (PhoneLook.phone(a) && (DeviceForm.of(a) == "tablet" || PhoneLook.style(a).isNotEmpty())) {
+    } else if (!PhoneLook.phone(a)) {
         note("شێوە و ڕەنگی لیستی کەناڵەکان لە مێنیووی سەرەکی ← ڕووکارەکان · Skins ـە.")
     } else {
     centre("ستایلێک هەڵبژێرە", 4f)
@@ -217,18 +221,8 @@ internal fun SettingsScreen.lookGallery() {
 
     }
 
-    // The language, and on a phone its own look (PhoneLook.kt), which makes the screen anew.
-    langChoice()
-    if (PhoneLook.phone(a)) {
-        val ph = PhoneLook.STYLES
-        val was = prefs.getString("phone_look", "") ?: ""
-        val name = when (Lang.code(a)) { "ar" -> "واجهة الهاتف"; "en" -> "Phone look"; else -> "ڕووکاری مۆبایل" }
-        add(option(name, ph.map { it.second }, ph.indexOfFirst { it.first == was }.coerceAtLeast(0)) {
-            prefs.edit().putString("phone_look", ph[it].first).apply()
-            dialog.dismiss()
-            a.recreate()
-        }, 8f)
-    }
+    // The language: on a phone and a tablet it has a page of its own (SettingsTouch.kt).
+    if (!touch || car) langChoice()
     lookRest()
 }
 
@@ -267,6 +261,7 @@ class Toggle(private val dp: Float) : Drawable() {
 // a short line under them. The tile the remote is on turns yellow; under the tiles, more on what it does.
 // OK turns it on or off.
 internal fun SettingsScreen.featureTiles(list: List<Features.One>, names: Map<String, Triple<String, String, String>>, says: Map<String, String>, done: (Features.One) -> Unit) {
+    if (touch) return glassFeatures(list, names, done)
     val per = if (big) 3 else 2
     val more = text("", 13f, "#D5DEF5")
     more.setPadding(px(12f), px(9f), px(12f), px(9f))
