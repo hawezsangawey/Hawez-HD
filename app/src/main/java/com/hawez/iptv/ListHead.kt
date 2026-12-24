@@ -70,6 +70,10 @@ class ListHead(private val a: MainActivity, private val turn: (Int) -> Unit) {
         a.recycler.layoutManager = Rows()
         a.recycler.setPadding(0, 0, px(8f), 0)
         a.recycler.addItemDecoration(SideLine())
+        // The list's size does not change with what is in it; rows gone by are kept ready for the way back.
+        a.recycler.setHasFixedSize(true)
+        a.recycler.setItemViewCacheSize(12)
+        a.recycler.recycledViewPool.setMaxRecycledViews(0, 24)
         (a.recycler.layoutParams as LinearLayout.LayoutParams).topMargin = px(7f)
         // The line under the list is kept for what Edit mode says (Editor.kt).
         a.tvInfo.visibility = View.GONE
@@ -104,6 +108,7 @@ class ListHead(private val a: MainActivity, private val turn: (Int) -> Unit) {
         head.addView(group, LinearLayout.LayoutParams(-2, -2))
         count.background = round(0x29FFFFFF, 9f)
         count.setPadding(px(8f), px(3f), px(8f), px(3f))
+        count.gravity = Gravity.CENTER
         head.addView(count, LinearLayout.LayoutParams(-2, -2).also { it.leftMargin = px(8f) })
         gap()
         head.addView(after, LinearLayout.LayoutParams(-2, -2).also { it.rightMargin = px(4f) })
@@ -190,13 +195,15 @@ class ListHead(private val a: MainActivity, private val turn: (Int) -> Unit) {
         before.text = if (n < 3) "" else g[(a.gi - 1 + n) % n]
         after.text = if (n < 2) "" else g[(a.gi + 1) % n]
         if (a.shown.isEmpty()) count.text = "0"
+        // As wide as its longest: then a step of the remote writes in it and nothing has to be laid out anew.
+        val most = count.paint.measureText("${a.shown.size} / ${a.shown.size}".replace(Regex("\\d"), "8")).toInt() + count.paddingLeft + count.paddingRight + px(2f)
+        if (count.layoutParams.width != most) count.layoutParams = count.layoutParams.also { it.width = most }
         fit()
     }
 
     // The remote is on the channel at "pos".
     fun at(pos: Int) {
         count.text = "${pos + 1} / ${a.shown.size}"
-        fit()
     }
 
     private fun fit() {
@@ -204,12 +211,14 @@ class ListHead(private val a: MainActivity, private val turn: (Int) -> Unit) {
             if (!waiting) { waiting = true; head.post { waiting = false; if (head.width > 0) fit() } }
             return
         }
-        fun w(t: TextView) = minOf(t.paint.measureText(t.text.toString()).toInt() + t.paddingLeft + t.paddingRight, if (t === count) Int.MAX_VALUE else t.maxWidth)
-        val m = maxOf(px(90f), head.width - w(before) - w(after) - w(count) - px(64f))
+        fun w(t: TextView) = minOf(t.paint.measureText(t.text.toString()).toInt() + t.paddingLeft + t.paddingRight, t.maxWidth)
+        val m = maxOf(px(90f), head.width - w(before) - w(after) - maxOf(0, count.layoutParams.width) - px(64f))
         if (group.maxWidth != m) group.maxWidth = m
     }
 
     fun meters(s: Int, q: Int) {
+        // Not while a channel fills the screen.
+        if (!card.isShown) return
         barS.progress = s
         barQ.progress = q
         tvS.text = "$s%"
