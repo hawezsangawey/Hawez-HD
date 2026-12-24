@@ -1,0 +1,2 @@
+Lcom/hawez/iptv/**;
+HSPLcom/hawez/iptv/**;->**(**)**
