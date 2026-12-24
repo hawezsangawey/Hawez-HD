@@ -41,10 +41,11 @@ object HomeApps {
     fun list(c: Context, hidden: Boolean = false): List<ResolveInfo> {
         val pm = c.packageManager
         fun of(cat: String) = try { pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(cat), 0) } catch (_: Exception) { emptyList() }
+        // Hawez Web has a sign of its own in AndroidManifest.xml, so that no TV takes its name for the app's.
         val seen = HashSet<String>()
         val off = HomeOrder.hidden(c)
         val order = HomeOrder.order(c)
-        return (of(Intent.CATEGORY_LEANBACK_LAUNCHER) + of(Intent.CATEGORY_LAUNCHER))
+        return (of("com.hawez.iptv.WEB") + of(Intent.CATEGORY_LEANBACK_LAUNCHER) + of(Intent.CATEGORY_LAUNCHER))
             .filter { (it.activityInfo.packageName != c.packageName || it.activityInfo.name.endsWith(".WebActivity")) && seen.add(it.activityInfo.packageName) }
             .filter { hidden || it.activityInfo.packageName !in off }
             .sortedWith(compareBy({ order.indexOf(it.activityInfo.packageName).let { i -> if (i < 0) Int.MAX_VALUE else i } },
