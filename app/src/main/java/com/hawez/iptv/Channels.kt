@@ -1,15 +1,16 @@
 package com.hawez.iptv
 
 import android.graphics.Color
+import android.graphics.Typeface
+import android.text.TextUtils
+import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
-import coil.load
 import java.io.File
-import java.util.Locale
 
 // Radio is its own playlist: a station is radio only when the list marks it radio="true".
 // The admin panel does that for everything in its radio list. Names and categories never decide.
@@ -109,6 +110,7 @@ class ChannelAdapter(
 ) : RecyclerView.Adapter<ChannelAdapter.VH>() {
     private var items = listOf<Channel>()
     private var playingUrl: String? = null
+    private var tall = 0
 
     // What is typed in the search field: drawn yellow in the names (SearchBar.kt).
     var hit = ""
@@ -129,6 +131,11 @@ class ChannelAdapter(
         val name: TextView = v.findViewById(R.id.name)
         val badge: TextView = v.findViewById(R.id.badge)
         val numCol: Int = num.currentTextColor
+        // On a screen that is touched no row has the focus: there every long name moves.
+        var list: ViewGroup? = null
+        var air = false
+        // A name longer than its row moves until all of it was read: under the remote, and of the channel on air.
+        fun move(has: Boolean) { name.isSelected = has || air || list?.isInTouchMode == true }
     }
 
     fun submit(l: List<Channel>) { items = l; notifyDataSetChanged() }
@@ -150,45 +157,78 @@ class ChannelAdapter(
     }
 
     override fun onCreateViewHolder(p: ViewGroup, v: Int) =
-        VH(LayoutInflater.from(p.context).inflate(R.layout.item_channel, p, false))
+        VH(LayoutInflater.from(p.context).inflate(R.layout.item_channel, p, false)).also { dress(it, p) }
+
+    // The row of sample 5A: as high as lets eight be seen, the number short, the logo on its tile.
+    private fun dress(h: VH, p: ViewGroup) {
+        val d = p.resources.displayMetrics.density
+        h.list = p
+        // The highest the list has been: the keyboard over it does not make the rows low.
+        tall = maxOf(tall, p.measuredHeight)
+        val high = (if (tall > 0) tall / 8f - 3 * d else 38 * d).coerceIn(35 * d, 46 * d).toInt()
+        h.itemView.layoutParams = (h.itemView.layoutParams as ViewGroup.MarginLayoutParams).also { it.height = high; it.setMargins(0, 0, 0, (3 * d).toInt()) }
+        h.itemView.setPadding((8 * d).toInt(), 0, (11 * d).toInt(), 0)
+        h.num.layoutParams = h.num.layoutParams.also { it.width = (44 * d).toInt() }
+        h.num.gravity = Gravity.CENTER
+        h.num.typeface = Typeface.DEFAULT_BOLD
+        h.num.textSize = 16f
+        h.logo.layoutParams = (h.logo.layoutParams as ViewGroup.MarginLayoutParams).also { it.width = (52 * d).toInt(); it.height = high - (9 * d).toInt(); it.marginStart = (4 * d).toInt(); it.marginEnd = (12 * d).toInt() }
+        val g = (3 * d).toInt()
+        h.logo.setPadding(g, g, g, g)
+        h.name.textSize = 17f
+        h.name.isSingleLine = true
+        h.name.ellipsize = TextUtils.TruncateAt.MARQUEE
+        h.name.marqueeRepeatLimit = -1
+        h.name.isHorizontalFadingEdgeEnabled = true
+        h.badge.background = null
+        h.badge.setPadding((8 * d).toInt(), 0, 0, 0)
+        h.badge.textSize = 12.5f
+    }
 
     override fun getItemCount() = items.size
 
     override fun onBindViewHolder(h: VH, pos: Int) {
         val c = items[pos]
         // The row in the colours of the look chosen in Settings (Looks.kt).
-        h.itemView.background = Looks.row(h.itemView.context)
+        h.air = c.url == playingUrl
+        h.itemView.background = RowSkin(Looks.now(h.itemView.context), h.itemView.resources.displayMetrics.density, h.air)
         val isSelected = c.url in selected
-        h.num.text = if (isSelected) "✓" else String.format(Locale.US, "%04d", pos + 1)
+        h.num.text = if (isSelected) "✓" else (pos + 1).toString()
         h.name.text = payName(c, marked(c.name, hit))
         h.name.setTextColor(
             when {
                 isSelected -> Color.parseColor("#7CFFB2")
-                c.url == playingUrl -> Looks.now(h.itemView.context).accent
+                h.air -> SOFT_GOLD
                 else -> Color.WHITE
             }
         )
-        if (c.logo.isEmpty()) h.logo.setImageDrawable(null) else h.logo.load(c.logo)
+        LogoTile.put(h.logo, c.logo, 8f)
+        // The star in yellow, but not on the yellow row of the blue look.
         val mark = (if (c.url in locked) "🔒 " else "") + (if (c.url in favs) "★ " else "")
         h.itemView.alpha = if (c.url in hidden) 0.4f else 1f
         val b = android.text.SpannableStringBuilder(mark)
+        if (c.url in favs && !Looks.lightOn(Looks.now(h.itemView.context))) b.setSpan(android.text.style.ForegroundColorSpan(0xFFFFE066.toInt()), 0, b.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         fresh[c.url]?.let { a ->
             b.append("NEW", Pill(h.itemView.resources.displayMetrics.density), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE).append(" ")
             if (ages) b.append(Fresh.ageText(a)).append(" ")
         }
-        h.badge.text = b.append(if (saysHd(c.name)) "\$HD" else "\$")
+        Quality.of(h.itemView.context, c)?.let { (w, col) -> b.append(w, Tag(h.itemView.resources.displayMetrics.density, if (h.air) SOFT_GOLD else col), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
+        h.badge.text = b
+        h.badge.visibility = if (b.isEmpty()) View.GONE else View.VISIBLE
         // In a look whose row under the remote is light (blue), its number and name turn dark there.
         val sk = Looks.now(h.itemView.context)
         val nameCol = h.name.currentTextColor
-        val numCol = h.numCol
+        val numCol = if (h.air) SOFT_GOLD else h.numCol
         val light = Looks.lightOn(sk)
         fun ink(has: Boolean) {
             h.name.setTextColor(if (has && light) sk.ink else nameCol)
             h.num.setTextColor(if (has && light) sk.ink else numCol)
         }
         ink(h.itemView.isFocused)
+        h.move(h.itemView.isFocused)
         h.itemView.setOnFocusChangeListener { _, has ->
             ink(has)
+            h.move(has)
             if (has) {
                 val p = h.bindingAdapterPosition
                 if (p != RecyclerView.NO_POSITION) onFocus(p)
