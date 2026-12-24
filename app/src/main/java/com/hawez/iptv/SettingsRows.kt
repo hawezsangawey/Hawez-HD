@@ -50,7 +50,8 @@ internal fun SettingsScreen.player() {
     // A phone on its side (PhoneFull.kt).
     if (DeviceForm.of(a) == "phone") yesNo(say("ڤیدیۆ پڕ بە شاشە لە Full Screen", "الفيديو يملأ الشاشة في وضع ملء الشاشة", "Picture fills the whole screen when full"), "ph_fill", true)
     yesNo("کردنەوەی دوایین کەناڵ لە کاتی کردنەوەی ئەپ", "resume", true)
-    yesNo("ژێرنووس (Subtitles) خۆی دەربکەوێت", "subs_auto", false)
+    // Whether they show by themselves, and their look (SubsPage.kt).
+    add(button(say("ژێرنووس: شێوە، ڕەنگ و قەبارە", "الترجمة: الشكل واللون والحجم", "Subtitles: look, colour and size")) { SubsPage(a).show() }, 6f)
     choice("دەنگی بنەڕەت (بۆ کەناڵی چەند دەنگ)", "lang", listOf("", "ku", "ar", "en"), listOf("خۆکار", "کوردی", "عەرەبی", "ئینگلیزی"), "")
     if (!car) note("گۆڕینی Buffer دوای داخستن و کردنەوەی ئەپەکە کار دەکات.")
 }
@@ -63,8 +64,8 @@ internal fun SettingsScreen.lookRest() {
     // ڕووکارەکان · Skins (RxExtras.kt); a phone, with no such menu, keeps them here.
     if (PhoneLook.phone(a)) {
         choice("شێوەی Resolution لەسەر کارتی کەناڵ", "res_style", listOf("p", "name"), listOf("1080p", "FHD 1080p"), "p")
-        choice("شێوەی دەنگ (Volume)", "vol_style", listOf("capsule", "bar", "v3", "v4", "v5", "v6"),
-                listOf("کەپسوول", "شریت", "V3 ڕیسیڤەری کلاسیک", "V4 ئەڵقە", "V5 ستوونی لای ڕاست", "V6 مینی لە سەرەوە"), "capsule")
+        choice("شێوەی دەنگ (Volume)", "vol_style", listOf("pill", "capsule", "bar", "v3", "v4", "v5", "v6"),
+                listOf("سەرەکی", "کەپسوول", "شریت", "V3 ڕیسیڤەری کلاسیک", "V4 ئەڵقە", "V5 ستوونی لای ڕاست", "V6 مینی لە سەرەوە"), "pill")
         choice("پەڕەی نوێکردنەوەی ئەپ", "upd_look", listOf("steps", "card"), listOf("هەنگاوەکان", "کارتی شووشەیی"), "steps")
     }
     choice("ماوەی دەرکەوتنی کارتی کەناڵ", "info_s", listOf("3", "5", "8"), listOf("٣ چرکە", "٥ چرکە", "٨ چرکە"), "5")
