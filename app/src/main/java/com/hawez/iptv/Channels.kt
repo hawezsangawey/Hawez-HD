@@ -191,7 +191,10 @@ class ChannelAdapter(
         val c = items[pos]
         // The row in the colours of the look chosen in Settings (Looks.kt).
         h.air = c.url == playingUrl
-        h.itemView.background = RowSkin(Looks.now(h.itemView.context), h.itemView.resources.displayMetrics.density, h.air)
+        val sk = Looks.now(h.itemView.context)
+        val dp = h.itemView.resources.displayMetrics.density
+        val light = Looks.lightOn(sk)
+        h.itemView.background = RowSkin(sk, dp, h.air)
         val isSelected = c.url in selected
         h.num.text = if (isSelected) "✓" else (pos + 1).toString()
         h.name.text = payName(c, marked(c.name, hit))
@@ -207,19 +210,17 @@ class ChannelAdapter(
         val mark = (if (c.url in locked) "🔒 " else "") + (if (c.url in favs) "★ " else "")
         h.itemView.alpha = if (c.url in hidden) 0.4f else 1f
         val b = android.text.SpannableStringBuilder(mark)
-        if (c.url in favs && !Looks.lightOn(Looks.now(h.itemView.context))) b.setSpan(android.text.style.ForegroundColorSpan(0xFFFFE066.toInt()), 0, b.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        if (c.url in favs && !light) b.setSpan(android.text.style.ForegroundColorSpan(0xFFFFE066.toInt()), 0, b.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         fresh[c.url]?.let { a ->
-            b.append("NEW", Pill(h.itemView.resources.displayMetrics.density), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE).append(" ")
+            b.append("NEW", Pill(dp), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE).append(" ")
             if (ages) b.append(Fresh.ageText(a)).append(" ")
         }
-        Quality.of(h.itemView.context, c)?.let { (w, col) -> b.append(w, Tag(h.itemView.resources.displayMetrics.density, if (h.air) SOFT_GOLD else col), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
+        Quality.of(h.itemView.context, c)?.let { (w, col) -> b.append(w, Tag(dp, if (h.air) SOFT_GOLD else col), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
         h.badge.text = b
         h.badge.visibility = if (b.isEmpty()) View.GONE else View.VISIBLE
         // In a look whose row under the remote is light (blue), its number and name turn dark there.
-        val sk = Looks.now(h.itemView.context)
         val nameCol = h.name.currentTextColor
         val numCol = if (h.air) SOFT_GOLD else h.numCol
-        val light = Looks.lightOn(sk)
         fun ink(has: Boolean) {
             h.name.setTextColor(if (has && light) sk.ink else nameCol)
             h.num.setTextColor(if (has && light) sk.ink else numCol)
