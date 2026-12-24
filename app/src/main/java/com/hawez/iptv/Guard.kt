@@ -50,6 +50,7 @@ class GuardWatch {
 // a VPN (the capture apps, HttpCanary and PCAPdroid among them, work as one on the device itself), a proxy
 // set for the network (how a capture program on a computer gets the traffic), and the capture apps themselves
 // when they are only installed. While one of these is there, the list is not asked for and nothing is played.
+// A VPN or a capture app also freezes the app for a time, longer each time (Ice.kt); a proxy only as long as it is there.
 // (Capture on the router, or on a rooted device without a VPN, cannot be seen from here.)
 object Guard {
     // The capture apps looked for. AndroidManifest.xml names the same ones under <queries>: without that,
@@ -70,10 +71,18 @@ object Guard {
     // What stands in the way now, in words for the viewer; null when nothing does. A device that cannot be
     // asked counts as clear: nobody is kept out by a mistake of the device.
     @Synchronized
-    fun found(ctx: Context): String? = when {
-        vpn(ctx) -> ctx.getString(R.string.guard_vpn)
-        proxy(ctx) -> ctx.getString(R.string.guard_proxy)
-        else -> tool(ctx)?.let { ctx.getString(R.string.guard_tool, it) }
+    fun found(ctx: Context): String? {
+        val vpn = vpn(ctx)
+        val app = if (vpn) null else tool(ctx)
+        if (vpn) Ice.seen(ctx, "vpn") else if (app != null) Ice.seen(ctx, "tool") else Ice.gone(ctx)
+        val why = when {
+            vpn -> ctx.getString(R.string.guard_vpn)
+            app != null -> ctx.getString(R.string.guard_tool, app)
+            proxy(ctx) -> ctx.getString(R.string.guard_proxy)
+            else -> null
+        }
+        val ice = Ice.words(ctx) ?: return why
+        return if (why == null) ice else why + "\n\n" + ice
     }
 
     @Suppress("DEPRECATION")
