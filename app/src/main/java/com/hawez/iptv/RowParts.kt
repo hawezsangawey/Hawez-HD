@@ -1,7 +1,6 @@
 package com.hawez.iptv
 
 import android.content.Context
-import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ColorFilter
@@ -10,9 +9,7 @@ import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.RectF
 import android.graphics.Shader
-import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
-import android.graphics.drawable.GradientDrawable
 import android.text.style.ReplacementSpan
 import android.widget.ImageView
 import coil.load
@@ -72,44 +69,12 @@ class RowSkin(private val look: Skin, private val dp: Float, private val air: Bo
     override fun getOpacity() = PixelFormat.TRANSLUCENT
 }
 
-// A channel's logo on a white tile; on a dark one when the logo itself is white (looked at once, when it comes).
+// A channel's logo as it is, with nothing behind it: in its row of the list and in the channel card (InfoKeys.kt).
 object LogoTile {
-    private val pale = HashMap<String, Boolean>()
-
-    private fun back(v: ImageView, r: Float, url: String) {
-        val d = v.resources.displayMetrics.density
-        v.background = when {
-            url.isEmpty() -> GradientDrawable().also { it.setColor(0x1FFFFFFF) }
-            pale[url] == true -> GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xFF22356F.toInt(), 0xFF0E1B45.toInt()))
-            else -> GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.WHITE, 0xFFE3E9F8.toInt()))
-        }.also { it.cornerRadius = r * d }
-    }
-
+    @Suppress("UNUSED_PARAMETER")
     fun put(v: ImageView, url: String, r: Float) {
-        v.tag = url
-        back(v, r, url)
-        if (url.isEmpty()) { v.setImageDrawable(null); return }
-        if (url in pale) { v.load(url) { allowHardware(false) }; return }
-        v.load(url) {
-            allowHardware(false)
-            listener(onSuccess = { _, found ->
-                if (v.tag == url) {
-                    pale[url] = try { white(found.drawable) } catch (_: Exception) { false }
-                    if (pale[url] == true) back(v, r, url)
-                }
-            })
-        }
-    }
-
-    // Mostly white or nearly so, with the rest of it clear.
-    private fun white(d: Drawable?): Boolean {
-        val b = (d as? BitmapDrawable)?.bitmap ?: return false
-        val s = Bitmap.createScaledBitmap(b, 24, 24, true)
-        val px = IntArray(24 * 24)
-        s.getPixels(px, 0, 24, 0, 0, 24, 24)
-        val seen = px.filter { Color.alpha(it) > 110 }
-        if (seen.isEmpty() || seen.size > px.size * .93f) return false
-        return seen.count { Color.red(it) > 200 && Color.green(it) > 200 && Color.blue(it) > 200 } > seen.size * .5f
+        v.background = null
+        if (url.isEmpty()) v.setImageDrawable(null) else v.load(url)
     }
 }
 
