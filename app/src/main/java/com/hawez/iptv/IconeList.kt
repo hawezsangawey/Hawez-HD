@@ -102,8 +102,8 @@ internal class LogoBox(a: Activity) : FrameLayout(a) {
 // a dark column down the left over the picture, nine channels to the column, each with its number, a blue line, its
 // logo, its name and the programme on now; the chosen one stands out of the column as the block of the iCone bar
 // (Icone.kt), which stands at the bottom to its right. The channels move past it: Up and Down one at a time, CH+ and
-// CH- a column; Left and Right change the category; OK plays the channel, and OK again on the one playing, or Back,
-// closes the list. Red: the categories (IconeGroups.kt); green: a favourite or not; yellow and blue as on the screen.
+// CH- a column; Left and Right change the category; OK plays the channel, and OK again on the one playing
+// closes the list and leaves the bar for a while; Back closes both. Red: the categories (IconeGroups.kt); green: a favourite or not; yellow and blue as on the screen.
 class IconeList(
     private val a: AppCompatActivity,
     private val list: () -> List<Channel>,
@@ -291,7 +291,8 @@ class IconeList(
 
     private fun enter() {
         val c = list().getOrNull(sel) ?: return
-        if (isPlaying(c)) { close(); return }
+        // On the channel already playing: the list goes, and the bar stays for a while as when zapping.
+        if (isPlaying(c)) { val m = a as? MainActivity; if (m != null) m.setFullscreen(true) else close(); return }
         play(c)
         hideZap()
         render()
