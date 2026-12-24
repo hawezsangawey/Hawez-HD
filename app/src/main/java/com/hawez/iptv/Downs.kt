@@ -36,7 +36,7 @@ object Downs {
 
     // The internet itself is there (Android has checked it), so a channel that fails is down by itself.
     @Suppress("DEPRECATION")
-    private fun online(c: Context): Boolean = try {
+    internal fun online(c: Context): Boolean = try {
         val m = c.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         if (Build.VERSION.SDK_INT >= 23) m.getNetworkCapabilities(m.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
         else m.activeNetworkInfo?.isConnected == true
@@ -71,6 +71,8 @@ object Downs {
 
     // Now and then (MainActivity.onMeters): do those that are down answer again? At most six at a time, away from the screen.
     fun look(c: Context, list: List<Channel>) {
+        // How sharp each channel is, looked at every two days (QualityScan.kt).
+        (c as? MainActivity)?.let { QualityScan.look(it, list) }
         val now = SystemClock.elapsedRealtime()
         if (now - looked < LOOK_MS) return
         looked = now
