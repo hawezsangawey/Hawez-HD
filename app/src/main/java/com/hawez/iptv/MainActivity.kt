@@ -60,6 +60,7 @@ class MainActivity : PlayerScreen() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        Quick.list(this)
         setContentView(R.layout.activity_main)
         bindPlayerViews()
         if (savedInstanceState == null) { Setup.show(this); Splash.show(this); Profiles.ask(this) }
@@ -108,10 +109,7 @@ class MainActivity : PlayerScreen() {
         fullscreen = !phone.start() && hasSource()
         panel.visibility = if (fullscreen) View.GONE else View.VISIBLE
 
-        if (cacheFile.exists()) {
-            try { setData(M3u.parse(cacheFile.readText(), getString(R.string.other_group))) } catch (_: Exception) {}
-        }
-        if (hasSource()) { load(); DeviceForm.ask(this) } else Setup.after(this) { DeviceForm.ask(this); join() }
+        if (hasSource()) { load(true); DeviceForm.ask(this) } else Setup.after(this) { DeviceForm.ask(this); join() }
         Still.start(this)
     }
 
@@ -299,7 +297,8 @@ class MainActivity : PlayerScreen() {
         }
         rebuild()
         if (ch.isEmpty() && fullscreen) setFullscreen(false)
-        Epg.load(M3u.epgUrl, ch)
+        // The guide is read when the picture is there.
+        window.decorView.postDelayed({ Epg.load(M3u.epgUrl, ch) }, 5000)
     }
 
     fun rebuild() {
@@ -405,6 +404,7 @@ class MainActivity : PlayerScreen() {
     private fun placeOf(c: Channel): Int = placeIn(shown, c).let { if (it < 0) 0 else it }
 
     fun playChannel(c: Channel) {
+        Quick.drop()
         if (!Lock.pass(this, c) { playChannel(c) }) return
         if (playing != null && playing?.url != c.url) prev = playing
         playing = c
@@ -448,16 +448,18 @@ class MainActivity : PlayerScreen() {
     fun step(d: Int) {
         if (shown.isEmpty()) return
         val n = shown.size
-        val cur = placeIn(shown, playing)
-        val next = if (cur < 0) 0 else (cur + d + n) % n
-        playChannel(shown[next])
+        val cur = placeIn(shown, Quick.from(playing))
+        Quick.go(this, shown[if (cur < 0) 0 else (cur + d + n) % n])
     }
+
+    // The card of a channel passed by (Quick.kt).
+    fun peek(c: Channel) = showInfo(c, placeOf(c))
 
     fun updateFooter(pos: Int) {
         if (pos !in shown.indices) return
         val c = shown[pos]
         if (!editMode) preview.focus(c, playing)
         head.at(pos)
-        tvInfo.text = if (editMode) ed.info() else ""
+        if (editMode) tvInfo.text = ed.info() else if (tvInfo.text.isNotEmpty()) tvInfo.text = ""
     }
 }
