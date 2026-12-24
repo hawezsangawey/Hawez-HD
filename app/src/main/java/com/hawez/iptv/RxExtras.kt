@@ -210,8 +210,8 @@ object RxExtras {
                 left.addView(r, LinearLayout.LayoutParams(-1, px(44f)).also { it.topMargin = px(5f) })
             }
         }
-        looks("شێوەی دەنگ (Volume)", "vol_style", listOf("capsule", "bar", "v3", "v4", "v5", "v6"),
-            listOf("کەپسوول", "شریت", "V3 ڕیسیڤەری کلاسیک", "V4 ئەڵقە", "V5 ستوونی لای ڕاست", "V6 مینی لە سەرەوە"), "capsule")
+        looks("شێوەی دەنگ (Volume)", "vol_style", listOf("pill", "capsule", "bar", "v3", "v4", "v5", "v6"),
+            listOf("سەرەکی", "کەپسوول", "شریت", "V3 ڕیسیڤەری کلاسیک", "V4 ئەڵقە", "V5 ستوونی لای ڕاست", "V6 مینی لە سەرەوە"), "pill")
         looks("شێوەی Resolution لەسەر کارتی کەناڵ", "res_style", listOf("p", "name"), listOf("1080p", "FHD 1080p"), "p")
         looks("پەڕەی نوێکردنەوەی ئەپ", "upd_look", listOf("steps", "card"), listOf("هەنگاوەکان", "کارتی شووشەیی"), "steps")
         open(w)
