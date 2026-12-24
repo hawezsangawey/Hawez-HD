@@ -84,4 +84,7 @@ dependencies {
         implementation("androidx.media3:media3-decoder:1.3.1")
     }
     implementation("io.coil-kt:coil:2.6.0")
+    // Gives Android the list of the app's own code (src/main/baseline-prof.txt), to be made ready beforehand: the app then
+    // opens and answers sooner, a day or so after it was installed.
+    implementation("androidx.profileinstaller:profileinstaller:1.3.1")
 }
