@@ -13,6 +13,7 @@ import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.net.Uri
 import android.os.Build
+import android.os.Looper
 import android.os.SystemClock
 import android.util.TypedValue
 import android.view.Gravity
@@ -69,8 +70,13 @@ object Guard {
 
     // While no capture app is installed, the device is asked about them again only this often.
     private const val TOOLS_MS = 15_000L
-    private var tool: String? = null
-    private var toolAt = 0L
+    @Volatile private var tool: String? = null
+    @Volatile private var toolAt = 0L
+    // What was last seen, and when: the device is asked beside the screen, not by it (some boxes answer slowly).
+    @Volatile private var vpnOn = false
+    @Volatile private var proxyOn = false
+    @Volatile private var at = 0L
+    @Volatile private var busy = false
     // Whether what was last found closes the app (Shut.kt): a VPN, one of these apps, or the time it is frozen for them.
     @Volatile
     var danger = false
@@ -78,15 +84,40 @@ object Guard {
 
     // What stands in the way now, in words for the viewer; null when nothing does. A device that cannot be
     // asked counts as clear: nobody is kept out by a mistake of the device.
-    @Synchronized
+    // On the screen's own thread it tells what was seen in the last second; elsewhere (before the list is asked for) it looks.
     fun found(ctx: Context): String? {
-        val vpn = vpn(ctx)
-        val app = if (vpn) null else tool(ctx)
+        val now = SystemClock.elapsedRealtime()
+        if (Looper.myLooper() != Looper.getMainLooper()) look(ctx.applicationContext)
+        else {
+            if (at == 0L) { vpnOn = vpn(ctx); at = now }
+            if ((now - at > 900 || toolAt == 0L) && !busy) {
+                busy = true
+                val app = ctx.applicationContext
+                Thread { try { look(app) } finally { busy = false } }.start()
+            }
+        }
+        return say(ctx)
+    }
+
+    // A VPN has just come up: the next question looks at once.
+    fun again() { at = 0L }
+
+    private fun look(ctx: Context) {
+        vpnOn = vpn(ctx)
+        proxyOn = proxy(ctx)
+        tools(ctx)
+        at = SystemClock.elapsedRealtime()
+    }
+
+    @Synchronized
+    private fun say(ctx: Context): String? {
+        val vpn = vpnOn
+        val app = if (vpn) null else tool
         if (vpn) Ice.seen(ctx, "vpn") else if (app != null) Ice.seen(ctx, "tool") else Ice.gone(ctx)
         val why = when {
             vpn -> ctx.getString(R.string.guard_vpn)
             app != null -> ctx.getString(R.string.guard_tool, app)
-            proxy(ctx) -> ctx.getString(R.string.guard_proxy)
+            proxyOn -> ctx.getString(R.string.guard_proxy)
             else -> null
         }
         val ice = Ice.words(ctx)
@@ -113,15 +144,14 @@ object Guard {
     }
 
     // The name of a capture app that is installed, or null.
-    private fun tool(ctx: Context): String? {
+    private fun tools(ctx: Context) {
         val now = SystemClock.elapsedRealtime()
-        if (tool == null && toolAt != 0L && now - toolAt < TOOLS_MS) return null
-        toolAt = now
+        if (toolAt != 0L && now - toolAt < (if (tool == null) TOOLS_MS else 2000L)) return
         val pm = ctx.packageManager
         tool = TOOLS.firstNotNullOfOrNull { name ->
             try { pm.getApplicationLabel(pm.getApplicationInfo(name, 0)).toString() } catch (_: Exception) { null }
         }
-        return tool
+        toolAt = now
     }
 }
 
@@ -144,7 +174,7 @@ class GuardNotice(private val a: Activity, private val halt: () -> Unit) {
     // A VPN that comes up is seen at once, without waiting for the screen's next look.
     private val net = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
-            a.runOnUiThread { if (listening) stops() }
+            a.runOnUiThread { if (listening) { Guard.again(); stops() } }
         }
     }
 
