@@ -131,7 +131,7 @@ class ReceiverMenu(
             Triple("📈", "سیگناڵ", "Signal Info") to { Plugins.signal(a) },
             Triple("☁", "کەشوهەوا", "Weather") to { Plugins.weather(a) },
             Triple("🎨", "ڕووکارەکان", "Skins") to { RxExtras.skins(a) },
-            Triple("⌨", "دوگمە خێراکان", "Hotkeys") to { RxExtras.keys(a) })
+            Triple("⌨", "دوگمە خێراکان", "Hotkeys") to { Hotkeys.show(a) })
         val cols = if (a.resources.displayMetrics.widthPixels / dp >= 600) 6 else 2
         var first: View? = null
         for (k in tiles.indices step cols) {
@@ -174,9 +174,13 @@ class ReceiverMenu(
         under.addView(l, LinearLayout.LayoutParams(0, -1, 1.6f))
         under.addView(r, LinearLayout.LayoutParams(0, -1, 1f).also { it.marginStart = px(14f) })
         body.addView(under, LinearLayout.LayoutParams(-1, px(52f)).also { it.topMargin = px(14f) })
+        top = d
         show(d)
         first?.requestFocus()
     }
+
+    // The menu itself, closed too by a tool that needs the picture to be seen.
+    private var top: Dialog? = null
 
     // «زانیاری سیستەم» (STB info): the device, the app, the code, memory, the network.
     private fun info() {
@@ -237,9 +241,11 @@ class ReceiverMenu(
                 d.dismiss()
             },
             Triple("🩺", "تاقیکردنەوەی کەناڵەکان", "کەناڵەکانی ئەم پۆلە یەک بە یەک تاقی دەکاتەوە") to { d.dismiss(); ChannelTest.show(a) },
-            Triple("🖥", "شوێنی کارتی کەناڵ", "OSD Position: سەرەوە/خوارەوە، بەرزی و ڕوونی") to { d.dismiss(); Osd.show(a) },
+            Triple("🖥", "شوێنی کارتی کەناڵ", "OSD Position: سەرەوە/خوارەوە، بەرزی و ڕوونی") to { d.dismiss(); top?.dismiss(); Osd.show(a) },
+            Triple("🎨", "ڕێکخستنی وێنە", "ڕووناکی، کۆنتراست و ڕەنگی ئەم کەناڵە") to { d.dismiss(); top?.dismiss(); Picture.show(a) },
+            Triple("📝", "چی نوێیە", "تازەکانی ئەم وەشانەی ئەپ") to { WhatsNew.show(a) },
             Triple("🌙", "Standby", "کاتژمێری گەورە؛ هەر دوگمەیەک دەیگەڕێنێتەوە") to { d.dismiss(); a.hold(true); Standby.show(a) { a.hold(false) }; Unit },
-            Triple("📥", "نوێکردنەوەی لیستی کەناڵەکان", "لیستەکە دووبارە دادەبەزێت") to { d.dismiss(); refresh(); a.say("لیستەکە نوێ دەکرێتەوە…") },
+            Triple("🔍", "گەڕانی کەناڵ", "لیستی کەناڵەکان نوێ دەکرێتەوە") to { d.dismiss(); top?.dismiss(); ChannelSearch.show(a) { refresh() } },
             Triple("↺", "ڕیزبەندی بنەڕەت", "ڕیزبەندی کەناڵەکان دەگەڕێتەوە بۆ یەکەمجار") to { d.dismiss(); resetOrder() })
         var first: View? = null
         for ((t, go) in items) {
@@ -259,7 +265,7 @@ class ReceiverMenu(
             r.addView(text("◀", 16f))
             pick(r, listOf(name, sub), 12f, go)
             if (first == null) first = r
-            body.addView(r, LinearLayout.LayoutParams(-1, px(46f)).also { it.topMargin = px(4f) })
+            body.addView(r, LinearLayout.LayoutParams(-1, px(40f)).also { it.topMargin = px(3f) })
         }
         show(d)
         first?.requestFocus()
