@@ -219,6 +219,7 @@ class VodPlayActivity : AppCompatActivity() {
         begun = false
         val v = PlayerView(this)
         v.player = p
+        Subs.put(v)
         v.useController = false
         v.setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
         v.setOnClickListener { if (was) toggle() }
