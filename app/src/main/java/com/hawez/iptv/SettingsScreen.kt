@@ -25,7 +25,7 @@ import java.text.SimpleDateFormat
 import java.util.Locale
 
 // Settings in the receiver's blue (sample N1): the sections in a window on the right (a strip on top on a
-// phone), the one open in a window on the left. Every choice is a row: ◀ ▶ or OK change it; BACK goes back to
+// small screen), the one open in a window on the left. Every choice is a row: ◀ ▶ or OK change it; BACK goes back to
 // the sections. The rows of the player and the rest of the look page: SettingsRows.kt. Pages: SettingsPages.kt, SettingsAccount.kt, SettingsLook.kt, Features.kt.
 // "onLook" is told each time something changes that the screen behind shows (the card, the picture).
 class SettingsScreen(
@@ -41,12 +41,19 @@ class SettingsScreen(
     internal val wrap = ViewGroup.LayoutParams.WRAP_CONTENT
     internal val fill = ViewGroup.LayoutParams.MATCH_PARENT
     internal val big = minOf(a.resources.displayMetrics.widthPixels, a.resources.displayMetrics.heightPixels) / dp >= 480
-    internal val dialog = Dialog(a)
-    private val page = LinearLayout(a)
+    // A phone, a tablet or a car: Settings for fingers, in glass (SettingsTouch.kt, SettingsGlass.kt).
+    internal val touch = DeviceForm.of(a) != "tv"
+    internal val car = DeviceForm.of(a) == "car"
+    internal val broad = a.resources.configuration.screenWidthDp >= 640
+    internal val grow = if (car) 1.15f else 1f
+    internal val dir = if (Lang.code(a) == "en") View.LAYOUT_DIRECTION_LTR else View.LAYOUT_DIRECTION_RTL
+    private var shell: TouchSettings? = null
+    internal val dialog = Dialog(a, if (touch) android.R.style.Theme_Material_NoActionBar else 0)
+    internal var page = LinearLayout(a)
     private val items = ArrayList<View>()
     private val pages = SettingsPages(this)
     private var at = -1
-    private lateinit var barTitle: TextView
+    internal lateinit var barTitle: TextView
     private lateinit var barEn: TextView
     // Draws the screen again in the look chosen (Looks.kt).
     internal var paint: () -> Unit = {}
@@ -64,11 +71,10 @@ class SettingsScreen(
         Part(5, "نوێکردنەوە", "UPDATE", "down"), Part(6, "پەیوەندی", "CONTACT", "menu"), Part(7, "دەربارە", "ABOUT", "gear"),
         Part(8, "کاتی بانگ", "PRAYER", "moon"))
     // On a television the receiver menu has its own tiles for plugins, parental, network and update: each opens here
-    // alone (ReceiverMenu.kt), and Settings lists the rest. A phone, with no such menu, lists every part.
+    // alone (ReceiverMenu.kt), and Settings lists the rest.
     private val menuOnly = setOf(10, 3, 4, 5)
     private val shown: List<Int> by lazy {
         when {
-            PhoneLook.phone(a) -> sections.indices.toList()
             sections.getOrNull(start)?.id in menuOnly -> listOf(start)
             else -> listOf(2, 1, 8, 0, 6, 7).map { id -> sections.indexOfFirst { it.id == id } }.filter { it >= 0 }
         }
@@ -79,7 +85,7 @@ class SettingsScreen(
     internal fun text(s: String, sp: Float, color: String = "#FFFFFF", bold: Boolean = false): TextView {
         val t = TextView(a)
         t.text = s
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, if (big) sp else sp - 2)
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, if (touch) (if (sp > 17f && !broad) sp - 2 else sp) * grow else if (big) sp else sp - 2)
         t.setTextColor(Color.parseColor(color))
         if (bold) t.typeface = Typeface.DEFAULT_BOLD
         Fonts.fit(t)
@@ -111,7 +117,7 @@ class SettingsScreen(
     internal fun card(): LinearLayout {
         val c = LinearLayout(a)
         c.orientation = LinearLayout.VERTICAL
-        c.background = shape("#0FFFFFFF", 12f, "#3378AAFF")
+        c.background = if (touch) glass() else shape("#0FFFFFFF", 12f, "#3378AAFF")
         c.setPadding(px(14f), px(12f), px(14f), px(12f))
         return c
     }
@@ -124,6 +130,7 @@ class SettingsScreen(
 
     // A button: yellow ("y"), plain ("p") or red ("r"); yellow with dark words while the remote is on it.
     internal fun button(label: String, kind: Char = 'p', onClick: () -> Unit): TextView {
+        if (touch) return glassButton(label, kind, onClick)
         val color = if (kind == 'y') "#0A1A44" else "#FFFFFF"
         val t = text(label, 16f, color, kind == 'y')
         t.gravity = Gravity.CENTER
@@ -139,6 +146,7 @@ class SettingsScreen(
     // A row with a name and its choices: «◀ the one chosen ▶» in yellow; ◀ ▶ or OK change it.
     // "pick" is told the place chosen.
     internal fun option(label: String, choices: List<String>, now: Int, pick: (Int) -> Unit): LinearLayout {
+        if (touch) return glassOption(label, choices, now, pick)
         val r = LinearLayout(a)
         r.gravity = Gravity.CENTER_VERTICAL
         r.layoutDirection = View.LAYOUT_DIRECTION_RTL
@@ -181,7 +189,7 @@ class SettingsScreen(
 
     // The name of what is open, on the blue bar of the window.
     internal fun title(s: String) { barTitle.text = s; Fonts.fit(barTitle) }
-    internal fun add(v: View, top: Float = 10f) = page.addView(v, lp(top = top))
+    internal fun add(v: View, top: Float = 10f) = if (touch) glassAdd(v, top) else page.addView(v, lp(top = top))
     internal fun note(s: String) = add(text(s, 13f, "#AAB6D3"))
 
     // Two parts side by side on a television, one under the other on a phone.
@@ -223,6 +231,7 @@ class SettingsScreen(
     }
 
     fun show() {
+        if (touch) { shell = TouchSettings(this).also { it.show(start) }; return }
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
         val root = LinearLayout(a)
         root.orientation = LinearLayout.VERTICAL
@@ -323,12 +332,18 @@ class SettingsScreen(
         at = i
         items.forEachIndexed { k, v -> v.isSelected = k == i }
         val p = sections[shown[i]]
-        barTitle.text = p.name
+        title(p.name)
         barEn.text = p.en
-        Fonts.fit(barTitle)
-        pages.stop()
-        page.removeAllViews()
-        when (p.id) {
+        clear()
+        draw(p.id)
+    }
+
+    internal fun clear() { pages.stop(); page.removeAllViews() }
+    internal fun idAt(i: Int): Int? = sections.getOrNull(i)?.id
+
+    // The page of a section.
+    internal fun draw(id: Int) {
+        when (id) {
             0 -> { title("ئەژمێر و بەشداری"); account() }
             1 -> { title("لێدەر و دەنگ"); player() }
             2 -> lookGallery()
@@ -343,6 +358,7 @@ class SettingsScreen(
     }
 
     internal fun again() {
+        shell?.let { it.again(); return }
         val i = at
         at = -1
         open(i)
