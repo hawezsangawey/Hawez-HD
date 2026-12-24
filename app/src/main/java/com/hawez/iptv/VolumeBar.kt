@@ -28,11 +28,13 @@ import android.widget.TextView
 fun volumePercent(now: Int, max: Int): Int = if (max <= 0) 0 else (now * 100 / max).coerceIn(0, 100)
 
 // The sound of the device, changed with Left and Right of the remote while a channel fills the screen.
-// Six looks, chosen in the receiver menu → ڕووکارەکان · Skins (pref vol_style, RxExtras.kt):
-// «کەپسوول» (sample V2f, the first): a glass capsule on the left filling with yellow from below, the number in it;
+// Seven looks, chosen in the receiver menu → ڕووکارەکان · Skins (pref vol_style, RxExtras.kt):
+// «سەرەکی» (Volume 3 of 24 Dec, the first): a capsule at the bottom, in the colours of the look (VolumePill.kt);
+// «کەپسوول» (sample V2f): a glass capsule on the left filling with yellow from below, the number in it;
 // «شریت» (sample N3): a receiver bar at the bottom, a yellow speaker, rising pieces and a big number;
 // V3 «ڕیسیڤەری کلاسیک», V4 «ئەڵقە», V5 «ستوونی لای ڕاست» and V6 «مینی لە سەرەوە» (samples of 20 Dec, VolLook).
 // A device whose sound cannot be changed here always gets the bar, with a word to use the TV's own remote.
+// While the channel's card is on the screen the first one is used, over the card, whichever was chosen.
 // It goes away by itself two seconds after the last press. Its drawings are in VolumeLooks.kt.
 class VolumeBar(private val a: Activity) {
     private val dp = a.resources.displayMetrics.density
@@ -49,6 +51,9 @@ class VolumeBar(private val a: Activity) {
     private var cur: View = bar
     // The looks of 20 Dec, each a view drawn whole by VolLook.
     private val more = LinkedHashMap<String, View>()
+    // Over the channel's card, or at the bottom; its colours are those of the look chosen, so it is drawn anew each time it comes.
+    private val pill = View(a)
+    private val screen = a.findViewById<FrameLayout>(android.R.id.content)
     private val hide = Runnable { val v = cur; v.animate().alpha(0f).setDuration(250).withEndAction { v.visibility = View.GONE }.start() }
 
     private fun px(v: Float) = (v * dp).toInt()
@@ -104,6 +109,12 @@ class VolumeBar(private val a: Activity) {
 
         val k = if (big) 1f else 0.7f
         val ku = Skins.kurdish(a)
+        // The card comes while the level is shown (a new channel): the level goes over it, or away.
+        a.findViewById<View>(R.id.infoBar)?.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            if (cur.visibility == View.VISIBLE) screen.post { if (cur === pill) VolumePill.place(a, screen, pill) else if (VolumePill.place(a, screen, pill)) hideNow() }
+        }
+        pill.visibility = View.GONE
+        root.addView(pill, FrameLayout.LayoutParams(minOf(px(VolumePill.W * k), (a.resources.displayMetrics.widthPixels * .92f).toInt()), px(VolumePill.H * k)))
         for ((id, lp) in listOf(
             "v3" to FrameLayout.LayoutParams(minOf(px(600f * k), (a.resources.displayMetrics.widthPixels * .92f).toInt()), px(74f * k),
                 Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).also { it.bottomMargin = px(40f * k) },
@@ -137,10 +148,18 @@ class VolumeBar(private val a: Activity) {
     }
 
     private fun show(p: Int, fixed: Boolean) {
-        val style = a.getSharedPreferences("kurdtv", Context.MODE_PRIVATE).getString("vol_style", "capsule") ?: "capsule"
-        val drawn = if (fixed) null else more[style]
-        val useBar = fixed || style == "bar"
-        if (drawn != null) (drawn.background as VolLook).part = p
+        val style = a.getSharedPreferences("kurdtv", Context.MODE_PRIVATE).getString("vol_style", "pill") ?: "pill"
+        // Once it is over the card it stays there until it goes, also when the card goes first.
+        val over = VolumePill.place(a, screen, pill)
+        val up = pill.visibility == View.VISIBLE && cur === pill
+        if (!over && !up) VolumePill.rest(pill, px(if (big) 40f else 24f))
+        val beside = over || up || style == "pill"
+        val drawn = if (beside) pill else if (fixed) null else more[style]
+        val useBar = !beside && (fixed || style == "bar")
+        if (beside) {
+            if (pill.visibility != View.VISIBLE) pill.background = VolumePill(a, dp * (if (big) 1f else .7f), Skins.kurdish(a))
+            (pill.background as VolumePill).let { it.fixed = fixed; it.part = p }
+        } else if (drawn != null) (drawn.background as VolLook).part = p
         if (useBar) {
             pieces.part = p / 100f
             barSpeaker.off = p == 0
@@ -167,7 +186,7 @@ class VolumeBar(private val a: Activity) {
     }
 
     fun hideNow() {
-        for (v in listOf(cap, bar) + more.values) {
+        for (v in listOf(cap, bar, pill) + more.values) {
             v.removeCallbacks(hide)
             v.animate().cancel()
             v.visibility = View.GONE
