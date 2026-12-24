@@ -53,7 +53,7 @@ class MainActivity : PlayerScreen() {
     private val phone by lazy { PhoneLook(this) }
     // The car look (CarLook.kt), when this device is one.
     private val car by lazy { CarLook(this) }
-    // One of the other lists (iCone, the receiver's, a skin) is open over the picture.
+    // Another list is open over the picture.
     val listed get() = icone.isOpen || rx.isOpen || s2.isOpen
     internal val cacheFile by lazy { File(filesDir, "playlist.m3u") }
     val orderFile by lazy { File(filesDir, "order.txt") }
@@ -259,8 +259,9 @@ class MainActivity : PlayerScreen() {
         }.show()
     }
 
-    // Blue key: the receiver menu; a phone gets Settings.
-    fun showSettings() = if (phone.on) settings(0) else ReceiverMenu(this, { settings(it) }, { load() }, { resetOrder() }).show()
+    // Blue key: the receiver menu; a touched screen gets Settings.
+    fun showSettings() = if (DeviceForm.of(this) != "tv") settings(-1) else receiver()
+    fun receiver() = ReceiverMenu(this, { settings(it) }, { load() }, { resetOrder() }).show()
 
     private fun settings(at: Int) = SettingsScreen(this, prefs(), { load() }, { askCode() }, { resetOrder() },
         { applySettings(); regroup() }, { master.map { it.group }.distinct() }).also { it.start = at }.show()
@@ -445,7 +446,6 @@ class MainActivity : PlayerScreen() {
                 recycler.post { recycler.findViewHolderForAdapterPosition(i)?.itemView?.requestFocus() }
             }
         }
-        // The religious shoulder (Shoulder.kt): not on a phone's own screens.
         Shoulder.place(this, playing, b || !phone.on)
         car.place()
     }
