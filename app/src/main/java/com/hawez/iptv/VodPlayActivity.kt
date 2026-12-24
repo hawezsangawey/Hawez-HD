@@ -33,7 +33,8 @@ import androidx.media3.ui.PlayerView
 // its id) in YouTube's own player, in a web page. Both have the same bar (VodBar.kt): any key shows it, and it goes by
 // itself after five seconds, or stays while the picture is stopped. ◀ ▶ go back or on ten seconds (held: faster),
 // OK stops and goes on. Red (or 1): from the start; green (or 2, MENU): the speed; yellow (or 3): the sound and the
-// subtitles, when there is a choice; blue (or 4): the next episode. It starts where it was left (VodData.kt), and a
+// subtitles, when there is a choice; blue (or 4): the next episode; 5 or INFO: the rest
+// of it on the phone, by a QR code (VodPhone.kt). It starts where it was left (VodData.kt), and a
 // series goes on to its next episode by itself (unless the panel says not). While its intro plays OK jumps over it.
 // A subtitle file of the panel is shown under the picture. "trailer": its trailer, played once. Three episodes played
 // one after another with no key pressed ask «هێشتا سەیر دەکەیت؟» before the fourth (VodAsk.kt). Back goes back to VOD.
@@ -160,7 +161,20 @@ class VodPlayActivity : AppCompatActivity() {
         if (g != null && (g.any { it.type == C.TRACK_TYPE_TEXT } || g.filter { it.type == C.TRACK_TYPE_AUDIO }.sumOf { it.length } > 1))
             l.add(VodKey(VodBar.YELLOW, "دەنگ و ژێرنووس") { TrackMenu.show(this, player) })
         if (nextUp()) l.add(VodKey(VodBar.BLUE, "ئەڵقەی دواتر") { stopAll(); ep++; begin() })
+        // Left out while «Skip Intro» needs the room.
+        if (!trailer && !intro && item?.let { VodPhone.can(it.link(ep)) } == true) l.add(VodKey(VodPhone.KEY, "5 · مۆبایل") { phone() })
         bar.keys(l)
+    }
+
+    // The film stops here, and its QR code comes; what the phone has watched is kept as this one's place.
+    private var lent = false
+    private fun phone() {
+        val it = item ?: return
+        savePos()
+        lent = true
+        player?.playWhenReady = false
+        if (web != null) { ytOn = false; js("pl.pauseVideo()") }
+        VodPhone.show(this, it, ep, now().coerceAtLeast(0.0), all())
     }
 
     private fun js(s: String) = web?.evaluateJavascript("if(pl&&pl.getPlayerState){$s}", null)
@@ -272,7 +286,9 @@ class VodPlayActivity : AppCompatActivity() {
 
     private fun savePos() {
         val it = item ?: return
-        if (trailer) return
+        // On the phone now: its place is told from there, not by the picture that stands here.
+        if (on()) lent = false
+        if (trailer || lent) return
         val p = player
         if (p != null) { if (p.duration > 0) VodData.save(this, it.key(ep), p.currentPosition, p.duration); return }
         if (web != null && ytAll > 0) VodData.save(this, it.key(ep), (ytAt * 1000).toLong(), (ytAll * 1000).toLong())
@@ -299,6 +315,7 @@ class VodPlayActivity : AppCompatActivity() {
             KeyEvent.KEYCODE_PROG_GREEN, KeyEvent.KEYCODE_2, KeyEvent.KEYCODE_MENU -> VodBar.GREEN
             KeyEvent.KEYCODE_PROG_YELLOW, KeyEvent.KEYCODE_3 -> VodBar.YELLOW
             KeyEvent.KEYCODE_PROG_BLUE, KeyEvent.KEYCODE_4 -> VodBar.BLUE
+            KeyEvent.KEYCODE_5, KeyEvent.KEYCODE_INFO -> VodPhone.KEY
             else -> -1
         }
         if (c != -1) { if (e.repeatCount == 0 && !bar.press(c)) show(); return true }
@@ -306,7 +323,7 @@ class VodPlayActivity : AppCompatActivity() {
             KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_MEDIA_REWIND -> { move(e, -1); return true }
             KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> { move(e, 1); return true }
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> { if (e.repeatCount == 0) { if (inIntro()) skip() else toggle() }; return true }
-            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_INFO -> { show(); return true }
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> { show(); return true }
         }
         return super.dispatchKeyEvent(e)
     }
