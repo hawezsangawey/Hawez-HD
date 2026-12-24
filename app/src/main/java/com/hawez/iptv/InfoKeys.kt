@@ -370,8 +370,11 @@ class InfoKeys(a: Activity, private val box: LinearLayout) : InfoParts(a), InfoV
         prayerAt.text = at
         prayerIn.text = "$left ماوە"
         val c = channel
-        val on = if (c == null || !prefs.getBoolean("epg_on", true)) null else Epg.of(c, now).first
-        nowTitle.text = if (on == null) "" else a.getString(R.string.epg_now) + ": " + on.title
+        // The programme; without one, said in English as satellite receivers do.
+        val guided = prefs.getBoolean("epg_on", true)
+        val on = if (c == null || !guided) null else Epg.of(c, now).first
+        nowTitle.text = if (on != null) a.getString(R.string.epg_now) + ": " + on.title else if (guided) "No EPG Information" else "EPG Off"
+        nowTitle.setTextColor(if (on != null) 0xD9FFFFFF.toInt() else 0x8CFFFFFF.toInt())
         for (t in listOf(prayer, prayerIn, nowTitle)) Fonts.fit(t)
         val w = SkyNow.now(a)
         skyBox?.visibility = if (w == null) View.GONE else View.VISIBLE
