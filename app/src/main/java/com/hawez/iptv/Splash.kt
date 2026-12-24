@@ -19,7 +19,7 @@ import androidx.core.content.res.ResourcesCompat
 
 // The screen the app opens with: soft bubbles of pink, blue and yellow light drift behind, the Hawez H comes
 // forward and settles, "Hawez" rises under it with HD in a yellow capsule, a pink-to-blue line fills, and after
-// under two seconds it all fades away over the app, which loads behind it meanwhile.
+// little more than a second it all fades away over the app, which loads behind it meanwhile.
 // Its ground is in the colours of the look chosen in Settings (Looks.kt).
 object Splash {
     fun show(a: Activity) {
@@ -109,19 +109,19 @@ object Splash {
         mark.scaleX = 0.4f
         mark.scaleY = 0.4f
         mark.alpha = 0f
-        mark.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(700).setInterpolator(OvershootInterpolator(1.6f)).start()
-        glow.animate().alpha(0.35f).setStartDelay(200).setDuration(900).start()
+        mark.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(450).setInterpolator(OvershootInterpolator(1.6f)).start()
+        glow.animate().alpha(0.35f).setStartDelay(100).setDuration(600).start()
         // The bubbles come up one after another and drift a little upward.
         for ((k, b) in bubbles.withIndex()) {
             b.translationY = 20 * dp
-            b.animate().alpha(1f).translationY(-14 * dp).setStartDelay(60L * k).setDuration(1700).start()
+            b.animate().alpha(1f).translationY(-14 * dp).setStartDelay(25L * k).setDuration(1000).start()
         }
         word.alpha = 0f
         word.translationY = 24 * dp
-        word.animate().alpha(1f).translationY(0f).setStartDelay(350).setDuration(600).setInterpolator(DecelerateInterpolator()).start()
+        word.animate().alpha(1f).translationY(0f).setStartDelay(180).setDuration(400).setInterpolator(DecelerateInterpolator()).start()
         fill.pivotX = 0f
         fill.scaleX = 0f
-        fill.animate().scaleX(1f).setStartDelay(300).setDuration(1300).start()
-        cover.animate().alpha(0f).setStartDelay(1800).setDuration(450).withEndAction { root.removeView(cover) }.start()
+        fill.animate().scaleX(1f).setStartDelay(150).setDuration(800).start()
+        cover.animate().alpha(0f).setStartDelay(1000).setDuration(280).withEndAction { root.removeView(cover) }.start()
     }
 }
