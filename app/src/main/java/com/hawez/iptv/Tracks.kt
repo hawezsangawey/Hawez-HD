@@ -3,15 +3,13 @@ package com.hawez.iptv
 import android.app.Activity
 import android.app.Dialog
 import android.graphics.Color
-import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
-import android.graphics.drawable.GradientDrawable
-import android.util.TypedValue
 import android.view.Gravity
-import android.view.ViewGroup
+import android.view.View
+import android.view.WindowManager
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.TextView
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.Player
@@ -46,10 +44,24 @@ fun trackName(lang: String?, label: String?, channels: Int, n: Int): String {
     return parts.joinToString(" · ")
 }
 
-// The menu of sound tracks and subtitles of the channel on air (the sound key or MENU of the remote).
+// The window of the sound and the subtitles of the channel on air (the sound key or MENU of the remote): at the side, the
+// picture stays seen. It opens also when there is one sound and no subtitle, and says so; under the subtitles is the way to
+// their look (SubsPage.kt).
 // "only" keeps one of the two: C.TRACK_TYPE_AUDIO or C.TRACK_TYPE_TEXT (OK held, OkHold.kt); 0 shows both.
 object TrackMenu {
-    private class Row(val name: String, val on: Boolean, val pick: () -> Unit)
+    private class Row(val name: String, val on: Boolean, val chips: List<String>, val pick: () -> Unit)
+
+    private fun chips(f: Format, sound: Boolean): List<String> {
+        val m = f.sampleMimeType ?: ""
+        if (!sound) return listOfNotNull(when {
+            "dvbsub" in m -> "DVB"; "pgs" in m -> "PGS"; "vtt" in m -> "VTT"; "subrip" in m -> "SRT"; "cea" in m -> "CC"; else -> null
+        })
+        val kind = when {
+            "eac3" in m -> "Dolby+"; "ac3" in m || "ac4" in m -> "Dolby"; "mp4a" in m -> "AAC"; "mpeg" in m -> "MPEG"; "opus" in m -> "Opus"; "dts" in m -> "DTS"; else -> null
+        }
+        val many = when (f.channelCount) { 1 -> "Mono"; 2 -> "Stereo"; 6 -> "5.1"; 8 -> "7.1"; else -> null }
+        return listOfNotNull(kind, many)
+    }
 
     @OptIn(UnstableApi::class)
     fun show(a: Activity, p: Player?, only: Int = 0) {
@@ -71,89 +83,82 @@ object TrackMenu {
                     p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
                         .setTrackTypeDisabled(type, false).setOverrideForType(over).build()
                 }
-                if (type == C.TRACK_TYPE_AUDIO) audio.add(Row(trackName(f.language, f.label, f.channelCount, ++na), sel, pick))
-                else { if (sel) textOn = true; text.add(Row(trackName(f.language, f.label, 0, ++nt).replace("دەنگی", "ژێرنووس"), sel, pick)) }
+                if (type == C.TRACK_TYPE_AUDIO) audio.add(Row(trackName(f.language, f.label, 0, ++na), sel, chips(f, true), pick))
+                else { if (sel) textOn = true; text.add(Row(trackName(f.language, f.label, 0, ++nt).replace("دەنگی", "ژێرنووس"), sel, chips(f, false), pick)) }
             }
         }
         // Stopping and going back in a live channel, when Settings → Features has it (Shift.kt).
-        val shift = if (only != 0) emptyList() else Shift.rows(a, p).map { Row(it.first, false, it.second) }
-        if (only == C.TRACK_TYPE_AUDIO) text.clear()
-        if (only == C.TRACK_TYPE_TEXT) audio.clear()
-        if (only == C.TRACK_TYPE_TEXT && text.isEmpty()) { Toastish.say(a, "ئەم کەناڵە ژێرنووسی نییە"); return }
-        if (only == C.TRACK_TYPE_AUDIO && audio.size < 2) { Toastish.say(a, "ئەم کەناڵە تەنها یەک دەنگی هەیە"); return }
-        if (audio.size < 2 && text.isEmpty() && shift.isEmpty()) { Toastish.say(a, "ئەم کەناڵە تەنها یەک دەنگی هەیە"); return }
-        if (text.isNotEmpty()) text.add(0, Row("کوژاوە", !textOn, {
+        val shift = if (only != 0) emptyList() else Shift.rows(a, p).map { Row(it.first.dropWhile { c -> !c.isLetterOrDigit() }, false, emptyList(), it.second) }
+        if (text.isNotEmpty()) text.add(0, Row("کوژاوە", !textOn, emptyList()) {
             p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
                 .clearOverridesOfType(C.TRACK_TYPE_TEXT).setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
-        }))
+        })
 
-        val d = a.resources.displayMetrics.density
-        fun px(v: Float) = (v * d).toInt()
+        val ui = AvUi(a)
         val dialog = Dialog(a)
         dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
-        // The blue look (Looks.kt): a receiver window, a blue title bar over a yellow line, a yellow row in focus.
-        val recv = Looks.now(a).key == "blue"
+        val body = LinearLayout(a)
+        body.orientation = LinearLayout.VERTICAL
+        body.layoutDirection = ui.dir
+        var first: View? = null
+
+        fun put(v: View) { body.addView(v, LinearLayout.LayoutParams(-1, ui.u(46f)).also { it.topMargin = ui.u(8f) }) }
+        fun head(sign: String, name: String, end: String = "") {
+            val r = ui.line()
+            r.addView(ui.icon(sign, ui.look.accent), ui.box(19f, 19f, 3f))
+            r.addView(ui.word(name, 15f, ui.look.accent), LinearLayout.LayoutParams(0, -2, 1f).also { it.marginStart = ui.u(9f) })
+            r.addView(ui.word(end, 13f, AvUi.PALE), LinearLayout.LayoutParams(-2, -2).also { it.marginEnd = ui.u(3f) })
+            body.addView(r, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = ui.u(18f) })
+        }
+        fun rows(l: List<Row>, marks: Boolean = true) = l.forEach { r ->
+            val v = ui.row(if (marks) ui.mark(r.on) else ui.icon("clock"), r.name, r.chips.map { ui.chip(it) }) { try { r.pick() } catch (_: Exception) {}; dialog.dismiss() }
+            put(v)
+            if (first == null || r.on && l === (if (only == C.TRACK_TYPE_TEXT) text else audio)) first = v
+        }
+        fun none(s: String) = put(ui.row(ui.icon("none"), s, emptyList(), 15f))
+
+        if (only != C.TRACK_TYPE_TEXT) {
+            head("sound", ui.say("دەنگ", "الصوت", "Sound"), when (audio.size) { 0 -> ""; 1 -> ui.say("تەنها یەک دەنگ", "صوت واحد فقط", "Only one sound"); else -> "${audio.size} " + ui.say("دەنگ", "أصوات", "sounds") })
+            if (audio.isEmpty()) none(ui.say("دەنگەکە هێشتا نەناسراوەتەوە", "لم يُعرف الصوت بعد", "The sound is not known yet")) else rows(audio)
+        }
+        if (only != C.TRACK_TYPE_AUDIO) {
+            head("subs", ui.say("ژێرنووس", "الترجمة", "Subtitles"))
+            if (text.isEmpty()) none(ui.say("ئەم کەناڵە ژێرنووسی نییە", "لا توجد ترجمة لهذه القناة", "This channel has no subtitles")) else rows(text)
+            val v = ui.row(ui.icon("set"), ui.say("شێوە و ڕەنگی ژێرنووس", "شكل ولون الترجمة", "Look and colour of subtitles"), listOf(), 16f) { dialog.dismiss(); SubsPage(a).show() }
+            v.addView(ui.icon(if (ui.rtl) "left" else "right"), ui.box(18f, 18f))
+            put(v)
+            if (first == null) first = v
+        }
+        if (shift.isNotEmpty()) { head("clock", "Timeshift"); rows(shift, false) }
+
         val card = LinearLayout(a)
         card.orientation = LinearLayout.VERTICAL
-        val g = if (recv) GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-            intArrayOf(Color.parseColor("#F50E1E48"), Color.parseColor("#F5060E26"))).also { it.cornerRadius = 8 * d; it.setStroke(px(1f), Color.parseColor("#5978AAFF")) }
-        else GradientDrawable(GradientDrawable.Orientation.TL_BR,
-            intArrayOf(Color.parseColor("#F0963C96"), Color.parseColor("#F01C3E96"), Color.parseColor("#F00E64A0"))).also {
-            it.cornerRadius = 22 * d; it.setStroke(px(1.5f), Color.parseColor("#66FFFFFF")) }
-        card.background = g
-        val body = if (recv) LinearLayout(a) else card
-        if (recv) {
-            val bar = word(a, "🔊  Audio / Subtitle  ·  دەنگ و ژێرنووس", 17f, "#FFFFFF", true)
-            bar.setPadding(px(18f), px(12f), px(18f), px(12f))
-            bar.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.parseColor("#2A5BD7"), Color.parseColor("#173A9A")))
-                .also { it.cornerRadii = floatArrayOf(8 * d, 8 * d, 8 * d, 8 * d, 0f, 0f, 0f, 0f) }
-            card.addView(bar, LinearLayout.LayoutParams(-1, -2))
-            card.addView(android.view.View(a).also { it.setBackgroundColor(Color.parseColor("#FFD400")) }, LinearLayout.LayoutParams(-1, px(2f)))
-            body.orientation = LinearLayout.VERTICAL
-            body.setPadding(px(14f), px(6f), px(14f), px(10f))
-            card.addView(body, LinearLayout.LayoutParams(-1, -2))
-        } else card.setPadding(px(18f), px(16f), px(18f), px(16f))
-        var first: TextView? = null
-        fun head(s: String) = body.addView(word(a, s, 15f, if (recv) "#8FB0FF" else "#AAB6D3", true), LinearLayout.LayoutParams(-1, -2).also { it.topMargin = px(8f) })
-        fun rows(l: List<Row>) = l.forEach { r ->
-            val col = if (r.on) "#FFD400" else "#FFFFFF"
-            val t = word(a, (if (r.on) "✓  " else "     ") + r.name, 18f, col, r.on)
-            t.setPadding(px(14f), px(10f), px(14f), px(10f))
-            t.isFocusable = true
-            t.isClickable = true
-            val off = GradientDrawable().also { it.cornerRadius = (if (recv) 4 else 12) * d; it.setColor(Color.TRANSPARENT) }
-            val on = if (recv) GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.parseColor("#FFD400"), Color.parseColor("#F5B800"))).also { it.cornerRadius = 4 * d }
-            else GradientDrawable().also { it.cornerRadius = 12 * d; it.setColor(Color.parseColor("#33FFFFFF")); it.setStroke(px(2f), Color.WHITE) }
-            t.background = off
-            t.setOnFocusChangeListener { v, has ->
-                v.background = if (has) on else off
-                if (recv) t.setTextColor(Color.parseColor(if (has) "#0A1A44" else col))
-            }
-            t.setOnClickListener { try { r.pick() } catch (_: Exception) {}; dialog.dismiss() }
-            body.addView(t, LinearLayout.LayoutParams(-1, -2).also { it.topMargin = px(4f) })
-            if (first == null || r.on) first = t
+        card.layoutDirection = ui.dir
+        card.background = ui.panel(22f)
+        card.isClickable = true
+        card.setPadding(ui.u(17f), ui.u(18f), ui.u(17f), ui.u(14f))
+        card.addView(ui.word(ui.say("دەنگ و ژێرنووس", "الصوت والترجمة", "Sound and subtitles"), 22f))
+        val name = (a as? PlayerScreen)?.onAir()?.name ?: ""
+        if (name.isNotEmpty()) card.addView(ui.word(name, 13.5f, AvUi.PALE), LinearLayout.LayoutParams(-1, -2).also { it.topMargin = ui.u(4f) })
+        val roll = ScrollView(a)
+        roll.isVerticalScrollBarEnabled = false
+        roll.addView(body)
+        card.addView(roll, LinearLayout.LayoutParams(-1, if (ui.tall) -2 else 0, if (ui.tall) 0f else 1f))
+        card.addView(ui.keys("OK" to ui.say("هەڵبژاردن", "اختيار", "Choose"), "BACK" to ui.say("گەڕانەوە", "رجوع", "Back")), LinearLayout.LayoutParams(-1, -2).also { it.topMargin = ui.u(10f) })
+        // A touch beside it closes it.
+        val root = FrameLayout(a)
+        root.setOnClickListener { dialog.dismiss() }
+        val m = ui.u(if (ui.touch) 14f else 26f)
+        // At the right; at the bottom on a phone held upright.
+        root.addView(card, (if (ui.tall) FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM) else FrameLayout.LayoutParams(ui.u(348f), -1, Gravity.RIGHT)).also { it.setMargins(m, m, m, m) })
+        dialog.setContentView(root)
+        dialog.window?.let {
+            it.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            it.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
         }
-        if (shift.isNotEmpty()) { head("⏯ Timeshift"); rows(shift) }
-        if (audio.isNotEmpty()) { head("🔊 دەنگ"); rows(audio) }
-        if (text.isNotEmpty()) { head("💬 ژێرنووس"); rows(text) }
-        if (recv) body.addView(word(a, "OK  هەڵبژاردن     ·     BACK  گەڕانەوە", 13f, "#8FA3CF", false).also { it.gravity = Gravity.CENTER },
-            LinearLayout.LayoutParams(-1, -2).also { it.topMargin = px(10f) })
-        val sc = ScrollView(a)
-        sc.addView(card)
-        dialog.setContentView(sc)
-        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         dialog.show()
-        dialog.window?.setLayout(minOf(a.resources.displayMetrics.widthPixels - px(32f), px(420f)), ViewGroup.LayoutParams.WRAP_CONTENT)
+        dialog.window?.setLayout(-1, -1)
         first?.requestFocus()
-    }
-
-    private fun word(a: Activity, s: String, sp: Float, col: String, bold: Boolean) = TextView(a).also {
-        it.text = s
-        it.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
-        it.setTextColor(Color.parseColor(col))
-        it.gravity = Gravity.START or Gravity.CENTER_VERTICAL
-        if (bold) it.typeface = Typeface.DEFAULT_BOLD
-        Fonts.fit(it)
     }
 }
 
