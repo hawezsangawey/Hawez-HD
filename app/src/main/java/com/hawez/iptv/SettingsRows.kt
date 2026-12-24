@@ -45,6 +45,20 @@ internal fun SettingsScreen.player() {
 
 // The rest of the look page, under the styles and the colours (SettingsLook.kt).
 internal fun SettingsScreen.lookRest() {
+    // On a screen that is touched: what this device is, and for a car, what its screen shows (CarLook.kt).
+    if (a.packageManager.hasSystemFeature("android.hardware.touchscreen")) {
+        val was = DeviceForm.picked(a)
+        add(option("جۆری ئامێر", DeviceForm.names.map { it.second }, DeviceForm.names.indexOfFirst { it.first == was }.coerceAtLeast(0)) {
+            dialog.dismiss()
+            (a as? MainActivity)?.let { m -> DeviceForm.put(m, DeviceForm.names[it].first) }
+        }, 8f)
+        if (was == "car") {
+            yesNo("خێراییپێو (GPS)", "car_speed", true)
+            yesNo("کارتی زیکر", "car_zikr", true)
+            yesNo("دۆخی شەو: دوای خۆرئاوابوون شاشە کز دەبێت", "car_night", true)
+            yesNo("دۆخی سووک (بۆ شاشەی کۆن)", "car_light", false)
+        }
+    }
     // On a television the looks (the Resolution words, the sound, the update page) are in the receiver menu →
     // ڕووکارەکان · Skins (RxExtras.kt); a phone, with no such menu, keeps them here.
     if (PhoneLook.phone(a)) {
