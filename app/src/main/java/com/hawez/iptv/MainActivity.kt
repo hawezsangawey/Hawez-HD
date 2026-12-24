@@ -6,7 +6,6 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.EditText
-import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -18,10 +17,8 @@ class MainActivity : PlayerScreen() {
     lateinit var recycler: RecyclerView
     lateinit var tvGroup: TextView
     lateinit var tvInfo: TextView
-    private lateinit var barS: ProgressBar
-    private lateinit var barQ: ProgressBar
-    private lateinit var tvS: TextView
-    private lateinit var tvQ: TextView
+    // The category, S and Q, the clock: the list's card around its rows (ListHead.kt).
+    private lateinit var head: ListHead
     private lateinit var panel: View
     private lateinit var lblRed: TextView
     private lateinit var lblGreen: TextView
@@ -43,6 +40,7 @@ class MainActivity : PlayerScreen() {
     private var query = ""
     private val volume by lazy { VolumeBar(this) }
     var prev: Channel? = null
+    val onAir get() = playing
     private val remote by lazy { Remote(this, { shown }, { playChannel(it) }, { prev?.let { playChannel(it) } }, { TrackMenu.show(this, player) }) }
     internal val live by lazy { Live(this, { master }, { playChannel(it); setFullscreen(true) }, { askCode(it) }) }
     private val preview by lazy { Preview(this) }
@@ -69,10 +67,6 @@ class MainActivity : PlayerScreen() {
         recycler = findViewById(R.id.list)
         tvGroup = findViewById(R.id.tvGroup)
         tvInfo = findViewById(R.id.tvInfo)
-        barS = findViewById(R.id.barS)
-        barQ = findViewById(R.id.barQ)
-        tvS = findViewById(R.id.tvS)
-        tvQ = findViewById(R.id.tvQ)
         panel = findViewById(R.id.panel)
         lblRed = findViewById(R.id.lblRed)
         lblGreen = findViewById(R.id.lblGreen)
@@ -88,6 +82,7 @@ class MainActivity : PlayerScreen() {
         search = SearchBar(this, recycler, { query = it; showFound() }, {
             recycler.post { recycler.findViewHolderForAdapterPosition(0)?.itemView?.requestFocus() }
         }) { Voice.open(this) }
+        head = ListHead(this) { if (!editMode) changeGroup(it) }
 
         Fonts.watch(findViewById(android.R.id.content))
         recycler.addOnChildAttachStateChangeListener(object : RecyclerView.OnChildAttachStateChangeListener {
@@ -130,10 +125,7 @@ class MainActivity : PlayerScreen() {
     override fun onPlayerReady() = autoPlay()
 
     override fun onMeters(s: Int, q: Int) {
-        barS.progress = s
-        barQ.progress = q
-        tvS.text = "$s%"
-        tvQ.text = "$q%"
+        head.meters(s, q)
         Downs.look(this, master)
         // A line too slow for the picture: a small card (WeakNet.kt).
         WeakNet.check(this, q, player?.videoSize?.height ?: 0, playing?.url)
@@ -342,6 +334,7 @@ class MainActivity : PlayerScreen() {
         adapter.submit(shown)
         search.count(if (query.isEmpty()) -1 else shown.size)
         if (shown.isNotEmpty()) updateFooter(0) else tvInfo.text = ""
+        head.name()
     }
 
     fun endSearch() {
@@ -369,6 +362,7 @@ class MainActivity : PlayerScreen() {
         groups = listOf(groups[0]) + Lists.extra(this, all) + all.map { it.group }.distinct()
         val i = groups.indexOf(cur)
         gi = if (i < 0) 0 else i
+        head.name()
         if (i < 0 || cur == Lists.FAV) applyGroup() else adapter.refresh()
     }
 
@@ -390,6 +384,7 @@ class MainActivity : PlayerScreen() {
         shown = computeShown()
         adapter.submit(shown)
         if (shown.isNotEmpty()) updateFooter(0) else tvInfo.text = ""
+        head.name()
         autoPlay()
         if (!fullscreen) {
             recycler.post {
@@ -462,7 +457,7 @@ class MainActivity : PlayerScreen() {
         if (pos !in shown.indices) return
         val c = shown[pos]
         if (!editMode) preview.focus(c, playing)
-        tvInfo.text = if (editMode) ed.info()
-        else "${c.name}  |  ${groups[gi]}  |  ${pos + 1}/${shown.size}"
+        head.at(pos)
+        tvInfo.text = if (editMode) ed.info() else ""
     }
 }
