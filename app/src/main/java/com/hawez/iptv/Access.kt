@@ -31,6 +31,8 @@ fun deviceKind(television: Boolean, touch: Boolean, motion: Boolean, phone: Bool
 object Access {
     private var device: String? = null
     private var api = ""
+    @Volatile
+    private var app: Context? = null
     private var refused = ""
     // What an app that was opened, changed and signed again is told, instead of getting the list (Seal.kt).
     private const val CHANGED = "ئەم ئەپە دەستکاری کراوە. تکایە ئەپی ڕەسمی Hawez HD دابەزێنە"
@@ -58,10 +60,9 @@ object Access {
         if (Guard.found(ctx) != null) throw IOException("guard")
         api = ctx.getString(R.string.api_url).trimEnd('/')
         refused = ctx.getString(R.string.code_invalid)
+        app = ctx.applicationContext
         if (!Seal.genuine(ctx)) throw CodeException(CHANGED)
-        val model = (Build.MANUFACTURER + " " + Build.MODEL).trim().take(40)
-        return api + "/list?code=" + URLEncoder.encode(code.trim(), "UTF-8") + "&device=" + deviceKey(ctx) +
-            "&kind=" + kind(ctx) + "&model=" + URLEncoder.encode(model, "UTF-8") + "&v=" + build(ctx)
+        return api + "/list?code=" + URLEncoder.encode(code.trim(), "UTF-8") + "&" + who(ctx)
     }
 
     // A new app, with no code yet, asks the server for one of this device's own (the server's /join). The answer
@@ -72,9 +73,7 @@ object Access {
         api = ctx.getString(R.string.api_url).trimEnd('/')
         refused = ctx.getString(R.string.code_invalid)
         if (!Seal.genuine(ctx)) throw CodeException(CHANGED)
-        val model = (Build.MANUFACTURER + " " + Build.MODEL).trim().take(40)
-        val c = URL(api + "/join?device=" + deviceKey(ctx) + "&kind=" + kind(ctx) + "&model=" +
-            URLEncoder.encode(model, "UTF-8") + "&v=" + build(ctx)).openConnection() as HttpURLConnection
+        val c = URL(api + "/join?" + who(ctx)).openConnection() as HttpURLConnection
         c.connectTimeout = 15000
         c.readTimeout = 20000
         Seal.sign(c, "/join", "", deviceKey(ctx))
@@ -91,6 +90,7 @@ object Access {
             val code = o.optString("code", "")
             gift = o.optJSONObject("gift")?.let { Pair(it.optInt("months", 24), it.optString("tg", "")) }
             if (status == 200 && code.isNotEmpty()) return code
+            if (o.optString("error") == "frozen") { Ice.take(ctx, o); throw IOException("guard") }
             if (status in 400..499) throw CodeException(o.optString("message", "").ifEmpty { refused })
             throw IOException("HTTP $status")
         } finally {
@@ -143,6 +143,8 @@ object Access {
                     return fetch(u, true)
                 }
                 val message = o.optString("message", "")
+                // Frozen for a VPN or a capture app (Ice.kt): the notice over the screen says so, the code stays.
+                if (o.optString("error") == "frozen") { app?.let { Ice.take(it, o) }; throw IOException("guard") }
                 // Only our server's own word ({"error": …}) refuses the code. Anything else, such as Cloudflare's page
                 // when the day's requests are used up (error 1027), is a failure for now: the list kept stays.
                 if (status == 403 && o.has("error")) throw CodeException(if (message.isNotEmpty()) message else refused)
@@ -154,6 +156,11 @@ object Access {
         // A page in place of a list (an error page from Cloudflare, say) is not kept over the list the app has.
         if (ours && !text.trimStart('\uFEFF', ' ', '\r', '\n', '\t').startsWith("#EXTM3U") && !text.contains("#EXTINF")) throw IOException("not a list")
         expires = if (ours) c.getHeaderField("x-expires")?.trim()?.ifEmpty { null } else null
+        // The server knows this device by the number it asked with: the app stays with it (deviceKey).
+        if (t != null && dev.isNotEmpty()) app?.let { a ->
+            val p = a.getSharedPreferences("kurdtv", Context.MODE_PRIVATE)
+            if (p.getString("dev_key", "") != dev) p.edit().putString("dev_key", dev).apply()
+        }
         if (ours) c.getHeaderField("x-paid")?.let { paid = it.trim() == "1" }
         return text
     }
@@ -161,10 +168,27 @@ object Access {
     // The first letters of this device's key. The admin page shows the same letters for a code in use.
     fun deviceTag(ctx: Context): String = deviceKey(ctx).substring(0, 8)
 
-    // What the server remembers this device by: 32 letters and digits, not the raw device id.
-    fun deviceKey(ctx: Context): String {
-        val hash = MessageDigest.getInstance("SHA-256").digest(("hawez-hd|" + deviceId(ctx)).toByteArray(Charsets.UTF_8))
+    // What the server remembers this device by: 32 letters and digits, not the raw device id. Once the server gave the
+    // list for it, it stays the same for as long as the app is on the device.
+    fun deviceKey(ctx: Context): String =
+        ctx.getSharedPreferences("kurdtv", Context.MODE_PRIVATE).getString("dev_key", null)?.takeIf { it.length == 32 } ?: hashed(deviceId(ctx))
+
+    private fun hashed(id: String): String {
+        val hash = MessageDigest.getInstance("SHA-256").digest(("hawez-hd|" + id).toByteArray(Charsets.UTF_8))
         return hash.joinToString("") { String.format(Locale.US, "%02x", it) }.substring(0, 32)
+    }
+
+    // The device in a question to the server: its number, what it is, the build, and ("also") its other number. On some
+    // devices the first is another one after the app was deleted and put on again; the other stays, and by it the server
+    // gives back the code the device had (ice.js).
+    fun who(ctx: Context): String {
+        val key = deviceKey(ctx)
+        val model = (Build.MANUFACTURER + " " + Build.MODEL).trim().take(40)
+        val android = try { Settings.Secure.getString(ctx.contentResolver, Settings.Secure.ANDROID_ID) ?: "" } catch (_: Exception) { "" }
+        // Not one that is empty, or known to be the same on many devices.
+        val also = (listOf(deviceId(ctx)) + listOf(android).filter { it.length >= 12 && it != "9774d56d682e549c" }).filter { it.isNotEmpty() }.map { hashed(it) }.distinct() - key
+        return "device=" + key + "&kind=" + kind(ctx) + "&model=" + URLEncoder.encode(model, "UTF-8") + "&v=" + build(ctx) +
+            (if (also.isEmpty()) "" else "&also=" + also.joinToString("%2C"))
     }
 
     @Suppress("DEPRECATION")
