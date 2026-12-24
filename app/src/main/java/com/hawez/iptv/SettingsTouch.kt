@@ -66,14 +66,14 @@ class TouchSettings(private val s: SettingsScreen) {
 
     // A car: closed after three quarters of a minute with no touch, unless a window of its own is open.
     private val leave = object : Runnable {
-        override fun run() { if (!s.dialog.isShowing) return; if (root.hasWindowFocus()) s.dialog.dismiss() else wait() }
+        override fun run() { if (!s.dialog.isShowing) return; if (root.hasWindowFocus()) s.dialog.dismiss() else rest45() }
     }
-    private fun wait() { if (car) { root.removeCallbacks(leave); root.postDelayed(leave, 45_000) } }
+    private fun rest45() { if (car) { root.removeCallbacks(leave); root.postDelayed(leave, 45_000) } }
 
     fun show(first: Int) {
         val classic = PhoneLook.style(a) == "classic"
         root = object : FrameLayout(a) {
-            override fun dispatchTouchEvent(e: MotionEvent): Boolean { wait(); return super.dispatchTouchEvent(e) }
+            override fun dispatchTouchEvent(e: MotionEvent): Boolean { rest45(); return super.dispatchTouchEvent(e) }
         }
         root.addView(Backdrop(a, !classic), FrameLayout.LayoutParams(-1, -1))
         s.barTitle = title
@@ -102,7 +102,7 @@ class TouchSettings(private val s: SettingsScreen) {
         s.dialog.window?.setLayout(-1, -1)
         val id = s.idAt(first)
         if (id != null) open(id) else if (wide) open(if (car) 11 else 2)
-        wait()
+        rest45()
     }
 
     // One step back: from a page to where it was opened; true when there was one.
