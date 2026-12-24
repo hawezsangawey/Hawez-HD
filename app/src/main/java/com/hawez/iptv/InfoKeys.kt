@@ -8,7 +8,6 @@ import android.graphics.drawable.GradientDrawable
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
-import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
@@ -236,24 +235,17 @@ class InfoKeys(private val a: Activity, private val box: LinearLayout) : InfoVie
         foot.addView(icon, LinearLayout.LayoutParams(px(16f), px(16f)).also { it.marginStart = px(12f) })
         netText = text(sz(13f, 11f), pale)
         add(foot, netText, 5f)
-        tvS = meter(foot, "S", barS)
-        tvQ = meter(foot, "Q", barQ)
+        // S over Q, as under the channel list.
+        val two = LinearLayout(a)
+        two.orientation = LinearLayout.VERTICAL
+        tvS = meterRow(a, two, "S", barS, big)
+        tvQ = meterRow(a, two, "Q", barQ, big)
+        foot.addView(two, LinearLayout.LayoutParams(px(sz(190f, 130f)), wrap).also { it.marginStart = px(14f) })
         box.addView(foot, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, wrap).also { it.topMargin = px(8f) })
 
         if (big) keys(white)
         facts("", "", "", "", false, false)
         now = WeakReference(this)
-    }
-
-    // "S", ten small squares, and the number after them.
-    private fun meter(r: LinearLayout, s: String, bar: Segments): TextView {
-        add(r, text(13f, Color.WHITE, true, s), 14f)
-        val v = View(a)
-        v.background = bar
-        r.addView(v, LinearLayout.LayoutParams(px(56f), px(7f)).also { it.marginStart = px(6f) })
-        val t = text(13f, Color.WHITE)
-        add(r, t, 6f)
-        return t
     }
 
     // A key of the remote as it looks: framed, with its name on it.
@@ -382,7 +374,7 @@ class InfoKeys(private val a: Activity, private val box: LinearLayout) : InfoVie
     // The S and Q bars, every two seconds; the clock, the network, the guide and the heart go with them.
     override fun meters(s: Int, q: Int) {
         barS.set(s, "#FFD400")
-        barQ.set(q, "#2EE59D")
+        barQ.set(q, "#2ED47A")
         tvS.text = "$s%"
         tvQ.text = "$q%"
         tick()
@@ -425,24 +417,4 @@ class InfoKeys(private val a: Activity, private val box: LinearLayout) : InfoVie
         var now: WeakReference<InfoKeys>? = null
         private val DAYS = listOf("یەکشەممە", "دووشەممە", "سێشەممە", "چوارشەممە", "پێنجشەممە", "هەینی", "شەممە")
     }
-}
-
-// The keys this card (and InfoGold) names, while a channel fills the screen with it: green makes the channel a favourite or
-// not, yellow opens Multi-View (or the sound and the subtitles, when Multi-View is off in Settings → Features).
-// With any other card, in the list, and for every other key, the keys do as before (MainActivity).
-fun MainActivity.barKey(e: KeyEvent): Boolean {
-    val k = e.keyCode
-    if (k != KeyEvent.KEYCODE_PROG_GREEN && k != KeyEvent.KEYCODE_PROG_YELLOW) return false
-    if (Looks.barOf(this) !in listOf("keys", "gold")) return false
-    if (findViewById<View?>(R.id.panel)?.visibility == View.VISIBLE) return false
-    val c = onAir() ?: return false
-    if (k == KeyEvent.KEYCODE_PROG_GREEN) {
-        val i = placeIn(shown, c)
-        if (i < 0) return false
-        fav(i)
-        InfoKeys.now?.get()?.marks()
-        InfoGold.now?.get()?.marks()
-    } else if (Features.on(this, Features.MULTI)) MultiView.show(this, shown) { playChannel(it) }
-    else TrackMenu.show(this, exo())
-    return true
 }
