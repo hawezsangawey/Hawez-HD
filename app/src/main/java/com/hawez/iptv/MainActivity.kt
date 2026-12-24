@@ -13,7 +13,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import java.io.File
 
-// The channel list side; the video side is PlayerScreen.kt.
+// The channel list side; the video side is PlayerScreen.kt, and how the list comes is Loading.kt.
 class MainActivity : PlayerScreen() {
     lateinit var recycler: RecyclerView
     lateinit var tvGroup: TextView
@@ -27,7 +27,8 @@ class MainActivity : PlayerScreen() {
     private lateinit var lblGreen: TextView
     private lateinit var lblYellow: TextView
     private lateinit var lblBlue: TextView
-    private var fullscreen = false
+    var fullscreen = false
+        private set
     var radioMode = false
     var editMode = false
     val selected = HashSet<String>()
@@ -43,14 +44,18 @@ class MainActivity : PlayerScreen() {
     private val volume by lazy { VolumeBar(this) }
     var prev: Channel? = null
     private val remote by lazy { Remote(this, { shown }, { playChannel(it) }, { prev?.let { playChannel(it) } }, { TrackMenu.show(this, player) }) }
-    private val live by lazy { Live(this, { master }, { playChannel(it); setFullscreen(true) }, { askCode(it) }) }
+    internal val live by lazy { Live(this, { master }, { playChannel(it); setFullscreen(true) }, { askCode(it) }) }
     private val preview by lazy { Preview(this) }
     private val icone by lazy { IconeList(this, { shown }, { playing }, { playChannel(it) }, { changeGroup(it) }, { "${tvGroup.text}" }) }
     private val s2 by lazy { Style2List(this, { shown }, { playing }, { playChannel(it) }, { changeGroup(it) }, { "${tvGroup.text}" }) }
     // The receiver's 9-channel list (RxList.kt).
     private val rx by lazy { RxList(this, { shown }, { playing }, { playChannel(it) }, { "${tvGroup.text}" }) }
     private val phone by lazy { PhoneLook(this) }
-    private val cacheFile by lazy { File(filesDir, "playlist.m3u") }
+    // The car look (CarLook.kt), when this device is one.
+    private val car by lazy { CarLook(this) }
+    // One of the other lists (iCone, the receiver's, a skin) is open over the picture.
+    val listed get() = icone.isOpen || rx.isOpen || s2.isOpen
+    internal val cacheFile by lazy { File(filesDir, "playlist.m3u") }
     val orderFile by lazy { File(filesDir, "order.txt") }
     val ed by lazy { Editor(this) }
 
@@ -111,7 +116,7 @@ class MainActivity : PlayerScreen() {
         if (cacheFile.exists()) {
             try { setData(M3u.parse(cacheFile.readText(), getString(R.string.other_group))) } catch (_: Exception) {}
         }
-        if (hasSource()) load() else Setup.after(this) { join() }
+        if (hasSource()) { load(); DeviceForm.ask(this) } else Setup.after(this) { DeviceForm.ask(this); join() }
         Still.start(this)
     }
 
@@ -119,12 +124,8 @@ class MainActivity : PlayerScreen() {
     override fun onUserInteraction() {
         super.onUserInteraction()
         Still.touch()
+        car.touch()
     }
-
-    // A new app gets its own code first (Join.kt).
-    private fun join() = Join(this) { c, why ->
-        if (c == null) askCode(why) else { prefs().edit().putString("code", c).putString("url", "").apply(); load() }
-    }.show()
 
     override fun onPlayerReady() = autoPlay()
 
@@ -133,11 +134,18 @@ class MainActivity : PlayerScreen() {
         barQ.progress = q
         tvS.text = "$s%"
         tvQ.text = "$q%"
+        Downs.look(this, master)
         // A line too slow for the picture: a small card (WeakNet.kt).
         WeakNet.check(this, q, player?.videoSize?.height ?: 0, playing?.url)
     }
 
+    override fun onStart() {
+        super.onStart()
+        car.start()
+    }
+
     override fun onStop() {
+        car.stop()
         if (editMode) ed.save()
         preview.stop()
         super.onStop()
@@ -146,15 +154,19 @@ class MainActivity : PlayerScreen() {
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {
         // First setup on the screen: the keys are its own (Setup.kt).
         if (Setup.open) return super.dispatchKeyEvent(e)
+        // The keys of the steering wheel (CarLook.kt).
+        if (car.key(e)) return true
         // OK held: the colour keys (OkHold.kt).
         if (OkHold.key(this, e, fullscreen && !editMode)) return true
         // Red: short for the categories, held for «ڕاپۆرتی کێشە» (Report.kt).
-        if (!editMode && Report.key(this, e) { onRed() }) return true
+        if (!editMode && Report.key(this, e) { if (listed || !fullscreen || !Hotkeys.press(this, e)) onRed() }) return true
         // Mic or search key: «گەڕانی دەنگی» (Voice.kt).
         if (e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0 && !editMode &&
             (e.keyCode == KeyEvent.KEYCODE_SEARCH || e.keyCode == KeyEvent.KEYCODE_VOICE_ASSIST)) { Voice.open(this); return true }
         if (e.action == KeyEvent.ACTION_DOWN) {
-            if (icone.key(e) || rx.key(e) || s2.key(e) || barKey(e)) return true
+            if (icone.key(e) || rx.key(e) || s2.key(e)) return true
+            // What the viewer gave the colour keys (Hotkeys.kt), then what the channel's card names.
+            if (fullscreen && !editMode && Hotkeys.press(this, e) || barKey(e)) return true
             when (e.keyCode) {
                 KeyEvent.KEYCODE_PROG_RED -> { onRed(); return true }
                 KeyEvent.KEYCODE_PROG_GREEN -> { onGreen(); return true }
@@ -208,33 +220,10 @@ class MainActivity : PlayerScreen() {
 
     fun say(s: String) = toast(s)
 
-    // A channel found by voice, played on the whole screen.
-    fun playFound(c: Channel) {
-        if (query.isNotEmpty()) endSearch()
-        if (placeIn(shown, c) < 0) { gi = 0; applyGroup() }
-        playChannel(c)
-        setFullscreen(true)
-    }
-
-    private fun hasSource(): Boolean {
+    internal fun hasSource(): Boolean {
         val code = prefs().getString("code", "") ?: ""
         val direct = prefs().getString("url", "") ?: ""
         return code.isNotEmpty() || direct.isNotEmpty()
-    }
-
-    private fun askCode(error: String = "") {
-        if (isFinishing || isDestroyed) return
-        if (fullscreen) setFullscreen(false)
-        ActivationScreen(this, prefs().getString("code", "") ?: "", error, shown.isNotEmpty()) { v ->
-            val ed = prefs().edit()
-            if (v.startsWith("http", ignoreCase = true)) {
-                ed.putString("url", v).putString("code", "")
-            } else {
-                ed.putString("code", v).putString("url", "")
-            }
-            ed.apply()
-            load()
-        }.show()
     }
 
     private fun onRed() {
@@ -295,40 +284,16 @@ class MainActivity : PlayerScreen() {
 
     private fun resetOrder() = ed.reset()
 
-    private fun load() {
-        val code = prefs().getString("code", "") ?: ""
-        val direct = prefs().getString("url", "") ?: ""
-        if (code.isEmpty() && direct.isEmpty()) return
-        Thread {
-            try {
-                val playlistUrl = if (code.isNotEmpty()) Access.resolve(this, code) else direct
-                val text = Access.fetch(playlistUrl)
-                prefs().edit().putString("expires", Access.expires).apply()
-                cacheFile.writeText(text)
-                val parsed = M3u.parse(text, getString(R.string.other_group))
-                runOnUiThread {
-                    setData(parsed)
-                    live.loaded()
-                }
-            } catch (e: CodeException) {
-                runOnUiThread {
-                    cacheFile.delete()
-                    playing = null
-                    player?.stop()
-                    adapter.setPlaying(null)
-                    setData(emptyList())
-                    askCode(e.message ?: getString(R.string.code_invalid))
-                }
-            } catch (e: Exception) {
-                runOnUiThread {
-                    toast(getString(R.string.load_failed))
-                    if (shown.isEmpty() && fullscreen) setFullscreen(false)
-                }
-            }
-        }.start()
+    // The code was refused: nothing plays.
+    internal fun quiet() {
+        cacheFile.delete()
+        playing = null
+        player?.stop()
+        adapter.setPlaying(null)
+        setData(emptyList())
     }
 
-    private fun setData(ch: List<Channel>) {
+    internal fun setData(ch: List<Channel>) {
         original = ch
         Fresh.learn(this, ch)
         master = ChannelOrder.apply(orderFile, Profiles.allowed(this, ch))
@@ -358,8 +323,15 @@ class MainActivity : PlayerScreen() {
     // The open category, or what is searched.
     fun computeShown(): List<Channel> = when {
         query.isNotEmpty() -> all.filter { found(it.name, query) }
-        gi == 0 -> all
-        else -> Lists.pick(this, all, groups[gi]) ?: all.filter { it.group == groups[gi] }
+        gi == 0 -> inOrder(all)
+        else -> inOrder(Lists.pick(this, all, groups[gi]) ?: all.filter { it.group == groups[gi] })
+    }
+
+    // The channels that are down stand last, pale (Downs.kt); in Edit mode all are in their places.
+    private fun inOrder(l: List<Channel>): List<Channel> {
+        if (editMode) return l
+        adapter.hidden = Downs.links(this)
+        return Downs.last(this, l)
     }
 
     private fun showFound() {
@@ -390,6 +362,7 @@ class MainActivity : PlayerScreen() {
     // The special groups again, in the same category.
     fun regroup() {
         if (groups.isEmpty()) return
+        if (!editMode) adapter.hidden = Downs.links(this)
         adapter.favs = Lists.favs(this)
         val cur = groups[gi]
         groups = listOf(groups[0]) + Lists.extra(this, all) + all.map { it.group }.distinct()
@@ -457,7 +430,7 @@ class MainActivity : PlayerScreen() {
     }
 
     fun setFullscreen(b: Boolean) {
-        if (b) { icone.close(); rx.close(); s2.close() } else if (!editMode && (icone.open() || rx.open() || s2.open())) { fullscreen = true; panel.visibility = View.GONE; return }
+        if (b) { icone.close(); rx.close(); s2.close() } else if (!editMode && (icone.open() || rx.open() || s2.open())) { fullscreen = true; panel.visibility = View.GONE; car.place(); return }
         fullscreen = b
         preview.stop()
         panel.visibility = if (b) View.GONE else View.VISIBLE
@@ -474,9 +447,10 @@ class MainActivity : PlayerScreen() {
         }
         // The religious shoulder (Shoulder.kt): not on a phone's own screens.
         Shoulder.place(this, playing, b || !phone.on)
+        car.place()
     }
 
-    private fun step(d: Int) {
+    fun step(d: Int) {
         if (shown.isEmpty()) return
         val n = shown.size
         val cur = placeIn(shown, playing)
