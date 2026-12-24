@@ -104,6 +104,8 @@ class PhoneLook(internal val a: MainActivity) {
         }
         if (st.isEmpty()) {
             if (a.requestedOrientation != ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED) a.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            // The usual screen, held on its side: the full picture for fingers.
+            if (phone(a) && a.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) PhoneFull(this, false).build()
             return false
         }
         a.window.decorView.post { resumeBack() }
@@ -128,15 +130,8 @@ class PhoneLook(internal val a: MainActivity) {
         if (prefs.getBoolean("resume_turn", false)) prefs.edit().putBoolean("resume", false).remove("resume_turn").apply()
     }
 
-    // On its side: the full picture with nothing over it; Back turns the screen upright again.
-    @Suppress("DEPRECATION")
-    internal fun sideways() {
-        a.window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
-            View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-        a.onBackPressedDispatcher.addCallback(a, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() = turn(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT)
-        })
-    }
+    // On its side: the full picture, its buttons and its list (PhoneFull.kt); Back turns the screen upright again.
+    internal fun sideways() = PhoneFull(this, true).build()
 
     internal fun build() {
         val video = a.findViewById<View>(R.id.videoBox)
