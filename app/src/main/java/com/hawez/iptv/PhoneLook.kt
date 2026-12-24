@@ -21,13 +21,16 @@ import androidx.recyclerview.widget.RecyclerView
 
 // The phone look, chosen in Settings → Look ("phone_look": "classic" for Classic Glass, sample 1, or "glass"
 // for Liquid Glass, sample 5; empty = the usual screen). On a phone held upright: the picture at the top, the
-// categories under it, the channels, and a bar of buttons at the bottom. Tablets, car screens and televisions
-// keep the usual screen. A touch on the picture turns the screen on its side for the full picture, as the
+// categories under it, the channels, and a bar of buttons at the bottom. A tablet has the same in two columns, on its
+// side ("wide", TabletLook.kt). Car screens and televisions keep the usual screen. A touch on the picture turns the screen on its side for the full picture, as the
 // usual screen; Back there turns it upright again. The channels and categories are those of MainActivity.
 class PhoneLook(internal val a: MainActivity) {
     var on = false
         private set
     internal var glass = false
+    // A tablet: the list at the left, the picture and the channel's card at the right (TabletLook.kt).
+    internal var wide = false
+    internal var side: TabletSide? = null
     internal val d = a.resources.displayMetrics.density
     internal val prefs = a.getSharedPreferences("kurdtv", Context.MODE_PRIVATE)
     internal val lang = Lang.code(a)
@@ -39,7 +42,7 @@ class PhoneLook(internal val a: MainActivity) {
     internal lateinit var chipRoll: HorizontalScrollView
     internal val chipRow by lazy { LinearLayout(a) }
     internal val list by lazy { RecyclerView(a) }
-    internal val adapter by lazy { PhoneAdapter(a, glass, dir, { tap(it) }, { heart(it) }) }
+    internal val adapter by lazy { PhoneAdapter(a, glass && !wide, dir, { tap(it) }, { heart(it) }) }
     internal val search by lazy { EditText(a) }
     internal val live by lazy { text(say("ڕاستەوخۆ", "مباشر", "LIVE"), 11.5f, Color.WHITE, true) }
     internal val title by lazy { text("", if (glass) 14f else 17f, Color.WHITE, true) }
@@ -74,8 +77,8 @@ class PhoneLook(internal val a: MainActivity) {
     companion object {
         val STYLES = listOf(Pair("", "ئاسایی"), Pair("classic", "Classic Glass"), Pair("glass", "Liquid Glass"))
 
-        // A phone: what the app counts as a mobile (Access.kt), with a narrow screen (not a tablet).
-        fun phone(c: Context) = c.resources.configuration.smallestScreenWidthDp in 1..599 && Access.kind(c) == "mobile"
+        // A screen for fingers: a phone or a tablet, as chosen or as found (DeviceForm.kt).
+        fun phone(c: Context) = DeviceForm.of(c).let { it == "phone" || it == "tablet" }
 
         fun style(c: Context): String {
             if (!phone(c)) return ""
@@ -90,6 +93,15 @@ class PhoneLook(internal val a: MainActivity) {
     // Called once from MainActivity.onCreate; true when the phone look is built (the usual list then stays away).
     fun start(): Boolean {
         val st = style(a)
+        if (DeviceForm.of(a) == "tablet") {
+            if (a.requestedOrientation != ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE) a.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            if (a.resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE) return false
+            wide = true
+            glass = st != "classic"
+            on = true
+            buildWide()
+            return true
+        }
         if (st.isEmpty()) {
             if (a.requestedOrientation != ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED) a.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
             return false
@@ -107,6 +119,7 @@ class PhoneLook(internal val a: MainActivity) {
     // Turning the screen makes the screen anew. The channel on air stays, even where Settings does not open
     // the app on the channel watched last: that is set for the turn and put back after it.
     internal fun turn(o: Int) {
+        if (wide) { side?.full(); return }
         if (!prefs.getBoolean("resume", true)) prefs.edit().putBoolean("resume", true).putBoolean("resume_turn", true).apply()
         a.requestedOrientation = o
     }
@@ -260,7 +273,7 @@ class PhoneLook(internal val a: MainActivity) {
         // Looked for among all the channels, not only the category open.
         if (query.isEmpty() && q.isNotEmpty() && a.gi != 0) { a.gi = 0; a.applyGroup() }
         query = q
-        if (glass) backCall.isEnabled = q.isNotEmpty()
+        if (glass && !wide) backCall.isEnabled = q.isNotEmpty()
         check(true)
         list.scrollToPosition(0)
     }
@@ -340,6 +353,7 @@ class PhoneLook(internal val a: MainActivity) {
 
     // The channel on air, over the picture (Classic Glass) or under it (Liquid Glass).
     internal fun card(changed: Boolean) {
+        side?.let { it.card(); return }
         val c = a.onAir()
         val p = if (c != null && prefs.getBoolean("epg_on", true)) Epg.of(c).first else null
         val n = placeIn(a.shown, c) + 1
@@ -363,6 +377,7 @@ class PhoneLook(internal val a: MainActivity) {
 
     // What the player says now: live or not, playing or stopped, with sound or without.
     internal fun states() {
+        side?.let { it.states(); return }
         val p = a.exo()
         live.visibility = if (p?.isCurrentMediaItemLive == true) View.VISIBLE else View.GONE
         if (!glass) return
