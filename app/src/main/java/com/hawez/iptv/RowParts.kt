@@ -123,16 +123,23 @@ object Quality {
         prefs(c).edit().putInt(k, tier(h)).apply()
     }
 
-    // The word and its colour; null when nothing tells.
-    fun of(c: Context, ch: Channel): Pair<String, Int>? {
-        val n = Normalizer.normalize(ch.name, Normalizer.Form.NFKC).uppercase()
-        val t = map(c)[key(ch.url)] ?: when {
+    // What each name tells, once read (-1: nothing): a row is drawn many times as the list goes by.
+    private val names = HashMap<String, Int>()
+
+    private fun byName(name: String): Int = names.getOrPut(name) {
+        val n = Normalizer.normalize(name, Normalizer.Form.NFKC).uppercase()
+        when {
             K4.containsMatchIn(n) -> 3
             FHD.containsMatchIn(n) -> 2
             HD.containsMatchIn(n) -> 1
-            else -> return null
+            else -> -1
         }
-        return WORDS[t] to COLORS[t]
+    }
+
+    // The word and its colour; null when nothing tells.
+    fun of(c: Context, ch: Channel): Pair<String, Int>? {
+        val t = map(c)[key(ch.url)] ?: byName(ch.name)
+        return if (t < 0) null else WORDS[t] to COLORS[t]
     }
 }
 
