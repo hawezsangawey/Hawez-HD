@@ -34,31 +34,31 @@ internal fun SettingsScreen.yesNo(label: String, key: String, start: Boolean, th
         then(it == 1)
     }, 6f)
 
-internal fun SettingsScreen.player() {
-    choice("قەبارەی وێنە", "zoom", listOf("fit", "fill", "zoom"), listOf("Fit", "Fill", "Zoom"), "fit")
+internal fun SettingsScreen.zoom() = choice("قەبارەی وێنە", "zoom", listOf("fit", "fill", "zoom"), listOf("Fit", "Fill", "Zoom"), "fit")
+internal fun SettingsScreen.buffer() =
     choice("Buffer (بۆ ئینتەرنێتی لاواز گەورەتری بکە)", "buffer", listOf("low", "normal", "high"), listOf("کەم", "ئاسایی", "زۆر"), "normal")
+
+// What this device is (DeviceForm.kt); the screen is made anew when it changes.
+internal fun SettingsScreen.form() = add(option("جۆری ئامێر", DeviceForm.names.map { it.second }, DeviceForm.names.indexOfFirst { it.first == DeviceForm.picked(a) }.coerceAtLeast(0)) {
+    dialog.dismiss()
+    (a as? MainActivity)?.let { m -> DeviceForm.put(m, DeviceForm.names[it].first) }
+}, 8f)
+
+internal fun SettingsScreen.player() {
+    // In a car these two are on its own page (SettingsGlass.kt).
+    if (!car) { zoom(); buffer() }
+    // A phone on its side (PhoneFull.kt).
+    if (DeviceForm.of(a) == "phone") yesNo(say("ڤیدیۆ پڕ بە شاشە لە Full Screen", "الفيديو يملأ الشاشة في وضع ملء الشاشة", "Picture fills the whole screen when full"), "ph_fill", true)
     yesNo("کردنەوەی دوایین کەناڵ لە کاتی کردنەوەی ئەپ", "resume", true)
     yesNo("ژێرنووس (Subtitles) خۆی دەربکەوێت", "subs_auto", false)
     choice("دەنگی بنەڕەت (بۆ کەناڵی چەند دەنگ)", "lang", listOf("", "ku", "ar", "en"), listOf("خۆکار", "کوردی", "عەرەبی", "ئینگلیزی"), "")
-    note("گۆڕینی Buffer دوای داخستن و کردنەوەی ئەپەکە کار دەکات.")
+    if (!car) note("گۆڕینی Buffer دوای داخستن و کردنەوەی ئەپەکە کار دەکات.")
 }
 
 // The rest of the look page, under the styles and the colours (SettingsLook.kt).
 internal fun SettingsScreen.lookRest() {
-    // On a screen that is touched: what this device is, and for a car, what its screen shows (CarLook.kt).
-    if (a.packageManager.hasSystemFeature("android.hardware.touchscreen")) {
-        val was = DeviceForm.picked(a)
-        add(option("جۆری ئامێر", DeviceForm.names.map { it.second }, DeviceForm.names.indexOfFirst { it.first == was }.coerceAtLeast(0)) {
-            dialog.dismiss()
-            (a as? MainActivity)?.let { m -> DeviceForm.put(m, DeviceForm.names[it].first) }
-        }, 8f)
-        if (was == "car") {
-            yesNo("خێراییپێو (GPS)", "car_speed", true)
-            yesNo("کارتی زیکر", "car_zikr", true)
-            yesNo("دۆخی شەو: دوای خۆرئاوابوون شاشە کز دەبێت", "car_night", true)
-            yesNo("دۆخی سووک (بۆ شاشەی کۆن)", "car_light", false)
-        }
-    }
+    // On a screen that is touched: what this device is. A car has it on its own page (SettingsGlass.kt).
+    if (!car && a.packageManager.hasSystemFeature("android.hardware.touchscreen")) form()
     // On a television the looks (the Resolution words, the sound, the update page) are in the receiver menu →
     // ڕووکارەکان · Skins (RxExtras.kt); a phone, with no such menu, keeps them here.
     if (PhoneLook.phone(a)) {
@@ -70,9 +70,10 @@ internal fun SettingsScreen.lookRest() {
     choice("ماوەی دەرکەوتنی کارتی کەناڵ", "info_s", listOf("3", "5", "8"), listOf("٣ چرکە", "٥ چرکە", "٨ چرکە"), "5")
     yesNo("کاتژمێری ١٢ کاتژمێری", "clock12", false)
     yesNo("بەرنامەکان (EPG) لەسەر کارتی کەناڵ", "epg_on", true)
-    yesNo("کردنەوەی خۆکار لە کاتی هەڵکردنی تەلەفیزیۆن", "autostart", true) { if (it) AutoStart.offer(a, true) }
+    if (!touch || car) yesNo(if (car) say("کردنەوەی خۆکار لە کاتی هەڵکردنی شاشە", "فتح تلقائي عند تشغيل الشاشة", "Open by itself when the screen starts") else "کردنەوەی خۆکار لە کاتی هەڵکردنی تەلەفیزیۆن", "autostart", true) { if (it) AutoStart.offer(a, true) }
     yesNo("دوو جار Back بۆ دەرچوون لە ئەپ", "dback", true)
     yesNo("یارییەکانی ئەمڕۆ لە کاتی کردنەوەی ئەپ", "games_start", false)
     yesNo("بیرخستنەوەی بەرنامەکان (لە خشتەی بەرنامەکان)", "remind_on", true)
-    note("دڵخواز: لەسەر کەناڵێک OK دابگرە و بەری مەدە. ژمارەی کەناڵ بە دوگمەی ژمارەکان، 0 بۆ کەناڵی پێشوو.")
+    if (touch) note(say("دڵخواز: پەنجە لەسەر کەناڵێک ڕابگرە.", "المفضلة: اضغط مطولاً على قناة.", "Favourites: press and hold a channel."))
+    else note("دڵخواز: لەسەر کەناڵێک OK دابگرە و بەری مەدە. ژمارەی کەناڵ بە دوگمەی ژمارەکان، 0 بۆ کەناڵی پێشوو.")
 }
