@@ -24,7 +24,8 @@ internal fun MainActivity.askCode(error: String = "") {
     }.show()
 }
 
-internal fun MainActivity.load() {
+// "first": as the app opens, over the list kept on the device (Quick.kt): when the server's is the same, nothing is drawn again.
+internal fun MainActivity.load(first: Boolean = false) {
     val p = getSharedPreferences("kurdtv", 0)
     val code = p.getString("code", "") ?: ""
     val direct = p.getString("url", "") ?: ""
@@ -34,10 +35,12 @@ internal fun MainActivity.load() {
             val playlistUrl = if (code.isNotEmpty()) Access.resolve(this, code) else direct
             val text = Access.fetch(playlistUrl)
             p.edit().putString("expires", Access.expires).apply()
-            cacheFile.writeText(text)
-            val parsed = M3u.parse(text, getString(R.string.other_group))
+            val parsed = if (first && Quick.same(text)) null else {
+                cacheFile.writeText(text)
+                M3u.parse(text, getString(R.string.other_group))
+            }
             runOnUiThread {
-                setData(parsed)
+                if (parsed != null) setData(parsed)
                 // The window of a scan, when one is open (ChannelSearch.kt).
                 ChannelSearch.found(this)
                 live.loaded()
