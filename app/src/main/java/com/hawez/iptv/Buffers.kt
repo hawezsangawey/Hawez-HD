@@ -15,9 +15,9 @@ object Buffers {
     fun load(c: Context): DefaultLoadControl = when (c.getSharedPreferences("kurdtv", Context.MODE_PRIVATE).getString("buffer", "normal")) {
         "low" -> DefaultLoadControl.Builder().setBufferDurationsMs(8000, 20000, 1000, 2000).build()
         "high" -> DefaultLoadControl.Builder().setBufferDurationsMs(30000, 120000, 4000, 8000).build()
-        // The fast change of Settings → Features (Features.kt) starts a channel sooner; after a stop it waits as
-        // long as usual, so that it does not stop again at once.
-        else -> if (Features.on(c, Features.FAST)) DefaultLoadControl.Builder().setBufferDurationsMs(50_000, 50_000, 1000, 5000).build() else DefaultLoadControl()
+        // The fast change of Settings → Features (Features.kt) starts a channel sooner; after a stop it waits
+        // nearly as long as usual, so that it does not stop again at once.
+        else -> if (Features.on(c, Features.FAST)) DefaultLoadControl.Builder().setBufferDurationsMs(50_000, 50_000, 600, 4000).build() else DefaultLoadControl()
     }
 
     // A live channel is played a little behind its live edge, as far as its server asks (for HLS, three pieces of
