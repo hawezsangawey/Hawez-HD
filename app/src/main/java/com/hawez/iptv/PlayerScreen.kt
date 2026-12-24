@@ -364,6 +364,7 @@ abstract class PlayerScreen : AppCompatActivity() {
     // The picture size and sound language chosen in Settings, and the card again.
     protected fun applySettings() {
         val pr = prefs()
+        Subs.put(playerView)
         playerView.resizeMode = when (pr.getString("zoom", "fit")) {
             "fill" -> AspectRatioFrameLayout.RESIZE_MODE_FILL
             "zoom" -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
