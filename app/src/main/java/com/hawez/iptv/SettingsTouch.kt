@@ -48,11 +48,12 @@ class TouchSettings(private val s: SettingsScreen) {
         Part(5, "نوێکردنەوە", SetIcon("down", 'g')),
         Part(6, "پەیوەندی", SetIcon("chat", 'p')),
         Part(7, "دەربارە", SetIcon("info", 'k')),
+        Part(14, s.say("لەنچەری سەیارە", "لانشر السيارة", "Car launcher"), SetIcon("car", 'b')),
         // What is not in Settings: tools, signal, weather, keys (ReceiverMenu.kt), where nothing else opens it.
         Part(13, s.say("ئامرازەکان و مێنیووی سەرەکی", "الأدوات والقائمة الرئيسية", "Tools and main menu"), SetIcon("menu", 'o')))
 
     private val general = listOf(2, 9, 1, 8)
-    private val rest = listOf(10, 3, 4, 5, 6, 7) +
+    private val rest = (if (car) listOf(14) else emptyList()) + listOf(10, 3, 4, 5, 6, 7) +
         (if (car || DeviceForm.of(a) == "phone" && PhoneLook.style(a).isEmpty()) listOf(13) else emptyList())
 
     private var cur = -1
@@ -73,6 +74,8 @@ class TouchSettings(private val s: SettingsScreen) {
     fun show(first: Int) {
         val classic = PhoneLook.style(a) == "classic"
         root = object : FrameLayout(a) {
+            // Back from Android's page of the home app: whether it is on now.
+            override fun onWindowFocusChanged(has: Boolean) { super.onWindowFocusChanged(has); if (has && cur == 14) again() }
             override fun dispatchTouchEvent(e: MotionEvent): Boolean { rest45(); return super.dispatchTouchEvent(e) }
         }
         root.addView(Backdrop(a, !classic), FrameLayout.LayoutParams(-1, -1))
@@ -246,6 +249,7 @@ class TouchSettings(private val s: SettingsScreen) {
             9 -> s.langChoice()
             11 -> s.carPage()
             12 -> s.page.addView(rows(rest))
+            14 -> s.carLauncherPage()
             else -> s.draw(cur)
         }
     }
