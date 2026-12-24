@@ -5,6 +5,7 @@ import android.graphics.Color
 import android.graphics.ColorFilter
 import android.graphics.Paint
 import android.graphics.PixelFormat
+import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
@@ -20,6 +21,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
+import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 
 // The card of the channel list around its rows (sample 5A of 24 Dec), laid out anew from what activity_main.xml has: the
@@ -65,6 +67,7 @@ class ListHead(private val a: MainActivity, private val turn: (Int) -> Unit) {
         chips()
         search()
         foot()
+        a.recycler.layoutManager = Rows()
         a.recycler.setPadding(0, 0, px(8f), 0)
         a.recycler.addItemDecoration(SideLine())
         (a.recycler.layoutParams as LinearLayout.LayoutParams).topMargin = px(7f)
@@ -226,6 +229,19 @@ class ListHead(private val a: MainActivity, private val turn: (Int) -> Unit) {
         skyView.visibility = if (w == null) View.GONE else View.VISIBLE
         degrees.visibility = skyView.visibility
         if (w != null) { write(degrees, "${w.first}°"); sky.kind = w.second }
+    }
+
+    // Eight rows fill the list exactly, so the row after the last one seen begins just outside it. When the remote went to it
+    // and the card was laid out again before the list had moved, that row was thrown away, and the remote with it jumped up
+    // to the four buttons. So the list moves at once, and always keeps two rows ready above and below what is seen.
+    private inner class Rows : LinearLayoutManager(a) {
+        override fun calculateExtraLayoutSpace(state: RecyclerView.State, extraLayoutSpace: IntArray) {
+            extraLayoutSpace[0] = px(100f)
+            extraLayoutSpace[1] = px(100f)
+        }
+
+        override fun requestChildRectangleOnScreen(parent: RecyclerView, child: View, rect: Rect, immediate: Boolean, focusedChildVisible: Boolean) =
+            super.requestChildRectangleOnScreen(parent, child, rect, true, focusedChildVisible)
     }
 
     // Where in the list one is: a thin gold line on a pale one, at the right.
