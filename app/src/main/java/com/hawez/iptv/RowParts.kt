@@ -12,6 +12,7 @@ import android.graphics.Shader
 import android.graphics.drawable.Drawable
 import android.text.style.ReplacementSpan
 import android.widget.ImageView
+import coil.dispose
 import coil.load
 import java.text.Normalizer
 
@@ -74,17 +75,21 @@ object LogoTile {
     @Suppress("UNUSED_PARAMETER")
     fun put(v: ImageView, url: String, r: Float) {
         v.background = null
+        // The row was another channel's a moment ago: a logo of that one still on its way must not land here.
+        v.dispose()
         if (url.isEmpty()) v.setImageDrawable(null) else v.load(url)
     }
 }
 
-// How sharp a channel is: HD, FHD, 4K. Told by its name, until it was opened once: then by its picture, kept in "quality".
+// How sharp a channel is: SD, HD, FHD, 4K. The app looks at every channel by itself, each two days (QualityScan.kt), and keeps
+// what it saw in "quality"; until then its name tells.
 object Quality {
     private val WORDS = listOf("SD", "HD", "FHD", "4K")
     private val COLORS = listOf(0xB3FFFFFF.toInt(), 0xFF7FD4FF.toInt(), 0xFFFFE066.toInt(), 0xFFFF7AB8.toInt())
     private val K4 = Regex("\\b(4K|UHD)\\b")
     private val FHD = Regex("\\b(FHD|1080P?)\\b")
     private val HD = Regex("HD\\b")
+    private const val TWO_DAYS = 48 * 3_600_000L
     private var kept: HashMap<String, Int>? = null
 
     private fun prefs(c: Context) = c.applicationContext.getSharedPreferences("quality", Context.MODE_PRIVATE)
@@ -97,12 +102,25 @@ object Quality {
 
     // The picture on air is "h" lines high. A stream begins low and grows: the best one seen is kept.
     fun learn(c: Context, ch: Channel?, h: Int) {
-        if (ch == null || h <= 0 || isRadio(ch)) return
-        val t = when { h >= 2000 -> 3; h >= 1000 -> 2; h >= 700 -> 1; else -> 0 }
+        if (ch != null && h > 0 && !isRadio(ch) && tier(h) > (map(c)[key(ch.url)] ?: -1)) put(c, ch, h)
+    }
+
+    // What the look at a channel found: its highest picture, in lines; 0 = it could not be seen now, so what was known stays
+    // and it is looked at again after six hours.
+    fun found(c: Context, ch: Channel, h: Int) {
+        if (h > 0) put(c, ch, h)
+        prefs(c).edit().putLong("@" + key(ch.url), System.currentTimeMillis() - if (h > 0) 0L else TWO_DAYS - 6 * 3_600_000L).apply()
+    }
+
+    // Whether it is two days since the channel was looked at.
+    fun due(c: Context, ch: Channel): Boolean = Math.abs(System.currentTimeMillis() - prefs(c).getLong("@" + key(ch.url), 0L)) >= TWO_DAYS
+
+    private fun tier(h: Int) = when { h >= 2000 -> 3; h >= 1000 -> 2; h >= 700 -> 1; else -> 0 }
+
+    private fun put(c: Context, ch: Channel, h: Int) {
         val k = key(ch.url)
-        if (t <= (map(c)[k] ?: -1)) return
-        map(c)[k] = t
-        prefs(c).edit().putInt(k, t).apply()
+        map(c)[k] = tier(h)
+        prefs(c).edit().putInt(k, tier(h)).apply()
     }
 
     // The word and its colour; null when nothing tells.
