@@ -134,7 +134,7 @@ abstract class PlayerScreen : AppCompatActivity() {
             FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         )
 
-        // The Hawez mark over the picture.
+        // The Hawez mark over the picture, seen when a channel starts.
         showWatermark(findViewById(R.id.watermark), resources.getIdentifier("my_logo", "drawable", packageName), d)
     }
 
@@ -166,7 +166,7 @@ abstract class PlayerScreen : AppCompatActivity() {
 
             override fun onPlaybackStateChanged(state: Int) {
                 if (state != Player.STATE_READY) return
-                if (readyAt == 0L) readyAt = SystemClock.elapsedRealtime()
+                if (readyAt == 0L) { readyAt = SystemClock.elapsedRealtime(); flashMark(findViewById(R.id.watermark)) }
                 down.hide()
                 Downs.ok(this@PlayerScreen, playing)
             }
@@ -246,7 +246,7 @@ abstract class PlayerScreen : AppCompatActivity() {
             player?.clearMediaItems()
             down.hide()
             YouTube.play(this, videoBox, infoBar, link) { bad ->
-                if (bad == null) Downs.ok(this, c)
+                if (bad == null) { Downs.ok(this, c); flashMark(findViewById(R.id.watermark)) }
                 else if (turn.next(0)) playLink() else { YouTube.stop(); down.show(bad); Downs.fail(this, c); Problems.report(this, c, "YOUTUBE") }
             }
             return
