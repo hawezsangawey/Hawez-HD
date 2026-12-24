@@ -52,10 +52,15 @@ object Lists {
     }
 
     // The special group shown before the ordinary categories: the favourites, when there are any.
-    fun extra(c: Context, all: List<Channel>): List<String> =
-        if (all.any { it.url in favs(c) }) listOf(FAV) else emptyList()
+    fun extra(c: Context, all: List<Channel>): List<String> {
+        val f = favs(c)
+        return if (f.isNotEmpty() && all.any { it.url in f }) listOf(FAV) else emptyList()
+    }
 
     // The channels of the favourites group, or null when the group is an ordinary one.
-    fun pick(c: Context, all: List<Channel>, g: String): List<Channel>? =
-        if (g == FAV) all.filter { it.url in favs(c) } else null
+    fun pick(c: Context, all: List<Channel>, g: String): List<Channel>? {
+        if (g != FAV) return null
+        val f = favs(c)
+        return all.filter { it.url in f }
+    }
 }
