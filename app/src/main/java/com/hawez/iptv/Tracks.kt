@@ -15,6 +15,7 @@ import androidx.media3.common.Format
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.ExoPlayer
 
 // The name of a language as the viewer reads it.
 fun languageName(code: String?): String {
@@ -49,6 +50,9 @@ fun trackName(lang: String?, label: String?, channels: Int, n: Int): String {
 // their look (SubsPage.kt).
 // "only" keeps one of the two: C.TRACK_TYPE_AUDIO or C.TRACK_TYPE_TEXT (OK held, OkHold.kt); 0 shows both.
 object TrackMenu {
+    // The languages that sounds told of themselves while they were heard: the channel's link and the sound's number.
+    private val heard = HashMap<String, String>()
+
     private class Row(val name: String, val on: Boolean, val chips: List<String>, val pick: () -> Unit)
 
     private fun chips(f: Format, sound: Boolean): List<String> {
@@ -71,6 +75,7 @@ object TrackMenu {
         var textOn = false
         var na = 0
         var nt = 0
+        val link = (a as? PlayerScreen)?.onAir()?.url ?: ""
         for (g in p.currentTracks.groups) {
             val type = g.type
             if (type != C.TRACK_TYPE_AUDIO && type != C.TRACK_TYPE_TEXT) continue
@@ -83,7 +88,15 @@ object TrackMenu {
                     p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
                         .setTrackTypeDisabled(type, false).setOverrideForType(over).build()
                 }
-                if (type == C.TRACK_TYPE_AUDIO) audio.add(Row(trackName(f.language, f.label, 0, ++na), sel, chips(f, true), pick))
+                if (type == C.TRACK_TYPE_AUDIO) {
+                    na++
+                    // Many channels leave the language out of the list of their sounds, and tell it only in the sound itself: then
+                    // from there, as in the channel card.
+                    val own = (p as? ExoPlayer)?.audioFormat?.language
+                    if (sel && languageName(own).isNotEmpty()) heard["$link $na"] = own!!
+                    val lang = if (languageName(f.language).isNotEmpty()) f.language else heard["$link $na"]
+                    audio.add(Row(trackName(lang, f.label, 0, na), sel, chips(f, true), pick))
+                }
                 else { if (sel) textOn = true; text.add(Row(trackName(f.language, f.label, 0, ++nt).replace("دەنگی", "ژێرنووس"), sel, chips(f, false), pick)) }
             }
         }
