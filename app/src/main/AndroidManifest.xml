@@ -26,7 +26,7 @@
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.software.leanback" android:required="false" />
 
-    <!-- The capture apps that Guard.kt looks for (the same names as there). Without this list, Android 11
+    <!-- The capture apps, and those that change other apps, that Guard.kt looks for (the same names as there). Without this list, Android 11
          and later does not say whether another app is installed. -->
     <queries>
         <package android:name="com.guoshi.httpcanary" />
@@ -44,6 +44,15 @@
         <package android:name="com.egorovandreyrm.pcapremote" />
         <package android:name="lv.n3o.shark" />
         <package android:name="su.sniff.cepter" />
+        <package android:name="org.sandroproxy.drony" />
+        <package android:name="bin.mt.plus" />
+        <package android:name="bin.mt.plus.canary" />
+        <package android:name="com.gmail.heagoo.apkeditor" />
+        <package android:name="com.gmail.heagoo.apkeditor.pro" />
+        <package android:name="com.chelpus.lackypatch" />
+        <package android:name="org.lsposed.manager" />
+        <package android:name="de.robv.android.xposed.installer" />
+        <package android:name="org.meowcat.edxposed.manager" />
         <!-- The speech recogniser of the device (Voice.kt). -->
         <intent>
             <action android:name="android.speech.RecognitionService" />
