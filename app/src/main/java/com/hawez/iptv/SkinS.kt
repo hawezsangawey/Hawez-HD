@@ -67,8 +67,11 @@ class SkinWheel : SkinLook() {
             p.text((i + 1).toString() + if (c.url in d.favs) "  ★" else "", x - w / 2 + h * 1.4f, y + h * 0.24f, 17 * sc, cyan, true)
         }
         card(p, d)
-        p.text(d.group, 1540f, 40f, 30f, WHITE, align = 1)
-        p.keys(980f, 870f, 17f, gap = 16f)
+        // The category over the card and the keys beside it, on dark strips, clear of the channels of the arc.
+        p.box(40f, 356f, 560f, 408f, 26f, 0xE61E1450.toInt(), edge = 0x9600DCFF.toInt())
+        p.text(d.group, 300f, 382f, 28f, WHITE, align = 0, max = 480f)
+        p.box(590f, 820f, 1110f, 860f, 20f, 0xE61E1450.toInt())
+        p.keys(612f, 840f, 17f, gap = 14f)
     }
 }
 
