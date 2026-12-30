@@ -12,11 +12,12 @@ import android.widget.TextView
 // «پلاگینەکان»: everything extra the app can do, in one list (sample "plugins-1-menu"), opened from the receiver's menu.
 // ◀ on a tile: it opens; a switch: OK turns it on or off. The viewer keeps only those wanted: red takes one away, and it
 // waits in the Store, from where OK brings it back. Yellow moves a tile, blue says what it is. The switches are the same as
-// before (Features.kt), so what was chosen stays. Each plugin is in a file of its own: PlugDate, PlugQuake, PlugSignal, PlugAudio.
+// before (Features.kt), so what was chosen stays. Each plugin is in a file of its own: PlugDate, PlugQuake, PlugSignal, PlugAudio,
+// PlugMix, PlugBoot, PlugWeb.
 object Plug {
-    // "sign": the drawing and its colour (SettingsIcons.kt). Either "open" or "feature" (a switch).
+    // "tv": not on a phone or tablet. "sign": the drawing and its colour (SettingsIcons.kt). Either "open" or "feature" (a switch).
     class One(val key: String, val sign: String, val name: String, val about: String, val new: Boolean = false,
-        val feature: Features.One? = null, val sub: (Context) -> String = { "" }, val open: ((MainActivity) -> Unit)? = null)
+        val feature: Features.One? = null, val tv: Boolean = false, val sub: (Context) -> String = { "" }, val open: ((MainActivity) -> Unit)? = null)
 
     val SIGNAL = Features.One("plug_signal", "Quick Signal", false)
 
@@ -28,6 +29,10 @@ object Plug {
         One("quake", "gauge r", "بوومەلەرزە", "دوایین بوومەلەرزەکانی ناوچەکە و ئاگادارکردنەوە لە گۆشەی شاشە. زانیارییەکە چەند خولەکێک دوای ڕوودان دێت: بۆ زانیارییە، نەک ئاگاداری پێشوەختە.",
             true, sub = { PlugQuake.short(it) }) { PlugQuake.show(it) },
         One("signal", "wifi c", "Quick Signal", "پەنجەرەیەکی بچووک لەسەر کەناڵ: خێرایی ئینتەرنێت بە هێڵ، قەبارەی وێنە، FPS، کۆدێک و Buffer.", true, SIGNAL),
+        One("web", "globe g", "Web Control", "ڕیزکردن، دڵخواز، شاردنەوە و لێدانی کەناڵەکان لە وێبگەڕی مۆبایل یان کۆمپیوتەر، لەناو ماڵەکەت. گۆڕینەکان تەنها بۆ ئەم تیڤییەن.",
+            true, sub = { if (PhoneRemote.running()) "کار دەکات" else "کوژاوە" }) { PlugWeb.show(it) },
+        One("mix", "list y", "Skin Composer", "لیستی کەناڵەکان لە ڕووکارێک و کارتی کەناڵ لە ڕووکارێکی تر.", true, tv = true, sub = { PlugMix.short(it) }) { PlugMix.show(it) },
+        One("boot", "play o", "Boot Logo", "ئەنیمەیشنی کردنەوەی ئەپەکە هەڵبژێرە.", true, sub = { PlugBoot.short(it) }) { PlugBoot.show(it) },
         One("weather", "sun b", "کەشوهەوا", "کەشوهەوای شارەکەت، ئێستا و ٥ ڕۆژ.", sub = { City.now(it) }) { Plugins.weather(it) },
         One("multi", "grid p", "Multi-View", "چەند کەناڵ پێکەوە لەسەر یەک شاشە، لە دوگمەی سوور.", feature = Features.MULTI),
         One("shift", "back c", "Timeshift", "وەستاندنی کەناڵی ڕاستەوخۆ و گەڕانەوە بۆ دواوە، بە ⏯ ⏪ ⏩ یان لە MENU.", feature = Features.SHIFT),
@@ -46,10 +51,12 @@ object Plug {
     private fun out(c: Context) = set(c, "plug_out", setOf("quake"))
     fun has(c: Context, key: String) = key !in out(c)
 
+    private fun fit(c: Context) = if (PhoneLook.phone(c)) all.filter { !it.tv } else all
+
     // In the viewer's own order; a plugin that came later stands where the app puts it.
     private fun mine(c: Context): List<One> {
         val order = (prefs(c).getString("plug_order", "") ?: "").split(",")
-        return all.filter { has(c, it.key) }.withIndex().sortedBy { (i, p) -> order.indexOf(p.key).let { if (it < 0) i * 1.0 - 0.5 else it * 1.0 } }.map { it.value }
+        return fit(c).filter { has(c, it.key) }.withIndex().sortedBy { (i, p) -> order.indexOf(p.key).let { if (it < 0) i * 1.0 - 0.5 else it * 1.0 } }.map { it.value }
     }
 
     // A screen of the app came to the front, or left it (Trial.kt).
@@ -75,6 +82,9 @@ object Plug {
             if (away) {
                 p.feature?.let { prefs(a).edit().putBoolean(it.key, false).apply() }
                 if (p.key == "audio") PlugAudio.stop()
+                if (p.key == "web") PhoneRemote.stop()
+                if (p.key == "boot") prefs(a).edit().remove("boot").apply()
+                if (p.key == "mix") prefs(a).edit().remove("mix_bar").apply()
             }
             leave(a); watch(a)
             a.say(p.name + if (away) " لابرا · لە Store دەمێنێتەوە" else " دامەزرا")
@@ -118,7 +128,7 @@ object Plug {
 
         draw = { want ->
             w.body.removeAllViews()
-            val list = if (store) all.filter { !has(a, it.key) } else mine(a)
+            val list = if (store) fit(a).filter { !has(a, it.key) } else mine(a)
             val seen = set(a, "plug_seen", emptySet())
             val top = w.line()
             top.addView(w.word(if (store) "Store · ئەوانەی دانەمەزراون" else if (moving) "بە ◀ ▶ ▲ ▼ بیجوڵێنە، پاشان OK" else "پلاگینەکانی من · ${list.size}", 14f, RxWin.YELLOW, true))
