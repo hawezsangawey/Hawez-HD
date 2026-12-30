@@ -13,7 +13,7 @@ import android.widget.TextView
 // ◀ on a tile: it opens; a switch: OK turns it on or off. The viewer keeps only those wanted: red takes one away, and it
 // waits in the Store, from where OK brings it back. Yellow moves a tile, blue says what it is. The switches are the same as
 // before (Features.kt), so what was chosen stays. Each plugin is in a file of its own: PlugDate, PlugQuake, PlugSignal, PlugAudio,
-// PlugMix, PlugBoot, PlugWeb.
+// PlugMix, PlugBoot, PlugWeb; those the owner writes in the panel come after them (PlugHtml.kt).
 object Plug {
     // "tv": not on a phone or tablet. "sign": the drawing and its colour (SettingsIcons.kt). Either "open" or "feature" (a switch).
     class One(val key: String, val sign: String, val name: String, val about: String, val new: Boolean = false,
@@ -51,7 +51,7 @@ object Plug {
     private fun out(c: Context) = set(c, "plug_out", setOf("quake"))
     fun has(c: Context, key: String) = key !in out(c)
 
-    private fun fit(c: Context) = if (PhoneLook.phone(c)) all.filter { !it.tv } else all
+    private fun fit(c: Context) = (if (PhoneLook.phone(c)) all.filter { !it.tv } else all) + PlugHtml.items(c)
 
     // In the viewer's own order; a plugin that came later stands where the app puts it.
     private fun mine(c: Context): List<One> {
@@ -61,7 +61,7 @@ object Plug {
 
     // A screen of the app came to the front, or left it (Trial.kt).
     fun watch(a: Activity) { PlugQuake.watch(a); PlugSignal.watch(a) }
-    fun leave(a: Activity) { PlugQuake.leave(); PlugSignal.leave() }
+    fun leave(a: Activity) { PlugQuake.leave(); PlugSignal.leave(); PlugHtml.leave() }
 
     // "settings" opens the page of the profiles (Features.kt).
     fun show(a: MainActivity, settings: () -> Unit) {
