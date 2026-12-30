@@ -113,9 +113,9 @@ object RxExtras {
         val p = a.getSharedPreferences("kurdtv", Context.MODE_PRIVATE)
         // Each look: its key, its name, Premium or not, and what it keeps.
         class Look(val key: String, val name: String, val pay: Boolean, val keep: (android.content.SharedPreferences.Editor) -> Unit)
-        val looks = Style2.styles.map { (k, n) -> Look("s:$k", n, false) { it.putString("style", k).putString("list_style", "") } } +
+        val looks = Style2.styles.map { (k, n) -> Look("s:$k", if (k == "rich") "ڕەنگین" else n, false) { it.putString("style", k).putString("list_style", "") } } +
             listOf(Look("l:icone", "iCone", true) { it.putString("list_style", "icone") },
-                Look("l:rx", "ڕیسیڤەر (٩ کەناڵ)", true) { it.putString("list_style", "rx") }) +
+                Look("l:rx", "سادە", true) { it.putString("list_style", "rx") }) +
             Skins.ids.zip(Skins.names).map { (k, n) -> Look("l:$k", n, true) { it.putString("list_style", k) } }
         val ls = p.getString("list_style", "") ?: ""
         val nowLook = if (ls.isNotEmpty()) "l:$ls" else "s:" + Style2.of(a)
@@ -228,7 +228,8 @@ object RxExtras {
         override fun draw(c: android.graphics.Canvas) {
             val b = android.graphics.RectF(bounds)
             val w = b.width(); val h = b.height(); val x = b.left; val y = b.top
-            val back = when (kind) { "r1" -> 0xFF3B0764.toInt(); "r2" -> 0xFF064E3B.toInt(); "rx" -> 0xFF0E1E48.toInt(); else -> 0xFF16285E.toInt() }
+            val back = when (kind) { "r1" -> 0xFF3B0764.toInt(); "r2" -> 0xFF064E3B.toInt(); "rx" -> 0xFF0E1E48.toInt(); "b1" -> 0xFF041A5E.toInt()
+                "w1" -> 0xFF2B1C70.toInt(); "v1" -> 0xFF0D0A1C.toInt(); else -> 0xFF16285E.toInt() }
             box(c, x, y, x + w, y + h, back, 5 * dp)
             val line = when (kind) { "r1" -> 0x80FACC15.toInt(); "r2" -> 0x9934D399.toInt(); else -> 0x55FFFFFF }
             when (kind) {
@@ -239,8 +240,14 @@ object RxExtras {
                 "s4" -> { paint.style = android.graphics.Paint.Style.STROKE; paint.strokeWidth = 3 * dp; paint.color = 0xA6FFD400.toInt()
                     c.drawArc(android.graphics.RectF(x - w * .3f, y - h * .2f, x + w * .55f, y + h * 1.2f), -60f, 120f, false, paint) }
                 "s5" -> { box(c, x + w * .1f, y + h * .14f, x + w * .6f, y + h * .86f, 0xFF60A5FA.toInt(), 2 * dp); box(c, x + w * .13f, y + h * .2f, x + w * .57f, y + h * .8f, 0xFF16285E.toInt(), 2 * dp) }
-                else -> { if (kind == "rx") box(c, x, y, x + w, y + h * .2f, 0xFF2A5BD7.toInt())
-                    for (i in 0 until 4) box(c, x + w * .08f, y + h * (.3f + i * .16f), x + w * .62f, y + h * (.39f + i * .16f), if (i == 1) 0xFFFFD400.toInt() else line) }
+                "w1" -> { val r = h * .36f; val cx = x + w * .3f; val cy = y + h / 2
+                    paint.style = android.graphics.Paint.Style.FILL; paint.color = 0xFFE0B95A.toInt(); c.drawCircle(cx, cy, r, paint)
+                    paint.color = 0xFF2B1C70.toInt(); c.drawCircle(cx, cy, r * .78f, paint)
+                    paint.color = 0xFFFFF0BD.toInt(); paint.strokeWidth = 1.5f * dp
+                    c.drawLine(cx, cy, cx, cy - r * .6f, paint); c.drawLine(cx, cy, cx + r * .45f, cy + r * .2f, paint)
+                    for (i in 0 until 3) box(c, x + w * .58f, y + h * (.26f + i * .2f), x + w * .92f, y + h * (.36f + i * .2f), if (i == 0) 0xFF9A6BFF.toInt() else line, 2 * dp) }
+                else -> { if (kind == "rx" || kind == "b1") box(c, x, y, x + w, y + h * .2f, 0xFF2A5BD7.toInt()) else if (kind == "v1") box(c, x, y, x + w * .7f, y + h * .2f, 0xFF8F2BFF.toInt())
+                    for (i in 0 until 4) box(c, x + w * .08f, y + h * (.3f + i * .16f), x + w * .62f, y + h * (.39f + i * .16f), if (i != 1) line else if (kind == "v1") 0xFF8F33FF.toInt() else 0xFFFFD400.toInt()) }
             }
         }
         override fun setAlpha(alpha: Int) {}
