@@ -232,7 +232,7 @@ class MainActivity : PlayerScreen() {
         lblRed.setText(if (editMode) R.string.move_up else R.string.packages)
         lblGreen.setText(if (editMode) R.string.move_down else R.string.radio_tv)
         lblYellow.setText(if (editMode) R.string.edit_done else R.string.edit)
-        lblBlue.setText(if (editMode) R.string.clear_selection else R.string.settings)
+        lblBlue.text = if (editMode) getString(R.string.clear_selection) else "Menu"
     }
 
     fun showPackages() {
@@ -249,8 +249,8 @@ class MainActivity : PlayerScreen() {
         }.show()
     }
 
-    // Blue key: the receiver menu; a touched screen gets Settings.
-    fun showSettings() = if (DeviceForm.of(this) != "tv") settings(-1) else receiver()
+    // Blue key: the receiver menu, in a car too; a phone or tablet gets Settings.
+    fun showSettings() = if (DeviceForm.of(this) in listOf("tv", "car")) receiver() else settings(-1)
     fun receiver() = ReceiverMenu(this, { settings(it) }, { load() }, { resetOrder() }).show()
 
     private fun settings(at: Int) = SettingsScreen(this, prefs(), { load() }, { askCode() }, { resetOrder() },
