@@ -1,7 +1,7 @@
 package com.hawez.iptv
 
 // C1 «ڕیسیڤەری کلاسیک» (sample of 20 Dec): a receiver's dark list of eight channels on the left, each with its
-// logo, number, green name, a yellow bar of the programme and «$» for Premium; under them the stream and the S / Q
+// logo, number, green name and a yellow bar of the programme; under them the stream and the S / Q
 // bars, then the colour keys. Its info bar: a dark band framed in yellow, the number in yellow, small yellow tags,
 // the logo, the programme now and next with its minutes, the weather, the date and clock, S / Q and the keys.
 // Drawn in units of a 1280 × 720 screen (the size of the sample), scaled to the skin's 1600 × 900 drawing.
@@ -84,14 +84,10 @@ class SkinClassic : SkinLook() {
             val part = d.done(on)
             if (part > 0) p.box(105f, cy + 6, 105f + 98f * part.coerceAtMost(100) / 100f, cy + 13, 3.5f, yellow)
             p.text(on?.title ?: "", 213f, cy + 9, 13f, 0xFFEEEEEE.toInt(), max = 250f)
-            if (c.pay) {
-                p.box(477f, cy - 10, 499f, cy + 10, 4f, 0, edge = soft, ew = 1.5f)
-                p.text("$", 488f, cy, 13f, white, true, 0)
-            }
             if (c.url in d.favs) p.text("★", 470f, cy, 15f, yellow, align = 1)
         }
         val c = d.ch
-        p.text(if (c?.pay == true) "Premium / $" else "Free", 33f, 531f, 14f, yellow)
+        p.text("${d.sel + 1} / ${d.list.size}", 33f, 531f, 14f, yellow)
         if (d.rate.isNotEmpty()) p.text("Bitrate: ${d.rate}", 504f, 531f, 14f, yellow, align = 1)
         p.text(listOf(c?.group ?: "", kind(c?.url ?: ""), d.label, d.coding).filter { it.isNotEmpty() }.joinToString("  ·  "), 33f, 551f, 13f, yellow, max = 470f)
         p.text("S:", 33f, 578f, 14f, white)
@@ -120,7 +116,7 @@ class SkinClassic : SkinLook() {
         p.text(listOf(c?.group ?: "", kind(c?.url ?: ""), d.coding).filter { it.isNotEmpty() }.joinToString("  ·  "), 50f, 551f, 13f, soft, max = 370f)
         var x = 432f
         val tags = listOf(kind(c?.url ?: "") to true, "LAN" to true, "TXT" to false, (if (d.audio.isNotEmpty()) d.audio else "DD") to d.audio.isNotEmpty(),
-            "Free" to (c?.pay != true), "$" to (c?.pay == true), (d.label.ifEmpty { "SD" }) to d.label.isNotEmpty(),
+            (d.label.ifEmpty { "SD" }) to d.label.isNotEmpty(),
             (d.coding.ifEmpty { "H264" }) to d.coding.isNotEmpty(), "SUB" to false, "EPG" to (on != null))
         for ((t, lit) in tags) x = chip(p, x, 551f, t, lit)
         p.logo(c, 89f, 615f, 134f, 84f, 6f, 0xFFEEF2F8.toInt())
