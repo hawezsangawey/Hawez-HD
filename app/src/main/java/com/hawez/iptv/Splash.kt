@@ -23,6 +23,8 @@ import androidx.core.content.res.ResourcesCompat
 // Its ground is in the colours of the look chosen in Settings (Looks.kt).
 object Splash {
     fun show(a: Activity) {
+        // Another opening, chosen in the plugins (PlugBoot.kt).
+        if (PlugBoot.open(a)) return
         val root = a.findViewById<ViewGroup?>(android.R.id.content) ?: return
         // The channel behind it is not heard yet (Quiet.kt).
         Quiet.cover(a)
