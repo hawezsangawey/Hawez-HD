@@ -47,8 +47,11 @@ fun infoFor(a: Activity, box: LinearLayout): InfoView {
     }
     // The skins (Skin.kt), iCone (Icone.kt) and the second kind of style (Style2Bar.kt) bring their own bar.
     val style = Style2.of(a)
-    val skin = Skins.of(a)
-    val card: InfoView = if (skin != null) SkinBar(a, box, skin) else if (IconeList.on(a)) IconeBar(a, box) else if (style.isNotEmpty()) Style2Bar(a, box, style) else when (val kind = Looks.barOf(a)) {
+    // Or the bar of another look than the list's, put together in the plugins (PlugMix.kt).
+    val mix = PlugMix.bar(a)
+    val own = mix == PlugMix.MAIN
+    val skin = if (own) null else mix ?: Skins.of(a)
+    val card: InfoView = if (skin != null) SkinBar(a, box, skin) else if (!own && IconeList.on(a)) IconeBar(a, box) else if (!own && style.isNotEmpty()) Style2Bar(a, box, style) else when (val kind = Looks.barOf(a)) {
         "keys" -> InfoKeys(a, box)
         "card" -> InfoCard(a, box)
         "gold" -> InfoGold(a, box)
