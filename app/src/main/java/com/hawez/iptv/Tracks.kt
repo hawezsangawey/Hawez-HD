@@ -133,6 +133,13 @@ object TrackMenu {
         if (only != C.TRACK_TYPE_TEXT) {
             head("sound", ui.say("دەنگ", "الصوت", "Sound"), when (audio.size) { 0 -> ""; 1 -> ui.say("تەنها یەک دەنگ", "صوت واحد فقط", "Only one sound"); else -> "${audio.size} " + ui.say("دەنگ", "أصوات", "sounds") })
             if (audio.isEmpty()) none(ui.say("دەنگەکە هێشتا نەناسراوەتەوە", "لم يُعرف الصوت بعد", "The sound is not known yet")) else rows(audio)
+            // The sound of a radio over this picture (PlugAudio.kt).
+            if (a is MainActivity && Plug.has(a, "audio") && a.onAir()?.let { isRadio(it) } == false) {
+                val v = ui.row(ui.icon("sound"), "IP Audio" + (PlugAudio.now?.let { " · " + it.name } ?: ""), emptyList(), 16f) { dialog.dismiss(); PlugAudio.show(a) }
+                v.addView(ui.icon(if (ui.rtl) "left" else "right"), ui.box(18f, 18f))
+                put(v)
+                if (first == null) first = v
+            }
         }
         if (only != C.TRACK_TYPE_AUDIO) {
             head("subs", ui.say("ژێرنووس", "الترجمة", "Subtitles"))
