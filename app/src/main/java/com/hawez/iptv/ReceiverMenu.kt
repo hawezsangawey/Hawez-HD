@@ -122,7 +122,7 @@ class ReceiverMenu(
         val tiles = listOf(
             Triple("📡", "کەناڵەکان", "TV / Radio") to { d.dismiss(); a.showPackages() },
             Triple("⚙", "ڕێکخستن", "Settings") to { settings(0) },
-            Triple("🧩", "پلاگینەکان", "Plugins") to { settings(2) },
+            Triple("🧩", "پلاگینەکان", "Plugins") to { Plug.show(a) { settings(2) } },
             Triple("📶", "تۆڕ", "Network") to { settings(5) },
             Triple("ℹ", "زانیاری", "System Info") to { info() },
             Triple("⬆", "نوێکردنەوە", "Update") to { settings(6) },
