@@ -1,6 +1,6 @@
 package com.hawez.iptv
 
-// C1 «ڕیسیڤەری کلاسیک» (sample of 20 Dec): a receiver's dark list of eight channels on the left, each with its
+// «سەتەلایتی تاریک» (c1; sample of 20 Dec): a receiver's dark list of eight channels on the left, each with its
 // logo, number, green name and a yellow bar of the programme; under them the stream and the S / Q
 // bars, then the colour keys. Its info bar: a dark band framed in yellow, the number in yellow, small yellow tags,
 // the logo, the programme now and next with its minutes, the weather, the date and clock, S / Q and the keys.
@@ -19,21 +19,6 @@ class SkinClassic : SkinLook() {
         val r = draw()
         p.c.restore()
         return r
-    }
-
-    // The kind of stream, from its address.
-    private fun kind(url: String): String {
-        val u = url.substringBefore('?').substringBefore('|').lowercase()
-        return when {
-            u.startsWith("rtmp") -> "RTMP"
-            u.startsWith("rtsp") -> "RTSP"
-            u.endsWith(".m3u8") || "m3u8" in u -> "HLS"
-            u.endsWith(".mpd") -> "DASH"
-            u.endsWith(".mp4") || u.endsWith(".mkv") -> "MP4"
-            u.endsWith(".ts") -> "TS"
-            u.startsWith("http") && !u.contains(".") -> "WEB"
-            else -> "HLS"
-        }
     }
 
     private fun meter(p: Pen, x0: Float, x1: Float, y: Float, part: Int, c1: Int, c2: Int, pctX: Float, size: Float) {
@@ -89,7 +74,7 @@ class SkinClassic : SkinLook() {
         val c = d.ch
         p.text("${d.sel + 1} / ${d.list.size}", 33f, 531f, 14f, yellow)
         if (d.rate.isNotEmpty()) p.text("Bitrate: ${d.rate}", 504f, 531f, 14f, yellow, align = 1)
-        p.text(listOf(c?.group ?: "", kind(c?.url ?: ""), d.label, d.coding).filter { it.isNotEmpty() }.joinToString("  ·  "), 33f, 551f, 13f, yellow, max = 470f)
+        p.text(listOf(c?.group ?: "", streamKind(c?.url ?: ""), d.label, d.coding).filter { it.isNotEmpty() }.joinToString("  ·  "), 33f, 551f, 13f, yellow, max = 470f)
         p.text("S:", 33f, 578f, 14f, white)
         meter(p, 60f, 448f, 578f, d.s, 0xFF27D0F0.toInt(), 0xFF3E6CF0.toInt(), 504f, 14f)
         p.text("Q:", 33f, 603f, 14f, white)
@@ -113,13 +98,13 @@ class SkinClassic : SkinLook() {
         p.box(28f, 505f, 1250f, 693f, 10f, 0xEB0A0C10.toInt(), edge = 0xFFE9C33A.toInt(), ew = 2f)
         val nw = p.text(d.num.toString(), 50f, 527f, 23f, yellow, true)
         p.text(c?.name ?: "", 50f + nw + 12, 527f, 23f, white, true, max = 360f)
-        p.text(listOf(c?.group ?: "", kind(c?.url ?: ""), d.coding).filter { it.isNotEmpty() }.joinToString("  ·  "), 50f, 551f, 13f, soft, max = 370f)
+        p.text(listOf(c?.group ?: "", streamKind(c?.url ?: ""), d.coding).filter { it.isNotEmpty() }.joinToString("  ·  "), 50f, 551f, 13f, soft, max = 370f)
         var x = 432f
-        val tags = listOf(kind(c?.url ?: "") to true, "LAN" to true, "TXT" to false, (if (d.audio.isNotEmpty()) d.audio else "DD") to d.audio.isNotEmpty(),
+        val tags = listOf(streamKind(c?.url ?: "") to true, "LAN" to true, "TXT" to false, (if (d.audio.isNotEmpty()) d.audio else "DD") to d.audio.isNotEmpty(),
             (d.label.ifEmpty { "SD" }) to d.label.isNotEmpty(),
             (d.coding.ifEmpty { "H264" }) to d.coding.isNotEmpty(), "SUB" to false, "EPG" to (on != null))
         for ((t, lit) in tags) x = chip(p, x, 551f, t, lit)
-        p.logo(c, 89f, 615f, 134f, 84f, 6f, 0xFFEEF2F8.toInt())
+        p.logo(c, 102f, 615f, 116f, 80f, 6f, 0xFFEEF2F8.toInt())
         // The programme now: its bar, the minutes gone and how long it is; then the next.
         p.box(172f, 574f, 732f, 579f, 0f, 0xFF3A3F48.toInt())
         val part = d.done(on)
@@ -152,7 +137,7 @@ class SkinClassic : SkinLook() {
         // As on a channel (MainActivity): red the categories, green TV / Radio, yellow editing, blue the menu.
         keys(p, 1192f, 620f, listOf("پۆلەکان", "TV / Radio", "دەستکاری", "مێنیو"), 14f, true)
         var kx = 852f
-        val now = kind(c?.url ?: "")
+        val now = streamKind(c?.url ?: "")
         for (t in listOf("HLS", "MP4", "TS", "RTMP", "RTSP", "DASH", "WEB")) kx += p.text(t, kx, 647f, 11f, if (t == now) yellow else 0xFFAAAAAA.toInt(), t == now) + 16
     }
 }
