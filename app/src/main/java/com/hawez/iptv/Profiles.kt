@@ -6,8 +6,6 @@ import android.content.Context
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
-import android.os.Handler
-import android.os.Looper
 import android.text.InputFilter
 import android.view.Gravity
 import android.view.View
@@ -22,7 +20,7 @@ import org.json.JSONObject
 // Settings → Features → profiles: each one in the family has a profile of their own, with their own favourites
 // and channels watched last. A children's profile shows only the categories for children: those that the
 // parental lock does not close (Lock.kt), or, while the lock closes none, those whose names say children.
-// When there are two profiles or more, the app asks who is watching as it opens. Leaving a children's
+// Another profile is chosen there too («گۆڕینی پرۆفایل»); nothing is asked as the app opens. Leaving a children's
 // profile asks for the lock's PIN, when there is one.
 object Profiles {
     class One(val id: String, val name: String, val kids: Boolean, val color: String)
@@ -85,11 +83,10 @@ object Profiles {
         if (prefs(c).getString("profile", MAIN) == id) prefs(c).edit().putString("profile", MAIN).apply()
     }
 
-    // Who is watching? Asked as the app opens (after its opening screen), when there are two profiles or more.
-    fun ask(a: Activity) {
-        if (!on(a) || all(a).size < 2) return
-        Handler(Looper.getMainLooper()).postDelayed({ if (!a.isFinishing && !a.isDestroyed) pick(a) }, 2300)
-    }
+    // The app no longer asks who is watching as it opens: it stays in the profile used last, and another is chosen
+    // in Settings → Features. Kept, since MainActivity calls it.
+    @Suppress("UNUSED_PARAMETER")
+    fun ask(a: Activity) {}
 
     // The window of the profiles: a round sign for each, OK chooses. The app starts again in the one chosen.
     fun pick(a: Activity) {
