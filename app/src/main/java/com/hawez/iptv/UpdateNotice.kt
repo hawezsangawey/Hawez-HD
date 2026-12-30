@@ -64,7 +64,8 @@ class UpdateNotice private constructor(private val a: Activity, private val up: 
         // Called each time a screen of the app comes to the front. The server is asked at most once in six
         // hours; a version that must be installed is shown again every time.
         fun look(a: Activity) {
-            if (open != null || busy) return
+            // Not over a film or a trailer: the next screen asks.
+            if (open != null || busy || a is VodPlayActivity || a is VodLiveActivity) return
             val now = SystemClock.elapsedRealtime()
             if (asked != 0L && now - asked < EVERY_MS) {
                 val u = last
@@ -229,6 +230,8 @@ class UpdateNotice private constructor(private val a: Activity, private val up: 
 
     private fun show() {
         open = this
+        // The channel does not play behind it (Quiet.kt).
+        Quiet.hold(a)
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
 
         // While the new version is coming: how far it is, as a line and in words.
@@ -269,6 +272,7 @@ class UpdateNotice private constructor(private val a: Activity, private val up: 
         dialog.setOnDismissListener {
             gone = true
             if (open === this) open = null
+            Quiet.free(a)
         }
         dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         dialog.show()
