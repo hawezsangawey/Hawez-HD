@@ -94,7 +94,7 @@ abstract class PlayerScreen : AppCompatActivity() {
     // Called when the player is ready and no channel is playing yet.
     protected abstract fun onPlayerReady()
 
-    // Call once, right after setContentView.
+    // Once, right after setContentView.
     protected fun bindPlayerViews() {
         playerView = findViewById(R.id.player)
         infoBar = findViewById(R.id.infoBar)
@@ -105,8 +105,7 @@ abstract class PlayerScreen : AppCompatActivity() {
 
         val d = resources.displayMetrics.density
 
-        // A full-screen picture for radio. It lies over the station's logo and name,
-        // so those are seen only while the picture is missing or still loading.
+        // A full-screen picture for radio, over the station's logo and name.
         radioBg = ImageView(this)
         radioBg.scaleType = ImageView.ScaleType.CENTER_CROP
         radioBg.visibility = View.GONE
@@ -116,7 +115,7 @@ abstract class PlayerScreen : AppCompatActivity() {
             ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         )
 
-        // The owner's own logo over the picture, for channels that have one (admin panel).
+        // The owner's own logo over the picture (admin panel).
         markView = ImageView(this)
         markView.adjustViewBounds = true
         markView.visibility = View.GONE
@@ -126,8 +125,7 @@ abstract class PlayerScreen : AppCompatActivity() {
             if (r - l != oldR - oldL || b - t != oldB - oldT) videoBox.post { placeMark() }
         }
 
-        // The notice for a channel whose link is down. It lies over the picture and the logo,
-        // under the Hawez mark and the info bar.
+        // The notice for a channel whose link is down: under the Hawez mark and the info bar.
         down = DownNotice(this) { playLink() }
         videoBox.addView(
             down.view, videoBox.indexOfChild(markView) + 1,
@@ -168,6 +166,7 @@ abstract class PlayerScreen : AppCompatActivity() {
                 if (state != Player.STATE_READY) return
                 if (readyAt == 0L) { readyAt = SystemClock.elapsedRealtime(); flashMark(findViewById(R.id.watermark)) }
                 down.hide()
+                if (player?.videoFormat == null) Quiet.seen()
                 Downs.ok(this@PlayerScreen, playing)
             }
 
@@ -178,6 +177,7 @@ abstract class PlayerScreen : AppCompatActivity() {
             }
 
             override fun onRenderedFirstFrame() {
+                Quiet.seen()
                 picture = player?.videoSize
                 showResolution()
             }
@@ -194,6 +194,7 @@ abstract class PlayerScreen : AppCompatActivity() {
         })
         playerView.player = p
         player = p
+        Quiet.put(this)
         applySettings()
         guard.start()
         Notices.start(this)
@@ -232,8 +233,8 @@ abstract class PlayerScreen : AppCompatActivity() {
     }
 
     private fun playLink() {
-        // No link is given to the player while the traffic of this device can be watched; the notice says why.
-        if (guard.stops()) return
+        // No link while a new version is put on (Quiet.kt), or the traffic of this device can be watched (the notice says why).
+        if (Quiet.held || guard.stops()) return
         readyAt = 0L
         picture = null
         showResolution()
@@ -245,6 +246,7 @@ abstract class PlayerScreen : AppCompatActivity() {
             player?.stop()
             player?.clearMediaItems()
             down.hide()
+            if (Quiet.wait { if (player != null && turn.current == link) playLink() }) return
             YouTube.play(this, videoBox, infoBar, link) { bad ->
                 if (bad == null) { Downs.ok(this, c); flashMark(findViewById(R.id.watermark)) }
                 else if (turn.next(0)) playLink() else { YouTube.stop(); down.show(bad); Downs.fail(this, c); Problems.report(this, c, "YOUTUBE") }
@@ -255,7 +257,11 @@ abstract class PlayerScreen : AppCompatActivity() {
         if (Embed.of(link)) Embed.find(link, c) { if (turn.current == link && playing === c) give(it ?: link, c) } else give(link, c)
     }
 
+    // The channel once more, after the window of a new version was closed.
+    fun again() { if (player != null && playing != null) playLink() }
+
     private fun give(link: String, c: Channel?) {
+        if (Quiet.held) return
         // Premium channel, Free code: window P2 (Trial.kt).
         if (Premium.locked(link)) { player?.stop(); Premium.ask(this, c); return }
         // The channel's own light, contrast and colour (Picture.kt).
@@ -302,8 +308,7 @@ abstract class PlayerScreen : AppCompatActivity() {
         markView.load(c.mark)
     }
 
-    // Puts the logo in its place on the picture, sized by the picture's width. On a screen wider
-    // than the picture (a phone, for one) that corner is not the corner of the screen.
+    // Puts the logo in its place on the picture, sized by the picture's width.
     private fun placeMark() {
         val c = marked ?: return
         if (c.mark.isEmpty()) return
