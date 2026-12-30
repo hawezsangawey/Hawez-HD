@@ -15,6 +15,8 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import androidx.media3.common.C
+import androidx.media3.common.util.UnstableApi
 import coil.imageLoader
 import coil.request.ImageRequest
 import java.text.SimpleDateFormat
@@ -24,11 +26,12 @@ import java.util.Locale
 // The receiver skins chosen in Settings → ڕووکار → «لیستی کەناڵەکان» (pref list_style): each has its info bar
 // when zapping (SkinBar, through infoFor in InfoLine.kt) and its channel list (SkinList.kt). Everything is drawn
 // on one canvas as on a drawing 1600 × 900 (IcFrame in Icone.kt keeps 2% free at every side): the shapes and the
-// words by Pen, the logos as they come. The looks: SkinR.kt (R1, R2), SkinS.kt (S4, S5), SkinU.kt (U1),
-// SkinC.kt (C1).
+// words by Pen, the logos as they come. The looks: SkinR.kt (r1, r2), SkinS.kt (s4, s5), SkinU.kt (u1),
+// SkinC.kt (c1), SkinB.kt (b1), SkinW.kt (w1), SkinV.kt (v1).
 object Skins {
-    val ids = listOf("r1", "r2", "s4", "s5", "u1", "c1")
-    val names = listOf("R1 وەنەوشەیی و زێڕین", "R2 سەوزی زمرودی", "S4 کەوانە", "S5 پەنجەرە", "U1 Mini guide", "C1 ڕیسیڤەری کلاسیک")
+    val ids = listOf("r1", "r2", "s4", "s5", "u1", "c1", "b1", "w1", "v1")
+    val names = listOf("وەنەوشەیی و زێڕین", "سەوزی تێکەڵاو", "کەوانەیی", "شێوەی IPTV", "فول شاشە", "سەتەلایتی تاریک",
+        "شینی ڕیسیڤەر", "ڕۆلێکس", "مۆری شاهانە")
 
     fun of(c: Context): String? {
         if (PhoneLook.phone(c)) return null
@@ -44,6 +47,9 @@ object Skins {
         "s4" -> SkinWheel()
         "s5" -> SkinSplit()
         "c1" -> SkinClassic()
+        "b1" -> SkinBlue()
+        "w1" -> SkinWatch()
+        "v1" -> SkinViolet()
         else -> SkinGuide()
     }
 
@@ -104,6 +110,14 @@ class SkinData {
     var city = ""
     var temp = ""
     var ip = ""
+    // For SkinB, SkinW and SkinV: the picture's size, shape and frames, words under the picture or not, the network
+    // (netKind) and the next prayer.
+    var size = ""
+    var shape = ""
+    var fps = ""
+    var sub = false
+    var net = 0
+    var pray = ""
 
     fun at(off: Int): Pair<Channel?, Int> {
         if (list.isEmpty()) return Pair(null, -1)
@@ -126,6 +140,8 @@ abstract class SkinLook {
     open val rows = 9
     // Where the picture goes while the list is up (S5), on the drawing; null: it stays whole.
     open val window: RectF? = null
+    // Drawn again every second (the hands of the watch, SkinW.kt).
+    open val ticks = false
 }
 
 // Drawing on the drawing's units: shapes with gradients, words in the right font, bars, chips, logos and keys.
@@ -133,11 +149,22 @@ class Pen(val c: Canvas, private val v: View) {
     val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val ku = Skins.kurdish(v.context)
     var twelve = false
+    // Drawing the list, where the green key is another than on a channel.
+    var inList = false
+
+    // Draws in units of a screen 960 wide (the size of the samples).
+    fun at960(draw: () -> Unit) {
+        c.save()
+        c.scale(1600f / 960f, 1600f / 960f)
+        draw()
+        c.restore()
+    }
 
     private fun shade(l: Float, t: Float, r: Float, b: Float, c1: Int, c2: Int, across: Boolean) {
         p.shader = if (c1 == c2) null else if (across) LinearGradient(l, 0f, r, 0f, c1, c2, Shader.TileMode.CLAMP)
         else LinearGradient(0f, t, 0f, b, c1, c2, Shader.TileMode.CLAMP)
-        p.color = c1
+        // A shader is drawn as clear as the paint's colour is: with one, the colour is whole.
+        p.color = if (p.shader == null) c1 else 0xFFFFFFFF.toInt()
     }
 
     fun box(l: Float, t: Float, r: Float, b: Float, rad: Float, c1: Int, c2: Int = c1, across: Boolean = false, edge: Int = 0, ew: Float = 2f) {
@@ -223,7 +250,7 @@ class Pen(val c: Canvas, private val v: View) {
         return at
     }
 
-    // A channel's logo in a white box, or the first word of its name when it has none.
+    // A channel's logo in a white box (or none, when "back" is clear), or the first word of its name when it has none.
     fun logo(ch: Channel?, cx: Float, cy: Float, w: Float, h: Float, rad: Float = 9f, back: Int = 0xFFFFFFFF.toInt()) {
         box(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2, rad, back)
         if (ch == null) return
@@ -233,14 +260,18 @@ class Pen(val c: Canvas, private val v: View) {
             val dw = d.intrinsicWidth * k; val dh = d.intrinsicHeight * k
             d.setBounds((cx - dw / 2).toInt(), (cy - dh / 2).toInt(), (cx + dw / 2).toInt(), (cy + dh / 2).toInt())
             d.draw(c)
-        } else text(ch.name.trim().split(" ").firstOrNull { it.isNotEmpty() }?.take(6)?.uppercase(Locale.ROOT) ?: "", cx, cy, h * 0.3f, 0xFF333344.toInt(), true, 0, w - 8)
+        } else text(ch.name.trim().split(" ").firstOrNull { it.isNotEmpty() }?.take(6)?.uppercase(Locale.ROOT) ?: "", cx, cy, h * 0.3f, if (back ushr 24 < 128) 0xFFFFFFFF.toInt() else 0xFF333344.toInt(), true, 0, w - 8)
     }
 
-    // The colour keys and what they do, from x.
+    // The colour keys and what they do: in the list as SkinList.kt has them, on a channel as MainActivity.
+    fun words() = listOf(0xFFE5484D.toInt() to "پۆلەکان", 0xFF2EB872.toInt() to (if (inList) "دڵخواز" else "TV / Radio"),
+        0xFFF5C518.toInt() to "دەستکاری", 0xFF2F7BF5.toInt() to "Menu")
+
+    // The same from x.
     fun keys(x: Float, y: Float, size: Float = 18f, col: Int = 0xFFFFFFFF.toInt(), gap: Float = 22f) {
         var at = x
-        for ((k, word) in listOf(0xFFE5484D to "پۆلەکان", 0xFF2EB872 to "دڵخواز", 0xFFF5C518 to "ڕیزکردن", 0xFF2F7BF5 to "ڕێکخستن")) {
-            box(at, y - 8, at + 34, y + 9, 8f, k.toInt())
+        for ((k, word) in words()) {
+            box(at, y - 8, at + 34, y + 9, 8f, k)
             at += 42
             at += text(word, at, y, size, col) + gap
         }
@@ -259,8 +290,12 @@ class SkinView(c: Context, var look: SkinLook, private val list: Boolean) : View
         canvas.scale(f.s, f.s)
         val pen = Pen(canvas, this)
         pen.twelve = context.getSharedPreferences("kurdtv", Context.MODE_PRIVATE).getBoolean("clock12", false)
+        pen.inList = list
+        if (look.ticks) data.now = System.currentTimeMillis()
         if (list) look.list(pen, data) else look.bar(pen, data)
         canvas.restore()
+        // Only while it is seen: a hidden view is not drawn, and the next second is not asked for.
+        if (look.ticks && !list) postInvalidateDelayed(1000 - System.currentTimeMillis() % 1000)
     }
 }
 
@@ -277,6 +312,33 @@ internal fun skinTime(a: Activity, d: SkinData) {
             ?.takeIf { !it.isNaN() }?.let { String.format(Locale.US, "%.1f°C", it) } ?: ""
     } catch (_: Exception) { "" }
     d.ip = localIp()
+    if (d.now - prayAt > 30_000 || prayAt > d.now) {
+        prayAt = d.now
+        prayKept = try { Prayer.next(a, d.now).let { (i, at) -> "بانگی " + Prayer.NAMES[i] + " " + d.hm(at, prefs.getBoolean("clock12", false)) } } catch (_: Exception) { "" }
+        netKept = netKind(a)
+    }
+    d.pray = prayKept
+    d.net = netKept
+}
+
+// The next prayer and the network, looked for twice a minute.
+private var prayAt = 0L
+private var prayKept = ""
+private var netKept = 0
+
+// The kind of stream, from its address.
+internal fun streamKind(url: String): String {
+    val u = url.substringBefore('?').substringBefore('|').lowercase()
+    return when {
+        u.startsWith("rtmp") -> "RTMP"
+        u.startsWith("rtsp") -> "RTSP"
+        u.endsWith(".m3u8") || "m3u8" in u -> "HLS"
+        u.endsWith(".mpd") -> "DASH"
+        u.endsWith(".mp4") || u.endsWith(".mkv") -> "MP4"
+        u.endsWith(".ts") -> "TS"
+        u.startsWith("http") && !u.contains(".") -> "WEB"
+        else -> "HLS"
+    }
 }
 
 // The TV's address on the home network (as 192.168.1.20), looked for at most once a minute.
@@ -326,11 +388,18 @@ class SkinBar(private val a: Activity, private val box: LinearLayout, id: String
         rate(0)
     }
 
+    @OptIn(UnstableApi::class)
     override fun facts(size: String, coding: String, frames: String, audio: String, isHdr: Boolean, isLive: Boolean) {
         val p = Regex("(\\d{3,4})p").find(size)?.groupValues?.get(1)?.toIntOrNull() ?: 0
         v.data.label = when { p == 0 -> ""; p >= 2000 -> "4K"; p >= 1000 -> "FHD"; p >= 700 -> "HD"; else -> "SD" }
         v.data.coding = coding
         v.data.audio = audio
+        v.data.size = size
+        v.data.fps = frames
+        val e = if (size.isEmpty()) null else (a as? PlayerScreen)?.exo()
+        val r = e?.videoFormat?.let { if (it.height > 0) it.width.toFloat() / it.height else 0f } ?: 0f
+        v.data.shape = if (r in 1.7f..1.86f) "16:9" else if (r in 1.2f..1.4f) "4:3" else ""
+        v.data.sub = e?.currentTracks?.groups?.any { it.type == C.TRACK_TYPE_TEXT } == true
         skinTime(a, v.data)
         v.invalidate()
     }
