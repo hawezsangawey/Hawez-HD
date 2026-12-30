@@ -26,10 +26,8 @@ object Premium {
 fun payName(c: Channel, name: CharSequence = c.name): CharSequence = name
 fun payText(c: Channel): String = c.name
 
+// Called as a screen of the app comes to the front and leaves it (App in UpdateNotice.kt): the plugins at work (Plug.kt).
 object Trial {
-    @Suppress("UNUSED_PARAMETER")
-    fun watch(a: Activity) {}
-
-    @Suppress("UNUSED_PARAMETER")
-    fun leave(a: Activity) {}
+    fun watch(a: Activity) = Plug.watch(a)
+    fun leave(a: Activity) = Plug.leave(a)
 }
