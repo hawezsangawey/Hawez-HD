@@ -20,7 +20,8 @@ import java.net.URLEncoder
 // What the server says besides the list (/status): the words to show while the service is under repair, and
 // the words for a device that was sent away from its code. Read each time a list comes in, then every six hours
 // (every two minutes while under repair): the server answers 100,000 asks a day on Cloudflare's free plan.
-// With it come the words of the app changed in the panel (Words, Lang.kt) and what is new (WhatsNew.kt).
+// With it come the words of the app changed in the panel (Words, Lang.kt), what is new (WhatsNew.kt)
+// and the plugins written there (PlugHtml.kt).
 // Also: the reminders of the guide, and the extra rows of the red button.
 class Live(
     private val a: PlayerScreen,
@@ -100,7 +101,7 @@ class Live(
                 c.readTimeout = 10000
                 try { JSONObject(c.inputStream.bufferedReader().use { it.readText() }) } finally { c.disconnect() }
             } catch (_: Exception) { null } ?: return@Thread
-            a.runOnUiThread { if (!a.isFinishing && !a.isDestroyed) { Words.keep(a, o.optJSONObject("words")); WhatsNew.keep(a, o.optJSONArray("news")); said(o.optString("maint"), o.optString("kick")) } }
+            a.runOnUiThread { if (!a.isFinishing && !a.isDestroyed) { Words.keep(a, o.optJSONObject("words")); WhatsNew.keep(a, o.optJSONArray("news")); PlugHtml.keep(a, o.optJSONArray("plugs")); said(o.optString("maint"), o.optString("kick")) } }
         }.start()
     }
 
