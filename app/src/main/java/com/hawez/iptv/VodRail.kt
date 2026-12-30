@@ -93,14 +93,5 @@ class VodRail(private val a: Activity, private val pick: (String) -> Unit) {
     }
 }
 
-// The window of a «💎 Premium» film opened with a Free code.
-fun vodPremium(a: Activity, it: VodItem) {
-    val head = LinearLayout(a)
-    head.gravity = Gravity.CENTER_VERTICAL
-    head.layoutDirection = View.LAYOUT_DIRECTION_RTL
-    head.addView(Trial.coin(a, 64f, 34f))
-    head.addView(Trial.text(a, it.title, 22f, Color.WHITE, true), LinearLayout.LayoutParams(-2, -2).also { m -> m.marginStart = Trial.dp(a, 14f) })
-    val why = if (it.soon && it.early.length == 10) "بۆ Premium ئێستا · بۆ هەمووان " + kurdishDigits(it.early.substring(8).trimStart('0')) + "ی " +
-        kurdishDigits(it.early.substring(5, 7).trimStart('0')) else "ئەمە تەنها بۆ بەشداربووانی 💎 Premiumـە"
-    Trial.window(a, "فیلمی Premium", "PREMIUM", head, why, "بۆ کڕینی Premium پەیوەندیمان پێوە بکە", null, "گەڕانەوە")
-}
+// A film whose link the list kept on the TV does not have (one brought before everything was open to every code).
+fun vodPremium(a: Activity, it: VodItem) = Toastish.say(a, "«" + it.title + "» ئێستا بەردەست نییە، کەمێکی تر هەوڵ بدەوە")
