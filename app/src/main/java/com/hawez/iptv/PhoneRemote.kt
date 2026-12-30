@@ -56,7 +56,7 @@ object PhoneRemote {
             .flatMap { it.inetAddresses.toList() }.firstOrNull { it is Inet4Address && it.isSiteLocalAddress }?.hostAddress
     } catch (_: Exception) { null }
 
-    private fun start(c: Context): Boolean {
+    internal fun start(c: Context): Boolean {
         if (server != null) return true
         val r = SecureRandom()
         secret = (1..10).map { "abcdefghjkmnpqrstuvwxyz23456789"[r.nextInt(31)] }.joinToString("")
@@ -72,9 +72,9 @@ object PhoneRemote {
         return false
     }
 
-    fun stop() { val s = server; server = null; try { s?.close() } catch (_: Exception) {}; synchronized(phones) { phones.clear() } }
+    fun stop() { val s = server; server = null; PlugWeb.forget(); try { s?.close() } catch (_: Exception) {}; synchronized(phones) { phones.clear() } }
 
-    private fun link(): String? { val ip = address() ?: return null; val s = server ?: return null; return "http://$ip:${s.localPort}/?t=$secret" }
+    internal fun link(page: String = ""): String? { val ip = address() ?: return null; val s = server ?: return null; return "http://$ip:${s.localPort}/$page?t=$secret" }
 
     fun connected(): Int = synchronized(phones) { val now = SystemClock.elapsedRealtime(); phones.values.count { now - it < 120_000 } }
 
@@ -103,13 +103,15 @@ object PhoneRemote {
             out.write(b)
             out.flush()
         }
+        // «Web Control» (PlugWeb.kt): the six digits, for a computer that has no camera.
+        PlugWeb.enter(path, q, secret)?.let { send("200 OK", "text/html", it); return }
         if (q["t"] != secret || secret.isEmpty()) { send("403 Forbidden", "text/plain", "QR ـەکە لەسەر تیڤییەکە دووبارە بخوێنەوە"); return }
         synchronized(phones) { phones[k.inetAddress.hostAddress ?: "?"] = SystemClock.elapsedRealtime() }
         when (path) {
             "/" -> send("200 OK", "text/html", RemotePage.html(secret))
             "/k" -> send("200 OK", "text/plain", if (key(c, q["c"] ?: "")) "ok" else "no")
             "/s" -> send("200 OK", "text/plain", if (type(q["v"] ?: "")) "ok" else "no")
-            else -> send("404 Not Found", "text/plain", "")
+            else -> PlugWeb.answer(path, q, secret)?.let { (kind, body) -> send("200 OK", kind, body) } ?: send("404 Not Found", "text/plain", "")
         }
     }
 
