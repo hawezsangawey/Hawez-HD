@@ -24,6 +24,8 @@ import androidx.core.content.res.ResourcesCompat
 object Splash {
     fun show(a: Activity) {
         val root = a.findViewById<ViewGroup?>(android.R.id.content) ?: return
+        // The channel behind it is not heard yet (Quiet.kt).
+        Quiet.cover(a)
         val dp = a.resources.displayMetrics.density
         fun px(v: Float) = (v * dp).toInt()
         val look = Looks.now(a)
@@ -122,6 +124,6 @@ object Splash {
         fill.pivotX = 0f
         fill.scaleX = 0f
         fill.animate().scaleX(1f).setStartDelay(150).setDuration(800).start()
-        cover.animate().alpha(0f).setStartDelay(1000).setDuration(280).withEndAction { root.removeView(cover) }.start()
+        cover.animate().alpha(0f).setStartDelay(1000).setDuration(280).withEndAction { root.removeView(cover); Quiet.uncover() }.start()
     }
 }
