@@ -44,9 +44,10 @@ class SkinF : SkinLook() {
             if (on) p.box(14f, y - 27, 638f, y + 27, 10f, blue)
             val ink = if (on) 0xFFFFDE86.toInt() else white
             p.text(String.format(Locale.US, "%03d", n + 1), 20f, y, 30f, ink)
-            p.text((if (c.url in d.favs) "★ " else "") + payText(c), 112f, y, 31f, ink, false, -1, 395f)
+            p.text((if (c.url in d.favs) "★ " else "") + payText(c), 112f, y, 31f, ink, false, -1, 375f)
             val q = if (on && d.label.isNotEmpty()) d.label else Style2.quality(c)
-            p.text(if (q.isEmpty()) "$" else "$ $q", 621f, y, 30f, white, false, 1)
+            val at = p.quality(q, 628f, y, 36f)
+            p.text("$", at - 13, y, 30f, white, false, 1)
         }
         p.box(642f, 82f, 652f, 667f, 0f, 0xFF231F72.toInt())
         val all = d.list.size
@@ -95,12 +96,12 @@ class SkinF : SkinLook() {
             var at = 566f
             fun chip(t: String, fill: Int, ink: Int) {
                 if (t.isEmpty()) return
-                val w = wide(p, t, 22f) + 26
-                p.box(at, 779f, at + w, 815f, 6f, fill, edge = if (fill == 0) 0xFF8E8BE6.toInt() else 0)
-                p.text(t, at + w / 2, 797f, 22f, ink, true, 0)
+                val w = wide(p, t, 24f) + 26
+                p.box(at, 776f, at + w, 818f, 7f, if (fill == 0) 0xFF2A2785.toInt() else fill, edge = if (fill == 0) 0xFFB9B7FF.toInt() else 0)
+                p.text(t, at + w / 2, 797f, 24f, ink, true, 0)
                 at += w + 12
             }
-            chip(d.label, gold, 0xFF14102E.toInt())
+            if (d.label.isNotEmpty()) { p.quality(d.label, at + 82, 797f, 42f); at += 94 }
             chip(d.coding, 0, white)
             chip(d.audio, 0, white)
             chip(d.fps.filter { it.isDigit() }.let { if (it.isEmpty()) "" else "$it fps" }, 0, white)
