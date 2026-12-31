@@ -57,15 +57,12 @@ class SkinI : SkinLook() {
             if (on) p.box(64f, y - 24, 680f, y + 24, 3f, 0xFF0D1C63.toInt(), 0xFF070F3A.toInt(), edge = 0xFF1D3390.toInt(), ew = 1.5f)
             val ink = if (on) 0xFFFFFFFF.toInt() else silver
             p.text(String.format(Locale.US, "%04d", n + 1), 82f, y, 28f, ink, true)
-            p.text(payText(c), 174f, y, 28f, ink, true, -1, 370f)
-            // Its signs: a favourite, «$», and the picture's quality in a blue ball.
-            if (c.url in d.favs) p.text("♥", 574f, y, 25f, 0xFFFF5C7A.toInt(), true, 0)
-            p.text("$", 608f, y, 27f, 0xFFE8B820.toInt(), true, 0)
+            p.text(payText(c), 174f, y, 28f, ink, true, -1, 350f)
+            // Its signs: a favourite, «$», and the picture's quality.
+            if (c.url in d.favs) p.text("♥", 548f, y, 25f, 0xFFFF5C7A.toInt(), true, 0)
+            p.text("$", 582f, y, 27f, 0xFFE8B820.toInt(), true, 0)
             val q = (if (on) d.label else "").ifEmpty { Style2.quality(c) }
-            if (q.isNotEmpty()) {
-                p.box(624f, y - 17, 664f, y + 17, 17f, 0xFF122A86.toInt(), 0xFF081446.toInt())
-                p.text(q, 644f, y, if (q.length > 2) 15f else 18f, yellow, true, 0)
-            }
+            p.quality(q, 668f, y, 34f)
         }
         val all = d.list.size
         if (all > rows) (112f + 440f * d.sel / (all - 1)).let { p.box(684f, it, 689f, it + 50, 2f, 0xFF2C4FD0.toInt()) }
@@ -89,13 +86,13 @@ class SkinI : SkinLook() {
 
     // A small sign in a frame: blue with yellow when the channel has the thing, else grey. The place after it.
     private fun sign(p: Pen, x: Float, w: Float, s: String, on: Boolean): Float {
-        p.box(x, 596f, x + w, 634f, 5f, if (on) 0xFF1B45B8.toInt() else 0xFF26282C.toInt(), if (on) 0xFF0B2370.toInt() else 0xFF17191C.toInt(), edge = if (on) 0xFF6F92F5.toInt() else 0xFF4A4D52.toInt(), ew = 1.5f)
-        val ink = if (on) 0xFFF5E66A.toInt() else 0xFF84878C.toInt()
+        p.box(x, 590f, x + w, 636f, 6f, if (on) 0xFF1B45B8.toInt() else 0xFF26282C.toInt(), if (on) 0xFF0B2370.toInt() else 0xFF17191C.toInt(), edge = if (on) 0xFF6F92F5.toInt() else 0xFF4A4D52.toInt(), ew = 1.5f)
+        val ink = if (on) 0xFFFFF27A.toInt() else 0xFFA3A7AD.toInt()
         if (s == "lock") {
             val m = x + w / 2
-            p.box(m - 6, 602f, m + 6, 618f, 6f, 0, edge = ink, ew = 3f)
-            p.box(m - 10, 613f, m + 10, 628f, 3f, ink)
-        } else p.text(s, x + w / 2, 615f, if (s.length > 2) 19f else 23f, ink, true, 0)
+            p.box(m - 7, 597f, m + 7, 616f, 7f, 0, edge = ink, ew = 3.5f)
+            p.box(m - 12, 611f, m + 12, 629f, 3f, ink)
+        } else p.text(s, x + w / 2, 613f, if (s.length > 2) 23f else 28f, ink, true, 0)
         return x + w + 7
     }
 
@@ -106,15 +103,15 @@ class SkinI : SkinLook() {
             p.text(String.format(Locale.US, "%04d", d.num), 211f, 726f, 53f, yellow, true, 0)
             p.logo(c, 344f, 613f, 100f, 58f, 0f, 0)
             p.text(payText(c), 404f, 617f, 37f, yellow, true, -1, 330f)
-            p.text(d.group, 750f, 622f, 22f, silver, true, -1, 200f)
-            p.text("Hawez HD", 1068f, 622f, 22f, silver, true, 1)
-            var x = 1094f
-            x = sign(p, x, 48f, "EPG", d.epg(c).first != null)
-            x = sign(p, x, 50f, "SUB", d.sub)
-            x = sign(p, x, 32f, "$", true)
-            x = sign(p, x, 34f, "♥", c.url in d.favs)
-            x = sign(p, x, 32f, "lock", c.drm.isNotEmpty())
-            sign(p, x, 48f, d.label.ifEmpty { "HD" }, d.label.isNotEmpty() && d.label != "SD")
+            p.text(d.group, 750f, 622f, 22f, silver, true, -1, 130f)
+            p.text("Hawez HD", 1008f, 622f, 22f, silver, true, 1)
+            var x = 1021f
+            x = sign(p, x, 62f, "EPG", d.epg(c).first != null)
+            x = sign(p, x, 62f, "SUB", d.sub)
+            x = sign(p, x, 38f, "$", true)
+            x = sign(p, x, 40f, "♥", c.url in d.favs)
+            x = sign(p, x, 38f, "lock", c.drm.isNotEmpty())
+            if (d.label.isEmpty()) sign(p, x, 76f, "HD", false) else p.quality(d.label, x + 80, 613f, 41f)
             p.line(294f, 648f, 1372f, 648f, line, 2.5f)
             for ((i, k) in p.words().withIndex()) {
                 val l = 311f + (i % 2) * 240
