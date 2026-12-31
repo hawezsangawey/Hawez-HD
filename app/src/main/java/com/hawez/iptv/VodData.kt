@@ -192,7 +192,7 @@ object VodData {
     fun save(c: Context, key: String, pos: Long, dur: Long) {
         if (dur <= 0) return
         val o = seen(c)
-        if (pos > dur * 95 / 100) o.remove(key)
+        if (pos > dur * 95 / 100) { o.remove(key); finished(c, key) }
         else o.put(key, JSONObject().put("p", pos).put("d", dur).put("w", System.currentTimeMillis()))
         // Only the newest hundred are kept.
         if (o.length() > 100) {
@@ -210,6 +210,36 @@ object VodData {
         val d = o.optLong("d")
         return if (d <= 0) 0f else (o.optLong("p").toFloat() / d).coerceIn(0f, 1f)
     }
+
+    // How many minutes of it are left; 0 when not known.
+    fun left(c: Context, key: String): Int { val o = seen(c).optJSONObject(key) ?: return 0; return ((o.optLong("d") - o.optLong("p")) / 60_000L).toInt() }
+
+    // Those watched to the end, for the ✓ on them (the newest five hundred), and «لیستی من», what the viewer has put
+    // by: both kept on the TV only, for each profile its own.
+    private fun list(c: Context, k: String): List<String> = (prefs(c).getString(Profiles.key(c, k), "") ?: "").split('\n').filter { it.isNotEmpty() }
+    private fun keep(c: Context, k: String, l: List<String>) = prefs(c).edit().putString(Profiles.key(c, k), l.joinToString("\n")).apply()
+    private fun finished(c: Context, key: String) { val l = list(c, "vod_done"); if (l.lastOrNull() != key) keep(c, "vod_done", (l.filter { it != key } + key).takeLast(500)) }
+    fun done(c: Context): Set<String> = list(c, "vod_done").toHashSet()
+    fun isMine(c: Context, id: String) = id in list(c, "vod_mine")
+    // Put into the list, or taken out of it: true when it is in it now.
+    fun mine(c: Context, id: String): Boolean {
+        val l = list(c, "vod_mine")
+        keep(c, "vod_mine", if (id in l) l - id else listOf(id) + l)
+        return id !in l
+    }
+    fun myList(c: Context): List<VodItem> { val by = shown(c).associateBy { it.id }; return list(c, "vod_mine").mapNotNull { by[it] } }
+
+    // The episode to go on with: the one left halfway, else the one after the last watched to the end, else the first.
+    fun nextEp(c: Context, it: VodItem): Int {
+        if (!it.series) return 0
+        going(c).firstOrNull { x -> x.first.id == it.id }?.let { x -> if (x.second in it.eps.indices) return x.second }
+        val d = done(c)
+        val last = it.eps.indices.lastOrNull { i -> it.key(i) in d } ?: return 0
+        return if (last + 1 < it.eps.size) last + 1 else 0
+    }
+
+    // The wide picture of a film or an episode: YouTube's own of the video, else the poster.
+    fun wide(it: VodItem, i: Int): String { val l = it.link(i); return if (l.startsWith("yt:")) "https://i.ytimg.com/vi/" + l.removePrefix("yt:") + "/hqdefault.jpg" else it.poster }
 
     // «بەردەوامبوون لە سەیرکردن»: the films and series left halfway, the last first; with each, its episode.
     fun going(c: Context): List<Pair<VodItem, Int>> {
