@@ -1,8 +1,6 @@
 package com.hawez.iptv
 
-import android.view.Gravity
 import android.view.KeyEvent
-import android.view.TextureView
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
@@ -10,8 +8,6 @@ import android.widget.FrameLayout
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.ui.PlayerView
 import kotlin.math.roundToInt
 
 // The channel list of a receiver skin (Skin.kt), over the picture. It is opened and given the keys by the iCone
@@ -30,11 +26,9 @@ class SkinList(
     private var root: SkinView? = null
     private var sel = 0
     private var back: OnBackPressedCallback? = null
-    // The picture in the look's window (S5): a surface of its own, and the player and the channel it was given to.
-    private var glass: TextureView? = null
-    private var fed: ExoPlayer? = null
-    private var fedFor: Channel? = null
-    private var small = false
+    // The picture in the look's window (S5), seen to before each drawing.
+    private val pic = PicWindow(a, playing)
+    private val seen = ViewTreeObserver.OnPreDrawListener { shrink(); true }
     private val tick = object : Runnable {
         override fun run() {
             val v = root ?: return
@@ -53,7 +47,7 @@ class SkinList(
         sel = placeIn(list(), playing()).coerceAtLeast(0)
         val look = Skins.look(id)
         if (root == null) build(look) else root?.look = look
-        if (look.window == null) grow() else shrink()
+        if (look.window == null) pic.back() else shrink()
         render()
         hideZap()
         return true
@@ -66,7 +60,7 @@ class SkinList(
         (v.parent as? ViewGroup)?.removeView(v)
         root = null
         back?.isEnabled = false
-        grow()
+        pic.back()
     }
 
     private fun build(look: SkinLook) {
@@ -84,101 +78,9 @@ class SkinList(
         v.postDelayed(tick, 2000)
     }
 
-    // The picture into the look's window (S5), and back. The channel is drawn there on a surface made for the window: the
-    // player's own, made smaller, stayed whole or black on some TVs and boxes, and the window empty. The rest of the
-    // picture's box (YouTube, the radio, the notice of a channel that is down) is drawn smaller. Before each drawing it is
-    // seen to again, since a channel chosen in the list may bring a new part (YouTube) or the shoulder with it.
-    private val seen = ViewTreeObserver.OnPreDrawListener { shrink(); true }
-
     private fun shrink() {
         val v = root ?: return
-        val win = v.look.window ?: return
-        val vb = a.findViewById<ViewGroup>(R.id.videoBox) ?: return
-        if (vb.width <= 0 || vb.height <= 0 || v.width <= 0 || v.height <= 0) return
-        small = true
-        // A picture under Widevine may only be drawn on the player's own surface: that one is made smaller.
-        val safe = "widevine" in (playing()?.drm ?: "").lowercase()
-        val f = IcFrame(v.width, v.height)
-        val w = win.width() * f.s
-        val h = win.height() * f.s
-        val k = minOf(w / vb.width, h / vb.height)
-        val x = f.ox + win.left * f.s + (w - vb.width * k) / 2
-        val y = f.oy + win.top * f.s + (h - vb.height * k) / 2
-        for (i in 0 until vb.childCount) {
-            val c = vb.getChildAt(i)
-            if (c.id == R.id.infoBar) continue
-            if (c === glass || !safe && c.id == R.id.player) continue
-            c.pivotX = 0f
-            c.pivotY = 0f
-            c.scaleX = k
-            c.scaleY = k
-            c.translationX = x + k * c.left - c.left
-            c.translationY = y + k * c.top - c.top
-        }
-        if (safe) giveBack(vb) else show(vb, f.ox + win.left * f.s, f.oy + win.top * f.s, w, h)
-    }
-
-    // The channel in the window at "x", "y", as large as fits in "w" × "h" with its own shape.
-    @OptIn(UnstableApi::class)
-    private fun show(vb: ViewGroup, x: Float, y: Float, w: Float, h: Float) {
-        val p = (a as? PlayerScreen)?.exo() ?: return
-        val pv = a.findViewById<PlayerView>(R.id.player) ?: return
-        val t = glass ?: TextureView(a).also {
-            it.isFocusable = false
-            glass = it
-            vb.addView(it, vb.indexOfChild(pv) + 1, FrameLayout.LayoutParams(w.toInt(), h.toInt(), Gravity.TOP or Gravity.LEFT))
-        }
-        val v = p.videoSize
-        val shape = if (v.width > 0 && v.height > 0) v.width * v.pixelWidthHeightRatio / v.height else w / h
-        val tw = minOf(w, h * shape).roundToInt()
-        val th = minOf(h, w / shape).roundToInt()
-        val l = (x + (w - tw) / 2).roundToInt()
-        val top = (y + (h - th) / 2).roundToInt()
-        t.scaleX = 1f; t.scaleY = 1f; t.translationX = 0f; t.translationY = 0f
-        val at = t.layoutParams as FrameLayout.LayoutParams
-        if (at.width != tw || at.height != th || at.leftMargin != l || at.topMargin != top) {
-            at.width = tw; at.height = th; at.leftMargin = l; at.topMargin = top
-            // Not while the screen is being drawn.
-            t.post { t.layoutParams = at }
-        }
-        // Given again when the player was made anew, and after each channel: its own light and colour (Picture.kt) may have moved it.
-        if (fed !== p || fedFor !== playing()) {
-            fed = p
-            fedFor = playing()
-            p.setVideoTextureView(t)
-            pv.visibility = View.INVISIBLE
-        }
-    }
-
-    // The player's picture back in its own place.
-    private fun giveBack(vb: ViewGroup) {
-        val t = glass ?: return
-        glass = null
-        fed = null
-        fedFor = null
-        val p = (a as? PlayerScreen)?.exo()
-        a.findViewById<PlayerView>(R.id.player)?.let { pv ->
-            pv.visibility = View.VISIBLE
-            if (p != null) {
-                p.clearVideoTextureView(t)
-                pv.player = null
-                pv.player = p
-                // A channel with a light and colour of its own has a surface for them.
-                val own = pv.findViewById<ViewGroup?>(androidx.media3.ui.R.id.exo_content_frame)
-                if (own != null) for (i in 0 until own.childCount) (own.getChildAt(i) as? TextureView)?.let { p.setVideoTextureView(it) }
-            }
-        }
-        vb.removeView(t)
-    }
-
-    private fun grow() {
-        if (!small) return
-        small = false
-        val vb = a.findViewById<ViewGroup>(R.id.videoBox) ?: return
-        giveBack(vb)
-        for (i in 0 until vb.childCount) vb.getChildAt(i).let { it.scaleX = 1f; it.scaleY = 1f; it.translationX = 0f; it.translationY = 0f }
-        // The religious shoulder places the picture its own way again.
-        if (Shoulder.shown) { Shoulder.close(); Shoulder.place(a, playing(), true) }
+        pic.put(v, v.look.window ?: return)
     }
 
     private fun render() {
