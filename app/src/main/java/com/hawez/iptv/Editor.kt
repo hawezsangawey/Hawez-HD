@@ -12,6 +12,7 @@ import android.widget.Toast
 // «چەند کەناڵ» (MULTI): OK ticks channels; red hides them, green makes them favourites, yellow moves them,
 // blue locks them. A remote without colour keys uses 1–4 (MainActivity.kt). Channels pinned in the panel (📌)
 // never move. Hidden channels are left out of the list outside Edit mode; locked ones ask for the PIN.
+// On a TV and in a car it all has a screen of its own (EditScreen.kt); EditUi.kt is for a phone and a tablet.
 class Editor(private val a: MainActivity) {
     enum class Mode { PICK, MOVE, MULTI }
 
@@ -20,6 +21,7 @@ class Editor(private val a: MainActivity) {
     // The order before «جوڵاندن», for BACK.
     private var before: List<Channel>? = null
     private val ui by lazy { EditUi(a, this) }
+    private val full by lazy { EditScreen(a, this) }
 
     private fun prefs() = a.getSharedPreferences("kurdtv", Context.MODE_PRIVATE)
     private fun toast(s: String) = Toast.makeText(a, Lang.tr(a, s), Toast.LENGTH_SHORT).show()
@@ -50,8 +52,9 @@ class Editor(private val a: MainActivity) {
         a.setFullscreen(false)
         a.selected.clear()
         refill()
+        if (!PhoneLook.phone(a)) full.open()
         ui()
-        toast("دۆخی دەستکاری: OK لەسەر کەناڵێک دابگرە")
+        if (!full.isOpen) toast("دۆخی دەستکاری: OK لەسەر کەناڵێک دابگرە")
     }
 
     fun exit() {
@@ -87,7 +90,15 @@ class Editor(private val a: MainActivity) {
         a.tvGroup.setTextColor(if (a.editMode) Color.parseColor("#FFE066") else Color.WHITE)
         if (a.editMode) a.tvInfo.text = info()
         else if (a.shown.isNotEmpty()) a.updateFooter(0) else a.tvInfo.text = ""
-        ui.banner()
+        show()
+    }
+
+    // The screen of Edit mode as it now is; at its end the channel list again (or the skin's own).
+    private fun show() {
+        if (!full.isOpen) return ui.banner()
+        if (a.editMode) return full.render()
+        full.close()
+        a.setFullscreen(false)
     }
 
     // The four keys on the list's card say what they do in this mode.
@@ -131,7 +142,7 @@ class Editor(private val a: MainActivity) {
         a.adapter.refresh()
         a.tvInfo.text = info()
         chips()
-        ui.banner()
+        show()
     }
 
     // The colour keys while editing (or 2, 3, 1 on a remote without them).
@@ -207,6 +218,7 @@ class Editor(private val a: MainActivity) {
         else if (d < 0) a.shown.firstOrNull { it.url in a.selected }
         else a.shown.lastOrNull { it.url in a.selected }
         reshow(anchor, true)
+        if (full.isOpen) full.render()
     }
 
     private fun place(at: Int) {
@@ -254,6 +266,7 @@ class Editor(private val a: MainActivity) {
         sel.forEach { if ((it in f) != add) Lists.toggleFav(a, it) }
         a.adapter.favs = Lists.favs(a)
         a.adapter.refresh()
+        if (full.isOpen) full.render()
         toast(if (add) "★ زیادکرا بۆ دڵخوازەکان" else "لە دڵخوازەکان لابرا")
     }
 
@@ -269,6 +282,7 @@ class Editor(private val a: MainActivity) {
                 Lock.setChans(a, if (add) l + sel else l - sel.toSet())
                 a.adapter.locked = Lock.chans(a)
                 a.adapter.refresh()
+                if (full.isOpen) full.render()
                 toast(if (add) "🔒 داخرا" else "کرایەوە")
             }
             ok
@@ -283,6 +297,7 @@ class Editor(private val a: MainActivity) {
         setHidden(if (add) h + sel else h - sel.toSet())
         a.adapter.hidden = hidden()
         a.adapter.refresh()
+        if (full.isOpen) full.render()
         toast(if (add) "شاردرایەوە: لە دەرەوەی دۆخی دەستکاری دیار نابێت" else "دەرخرایەوە")
     }
 
@@ -292,8 +307,9 @@ class Editor(private val a: MainActivity) {
         if (mode == Mode.MOVE) when (e.keyCode) {
             KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_CHANNEL_UP -> { move(-1); return true }
             KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_CHANNEL_DOWN -> { move(1); return true }
-            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> { finishMove(); return true }
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> { if (e.repeatCount == 0) finishMove(); return true }
         }
+        if (full.isOpen) return full.key(e)
         val f = a.currentFocus
         if (f != null && a.recycler.findContainingViewHolder(f) != null &&
             (e.keyCode == KeyEvent.KEYCODE_DPAD_LEFT || e.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT)) return true
