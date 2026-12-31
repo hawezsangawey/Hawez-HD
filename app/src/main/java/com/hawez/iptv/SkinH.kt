@@ -47,8 +47,9 @@ class SkinH : SkinLook() {
             }
             val ink = if (on) plum else white
             p.text(String.format(Locale.US, "%03d", n + 1), 43f, y, 26f, ink)
-            p.text(payText(c), 158f, y, 27f, ink, false, -1, 350f)
-            p.text(if (c.url in d.favs) "★" else "$", 543f, y, 26f, if (on) 0xFF7E7577.toInt() else white, false, 0)
+            p.text(payText(c), 158f, y, 27f, ink, false, -1, 285f)
+            p.quality((if (on) d.label else "").ifEmpty { Style2.quality(c) }, 522f, y, 33f, on)
+            p.text(if (c.url in d.favs) "★" else "$", 547f, y, 26f, if (on) 0xFF5E5557.toInt() else white, false, 0)
         }
         // How far down the list it is.
         val all = d.list.size
@@ -69,43 +70,29 @@ class SkinH : SkinLook() {
         p.text(listOf(d.label, d.coding, d.audio).filter { it.isNotEmpty() }.joinToString(" "), 587f, 848f, 23f, soft, false, 1, 190f)
     }
 
-    private fun disc(p: Pen, x: Float, on: Boolean) = p.box(x - 23, 572f, x + 23, 618f, 23f, if (on) silver else 0xFF3A3D3D.toInt())
-    private fun ring(p: Pen, x: Float, y: Float, r: Float, col: Int) = p.box(x - r, y - r, x + r, y + r, r, 0, edge = col, ew = 3f)
+    // A round sign: silver with black on it when the channel has the thing, else dark with a pale one.
+    private fun disc(p: Pen, x: Float, on: Boolean): Int {
+        p.box(x - 30, 562f, x + 30, 622f, 30f, if (on) 0xFFFFFFFF.toInt() else 0xFF34363A.toInt(), if (on) silver else 0xFF26282B.toInt())
+        return if (on) 0xFF121114.toInt() else 0xFFA9ABAE.toInt()
+    }
 
     override fun bar(p: Pen, d: SkinData) {
         val c = d.ch ?: return
-        val pale = 0xFFB9B9B6.toInt()
         val full = 0xFFFFFFFF.toInt()
-        val y = 595f
-        p.box(95f, 560f, 580f, 630f, 35f, black)
-        disc(p, 134f, true)
-        ring(p, 134f, y, 15f, full)
-        p.text("$", 134f, y, 23f, full, true, 0)
+        val y = 592f
+        p.box(95f, 552f, 706f, 632f, 40f, black)
+        p.text("$", 139f, y, 36f, disc(p, 139f, true), true, 0)
         // The guide has this channel.
-        val epg = d.epg(c).first != null
-        disc(p, 196f, epg)
-        ring(p, 196f, y, 16f, if (epg) full else pale)
-        p.text("EPG", 196f, y, 12f, if (epg) full else pale, true, 0)
-        val hd = d.label.isNotEmpty() && d.label != "SD"
-        disc(p, 257f, hd)
-        p.box(241f, 585f, 273f, 605f, 5f, if (hd) full else pale)
-        p.text(d.label.ifEmpty { "HD" }, 257f, y, 13f, 0xFF8D8583.toInt(), true, 0)
-        // A favourite: the folder with a star, else with a cross.
-        val fav = c.url in d.favs
-        disc(p, 319f, fav)
-        val f = if (fav) full else pale
-        p.shape(floatArrayOf(306f, 588f, 312f, 582f, 332f, 582f, 332f, 608f, 306f, 608f), 0, edge = f)
-        if (fav) p.text("★", 319f, 596f, 16f, f, false, 0) else { p.line(314f, 591f, 324f, 601f, f, 3f); p.line(324f, 591f, 314f, 601f, f, 3f) }
-        // A protected channel: the lock.
-        val key = c.drm.isNotEmpty()
-        disc(p, 380f, key)
-        val k = if (key) full else pale
-        p.box(373f, 580f, 387f, 600f, 7f, 0, edge = k, ew = 3f)
-        p.box(367f, 593f, 393f, 608f, 4f, if (key) silver else 0xFF3A3D3D.toInt(), edge = k, ew = 3f)
-        disc(p, 440f, d.sub)
-        p.text("SUB", 440f, y, 20f, if (d.sub) full else pale, false, 0)
-        p.box(480f, 572f, 567f, 618f, 23f, 0xFFD9C9C4.toInt())
-        p.text("Auto", 523f, y, 24f, full, true, 0)
+        p.text("EPG", 207f, y, 22f, disc(p, 207f, d.epg(c).first != null), true, 0)
+        // A favourite, a protected channel, words under the picture.
+        p.text("★", 275f, y, 34f, disc(p, 275f, c.url in d.favs), false, 0)
+        val k = disc(p, 343f, c.drm.isNotEmpty())
+        p.box(335f, 574f, 351f, 597f, 8f, 0, edge = k, ew = 4f)
+        p.box(329f, 590f, 357f, 611f, 4f, k)
+        p.text("SUB", 411f, y, 22f, disc(p, 411f, d.sub), true, 0)
+        if (d.label.isEmpty()) p.text("HD", 496f, y, 30f, 0xFFA9ABAE.toInt(), true, 0) else p.quality(d.label, 546f, y, 51f)
+        p.box(562f, 565f, 688f, 619f, 27f, 0xFFF4EDEA.toInt(), silver)
+        p.text(d.shape.ifEmpty { "Auto" }, 625f, y, 31f, 0xFF121114.toInt(), true, 0)
 
         p.box(102f, 644f, 827f, 882f, 44f, black)
         p.box(136f, 681f, 228f, 725f, 12f, 0xFF363539.toInt())
