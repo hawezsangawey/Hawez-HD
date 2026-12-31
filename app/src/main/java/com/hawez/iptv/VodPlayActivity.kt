@@ -32,11 +32,11 @@ import androidx.media3.ui.PlayerView
 // A film or an episode of Hawez VOD, full screen. Its own link (mp4, m3u8, mpd) plays here; a YouTube one ("yt:" and
 // its id) in YouTube's own player, in a web page. Both have the same bar (VodBar.kt): any key shows it, and it goes by
 // itself after five seconds, or stays while the picture is stopped. ◀ ▶ go back or on ten seconds (held: faster),
-// OK stops and goes on. Red (or 1): from the start; green (or 2, MENU): the speed; yellow (or 3): the sound and the
+// OK stops and goes on. The picture always fills the screen, the bar over it. Red (or 1): from the start; green (or 2, MENU): the speed; yellow (or 3): the sound and the
 // subtitles, when there is a choice; blue (or 4): the next episode; 5 or INFO: the rest
 // of it on the phone, by a QR code (VodPhone.kt). It starts where it was left (VodData.kt), and a
 // series goes on to its next episode by itself (unless the panel says not). While its intro plays OK jumps over it.
-// A subtitle file of the panel is shown under the picture. "trailer": its trailer, played once. Three episodes played
+// A subtitle file of the panel is shown at once; those of YouTube never by themselves, only by the yellow key. "trailer": its trailer, played once. Three episodes played
 // one after another with no key pressed ask «هێشتا سەیر دەکەیت؟» before the fourth (VodAsk.kt). Back goes back to VOD.
 @OptIn(UnstableApi::class)
 class VodPlayActivity : AppCompatActivity() {
@@ -51,7 +51,7 @@ class VodPlayActivity : AppCompatActivity() {
     private var view: PlayerView? = null
     private var web: WebView? = null
     private lateinit var root: FrameLayout
-    // The picture, and the bar under it.
+    // The picture, and the bar over it.
     private lateinit var stage: FrameLayout
     private lateinit var bar: VodBar
     private var trailer = false
@@ -75,10 +75,19 @@ class VodPlayActivity : AppCompatActivity() {
         val i = inIntro()
         if (i != intro) { intro = i; keys(); if (i) show() }
         if (bar.open && aim < 0) bar.time(now(), all(), on())
+        if (bar.open) bar.tag(sharp())
         h.postDelayed(this, 500)
     } }
     private fun all(): Double = player?.let { if (it.duration > 0) it.duration / 1000.0 else 0.0 } ?: ytAll
     private fun on() = player?.playWhenReady ?: ytOn
+    // How sharp the picture is; a film of YouTube is named so.
+    private fun sharp(): String {
+        if (web != null) return "YouTube"
+        val s = player?.videoSize ?: return ""
+        return when { s.width == 0 -> ""; s.width >= 3000 || s.height >= 1600 -> "4K"; s.width >= 1800 || s.height >= 1000 -> "FHD"; s.width >= 1200 || s.height >= 700 -> "HD"; else -> "SD" }
+    }
+    // The subtitles of YouTube, turned on by the viewer for this film.
+    private var cc = false
     private val h = Handler(Looper.getMainLooper())
     private val hide = Runnable { if (on()) bar.hide() }
     // Where ◀ ▶ are going, in seconds, until they are let go; -1: nowhere.
@@ -115,10 +124,14 @@ class VodPlayActivity : AppCompatActivity() {
         }
         root.addView(stage, FrameLayout.LayoutParams(-1, -1))
         bar = VodBar(this, root, stage) { p -> if (all() > 0) { jump(all() * p); show() } }
+        // The subtitle stands over the bar while it is shown.
+        bar.onOpen = { o -> lift(o) }
         setContentView(root)
         begin()
         h.postDelayed(watch, 500)
     }
+
+    private fun lift(up: Boolean) { view?.subtitleView?.translationY = if (up) -165 * resources.displayMetrics.density else 0f }
 
     // The film, or the episode "ep", from where it was left.
     private fun begin() {
@@ -132,6 +145,7 @@ class VodPlayActivity : AppCompatActivity() {
         if (link.startsWith("yt:")) youtube(link.removePrefix("yt:"), from) else media(link, from, if (trailer) "" else it.sub)
         bar.set(it.title, if (trailer) "ترەیلەر" else if (it.series) (if (it.eps.any { x -> x.s > 1 }) "وەرزی " + kurdishDigits(it.eps[ep].s.toString()) + " · " else "") + it.eps[ep].t.ifEmpty { "ئەڵقەی " + kurdishDigits((ep + 1).toString()) } else "", it.poster)
         intro = false
+        cc = false
         keys()
         h.removeCallbacks(keep)
         h.postDelayed(keep, 5000)
@@ -160,6 +174,7 @@ class VodPlayActivity : AppCompatActivity() {
         val g = player?.currentTracks?.groups
         if (g != null && (g.any { it.type == C.TRACK_TYPE_TEXT } || g.filter { it.type == C.TRACK_TYPE_AUDIO }.sumOf { it.length } > 1))
             l.add(VodKey(VodBar.YELLOW, "دەنگ و ژێرنووس") { TrackMenu.show(this, player) })
+        if (web != null) l.add(VodKey(VodBar.YELLOW, if (cc) "ژێرنووس: کراوە" else "ژێرنووس: کوژاوە") { cc = !cc; js(if (cc) "ccOn()" else "ccOff()"); keys(); show() })
         if (nextUp()) l.add(VodKey(VodBar.BLUE, "ئەڵقەی دواتر") { stopAll(); ep++; begin() })
         // Left out while «Skip Intro» needs the room.
         if (!trailer && !intro && item?.let { VodPhone.can(it.link(ep)) } == true) l.add(VodKey(VodPhone.KEY, "5 · مۆبایل") { phone() })
@@ -237,6 +252,7 @@ class VodPlayActivity : AppCompatActivity() {
         p.playWhenReady = true
         player = p
         view = v
+        lift(bar.open)
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -248,6 +264,7 @@ class VodPlayActivity : AppCompatActivity() {
         w.webChromeClient = WebChromeClient()
         w.isFocusable = false
         w.addJavascriptInterface(object {
+            @JavascriptInterface fun none() { h.post { if (web === w && cc) { cc = false; keys(); Toastish.say(this@VodPlayActivity, "ئەم ڤیدیۆیە ژێرنووسی نییە") } } }
             @JavascriptInterface fun err(code: Int) { h.post { bar.ready(); Toastish.say(this@VodPlayActivity, YouTube.why(code)) } }
             @JavascriptInterface fun end() { h.post { ended() } }
             // YouTube's player is on the page: it is uncovered at once.
@@ -255,12 +272,7 @@ class VodPlayActivity : AppCompatActivity() {
             @JavascriptInterface fun st(n: Int) { h.post { if (web != null) { val o = ytOn; ytOn = n == 1 || n == 3; if ((n == 2 && o) || (n == 1 && !o && bar.open)) show() } } }
             @JavascriptInterface fun at(p: Double, d: Double) { if (aim < 0) ytAt = p; ytAll = d }
         }, "H")
-        val html = "<html><head>${YouTube.HEAD}<meta name=viewport content='width=device-width,initial-scale=1'><style>html,body,#p{margin:0;width:100%;height:100%;background:#000;overflow:hidden}</style></head><body><div id=p></div>" +
-            "<script src='https://www.youtube.com/iframe_api'></script><script>var pl;" +
-            "function onYouTubeIframeAPIReady(){pl=new YT.Player('p',{width:'100%',height:'100%',videoId:'$id',playerVars:{autoplay:1,controls:0,disablekb:1,fs:0,iv_load_policy:3,rel:0,playsinline:1,${YouTube.who(this)},start:${from / 1000}}," +
-            "events:{onReady:function(e){H.up();e.target.setPlaybackRate($speed);e.target.playVideo()},onStateChange:function(e){H.st(e.data);if(e.data===0)H.end()},onError:function(e){H.err(e.data)}}})}" +
-            "setInterval(function(){if(pl&&pl.getCurrentTime)H.at(pl.getCurrentTime(),pl.getDuration())},1000);</script></body></html>"
-        w.loadDataWithBaseURL(YouTube.site(this), html, "text/html", "utf-8", null)
+        w.loadDataWithBaseURL(YouTube.site(this), VodTube.page(this, id, from, speed), "text/html", "utf-8", null)
         stage.addView(w, FrameLayout.LayoutParams(-1, -1))
         web = w
         ytAt = from / 1000.0
