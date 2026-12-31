@@ -5,18 +5,13 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Region
-import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
-import android.view.TextureView
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.widget.FrameLayout
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.ui.PlayerView
-import kotlin.math.roundToInt
 
 // Edit mode over the whole screen on a TV and in a car (a phone and a tablet keep EditUi.kt): the list, the picture small
 // beside it, and what can be done to the channel along the foot (EditLook.kt draws it, Editor.kt does it).
@@ -27,6 +22,9 @@ class EditScreen(private val a: MainActivity, private val ed: Editor) {
     // The channel chosen, by its address: it is found again wherever it goes.
     private var url = ""
     private var resetAt = 0L
+    // The picture in its small place, seen to before each drawing.
+    private val pic = PicWindow(a) { a.onAir() }
+    private val seen = ViewTreeObserver.OnPreDrawListener { root?.let { pic.put(it, EditLook.hole) }; true }
 
     val isOpen get() = root != null
 
@@ -56,7 +54,7 @@ class EditScreen(private val a: MainActivity, private val ed: Editor) {
         v.viewTreeObserver.removeOnPreDrawListener(seen)
         (v.parent as? ViewGroup)?.removeView(v)
         root = null
-        grow()
+        pic.back()
     }
 
     private val tick = object : Runnable {
@@ -215,100 +213,5 @@ class EditScreen(private val a: MainActivity, private val ed: Editor) {
 
         // Back from a window over it (the PIN, a number).
         override fun onWindowFocusChanged(has: Boolean) { super.onWindowFocusChanged(has); if (has && isOpen) { requestFocus(); render() } }
-    }
-
-    // ---- The picture in its small place, as the list of S5 does it (SkinList.kt): the channel on a surface made for the
-    // place, or under Widevine the player's own made smaller; the rest of the picture's box is drawn smaller.
-    private var glass: TextureView? = null
-    private var fed: ExoPlayer? = null
-    private var fedFor: Channel? = null
-    private var small = false
-    private val seen = ViewTreeObserver.OnPreDrawListener { shrink(); true }
-
-    private fun shrink() {
-        val v = root ?: return
-        val vb = a.findViewById<ViewGroup>(R.id.videoBox) ?: return
-        if (vb.width <= 0 || vb.height <= 0 || v.width <= 0 || v.height <= 0) return
-        small = true
-        val win = EditLook.hole
-        val safe = "widevine" in (a.onAir()?.drm ?: "").lowercase()
-        val f = IcFrame(v.width, v.height)
-        val w = win.width() * f.s
-        val h = win.height() * f.s
-        val k = minOf(w / vb.width, h / vb.height)
-        val x = f.ox + win.left * f.s + (w - vb.width * k) / 2
-        val y = f.oy + win.top * f.s + (h - vb.height * k) / 2
-        for (i in 0 until vb.childCount) {
-            val c = vb.getChildAt(i)
-            if (c.id == R.id.infoBar || c === glass || !safe && c.id == R.id.player) continue
-            c.pivotX = 0f
-            c.pivotY = 0f
-            c.scaleX = k
-            c.scaleY = k
-            c.translationX = x + k * c.left - c.left
-            c.translationY = y + k * c.top - c.top
-        }
-        if (safe) giveBack(vb) else show(vb, f.ox + win.left * f.s, f.oy + win.top * f.s, w, h)
-    }
-
-    @OptIn(UnstableApi::class)
-    private fun show(vb: ViewGroup, x: Float, y: Float, w: Float, h: Float) {
-        val p = a.exo() ?: return
-        val pv = a.findViewById<PlayerView>(R.id.player) ?: return
-        val t = glass ?: TextureView(a).also {
-            it.isFocusable = false
-            glass = it
-            vb.addView(it, vb.indexOfChild(pv) + 1, FrameLayout.LayoutParams(w.toInt(), h.toInt(), Gravity.TOP or Gravity.LEFT))
-        }
-        val v = p.videoSize
-        val shape = if (v.width > 0 && v.height > 0) v.width * v.pixelWidthHeightRatio / v.height else w / h
-        val tw = minOf(w, h * shape).roundToInt()
-        val th = minOf(h, w / shape).roundToInt()
-        val l = (x + (w - tw) / 2).roundToInt()
-        val top = (y + (h - th) / 2).roundToInt()
-        t.scaleX = 1f; t.scaleY = 1f; t.translationX = 0f; t.translationY = 0f
-        val at = t.layoutParams as FrameLayout.LayoutParams
-        if (at.width != tw || at.height != th || at.leftMargin != l || at.topMargin != top) {
-            at.width = tw; at.height = th; at.leftMargin = l; at.topMargin = top
-            // Not while the screen is being drawn.
-            t.post { t.layoutParams = at }
-        }
-        if (fed !== p || fedFor !== a.onAir()) {
-            fed = p
-            fedFor = a.onAir()
-            p.setVideoTextureView(t)
-            pv.visibility = View.INVISIBLE
-        }
-    }
-
-    // The player's picture back in its own place.
-    private fun giveBack(vb: ViewGroup) {
-        val t = glass ?: return
-        glass = null
-        fed = null
-        fedFor = null
-        val p = a.exo()
-        a.findViewById<PlayerView>(R.id.player)?.let { pv ->
-            pv.visibility = View.VISIBLE
-            if (p != null) {
-                p.clearVideoTextureView(t)
-                pv.player = null
-                pv.player = p
-                // A channel with a light and colour of its own has a surface for them.
-                val own = pv.findViewById<ViewGroup?>(androidx.media3.ui.R.id.exo_content_frame)
-                if (own != null) for (i in 0 until own.childCount) (own.getChildAt(i) as? TextureView)?.let { p.setVideoTextureView(it) }
-            }
-        }
-        vb.removeView(t)
-    }
-
-    private fun grow() {
-        if (!small) return
-        small = false
-        val vb = a.findViewById<ViewGroup>(R.id.videoBox) ?: return
-        giveBack(vb)
-        for (i in 0 until vb.childCount) vb.getChildAt(i).let { it.scaleX = 1f; it.scaleY = 1f; it.translationX = 0f; it.translationY = 0f }
-        // The religious shoulder places the picture its own way again.
-        if (Shoulder.shown) { Shoulder.close(); Shoulder.place(a, a.onAir(), true) }
     }
 }
