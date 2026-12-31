@@ -37,10 +37,12 @@ internal fun meterRow(a: Activity, col: LinearLayout, s: String, bar: Segments, 
 
 // The keys this card (and InfoGold) names, while a channel fills the screen with it: green makes the channel a favourite or
 // not, yellow opens Multi-View (or the sound and the subtitles, when Multi-View is off in Settings → Features).
-// With any other card, in the list, and for every other key, the keys do as before (MainActivity).
+// With any other card, in the list, in Edit mode, and for every other key, the keys do as before (MainActivity).
 fun MainActivity.barKey(e: KeyEvent): Boolean {
     val k = e.keyCode
     if (k != KeyEvent.KEYCODE_PROG_GREEN && k != KeyEvent.KEYCODE_PROG_YELLOW) return false
+    // In Edit mode the keys are its own (Editor.kt), though its screen hides the list.
+    if (editMode) return false
     if (Looks.barOf(this) !in listOf("keys", "gold")) return false
     if (findViewById<View?>(R.id.panel)?.visibility == View.VISIBLE) return false
     val c = onAir() ?: return false
