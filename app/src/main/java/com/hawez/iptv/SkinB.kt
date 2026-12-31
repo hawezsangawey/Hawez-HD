@@ -47,7 +47,7 @@ class SkinBlue : SkinLook() {
         val y = 427f + (i / 3) * 32
         if (has) p.box(x, y, x + 43, y + 27, 0f, yellow, gold, edge = 0xFFB98500.toInt(), ew = 1f)
         else p.box(x, y, x + 43, y + 27, 0f, 0xFF5B93FF.toInt(), 0xFF2F62E0.toInt(), edge = 0xFF1C47B8.toInt(), ew = 1f)
-        p.text(word, x + 21.5f, y + 13.5f, 13f, if (has) dark else white, true, 0, 41f)
+        p.text(word, x + 21.5f, y + 13.5f, 15f, if (has) dark else white, true, 0, 41f)
     }
 
     // A padlock and the waves of a Wi-Fi, on the tag at place i.
@@ -135,8 +135,8 @@ class SkinBlue : SkinLook() {
             p.text(String.format(java.util.Locale.US, "%04d", k + 1), 28f, y + 20.5f, 18f, ink)
             p.logo(c, 106f, y + 20.5f, 52f, 34f, 0f, 0)
             p.text(c.name, 142f, y + 20.5f, 18f, ink, foc, max = 220f)
-            if (c.url in d.favs) p.text("★", 388f, y + 20.5f, 14f, if (foc) ink else yellow, align = 1)
-            p.text(Style2.quality(c), 430f, y + 20.5f, 12f, ink, true, 1)
+            if (c.url in d.favs) p.text("★", 389f, y + 20.5f, 14f, if (foc) ink else yellow, align = 1)
+            p.quality(Style2.quality(c), 435f, y + 20.5f, 20f, foc)
         }
         // Where the list stands.
         p.box(443f, 58f, 448f, 423f, 0f, 0xFF0D3AA8.toInt())
