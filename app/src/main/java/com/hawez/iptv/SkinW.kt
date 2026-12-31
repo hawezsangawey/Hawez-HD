@@ -123,11 +123,11 @@ class SkinWatch : SkinLook() {
     private fun pill(p: Pen, x: Float, y: Float, t: String, has: Boolean): Float {
         if (t.isEmpty()) return x
         p.p.typeface = android.graphics.Typeface.DEFAULT_BOLD
-        p.p.textSize = 11.5f
-        val w = p.p.measureText(t) + 18
-        val col = if (has) white else 0x61FFFFFF
-        p.box(x, y - 9, x + w, y + 9, 9f, 0, edge = if (has) edge else 0x4DFFFFFF, ew = 1.3f)
-        p.text(t, x + w / 2, y, 11.5f, col, true, 0)
+        p.p.textSize = 13.5f
+        val w = p.p.measureText(t) + 17
+        val col = if (has) white else 0x8CFFFFFF.toInt()
+        p.box(x, y - 10, x + w, y + 10, 10f, if (has) 0xFF6A45D8.toInt() else 0x26000000, edge = if (has) white else 0x66FFFFFF, ew = 1.3f)
+        p.text(t, x + w / 2, y, 13.5f, col, true, 0)
         return x + w + 6
     }
 
@@ -184,7 +184,8 @@ class SkinWatch : SkinLook() {
         }
         p.text(listOf(streamKind(ch?.url ?: ""), d.coding, d.fps, d.rate).filter { it.isNotEmpty() }.joinToString("  "), x, 477f, 13.5f, white, max = 660f - x)
         p.text(d.pray, x1, 477f, 14f, amber, align = 1)
-        x = pill(p, x0, 501f, d.label, true)
+        x = x0
+        if (d.label.isNotEmpty()) { p.quality(d.label, x0 + 41f, 501f, 21f); x += 47 }
         x = pill(p, x, 501f, d.shape, true)
         x = pill(p, x, 501f, "EPG", on != null)
         x = pill(p, x, 501f, "SUB", d.sub)
@@ -193,11 +194,11 @@ class SkinWatch : SkinLook() {
     }
 
     override fun list(p: Pen, d: SkinData) = p.at960 {
-        glass(p, 14f, 10f, 490f, 530f, 26f)
+        glass(p, 14f, 10f, 376f, 530f, 26f)
         p.text("◀", 34f, 35f, 13f, soft)
-        val gw = p.text(d.group, 60f, 35f, 21f, white, max = 260f)
+        val gw = p.text(d.group, 60f, 35f, 21f, white, max = 200f)
         p.text("▶", 72f + gw, 35f, 13f, soft)
-        p.text("${d.sel + 1} / ${d.list.size}", 468f, 35f, 14f, soft, true, 1)
+        p.text("${d.sel + 1} / ${d.list.size}", 356f, 35f, 14f, soft, true, 1)
         val start = d.sel - d.sel % rows
         for (i in 0 until rows) {
             val k = start + i
@@ -206,19 +207,18 @@ class SkinWatch : SkinLook() {
             val cy = y + 22
             val foc = k == d.sel
             if (foc) {
-                p.box(20f, y - 3, 482f, y + 47, 25f, 0x509664FF)
-                p.box(23f, y, 479f, y + 44, 22f, 0xFF7547E0.toInt(), 0xFF9A6BFF.toInt(), true, 0xBFFFFFFF.toInt(), 1.4f)
+                p.box(20f, y - 3, 368f, y + 47, 25f, 0x509664FF)
+                p.box(23f, y, 365f, y + 44, 22f, 0xFF7547E0.toInt(), 0xFF9A6BFF.toInt(), true, 0xBFFFFFFF.toInt(), 1.4f)
             }
             p.text((k + 1).toString(), 38f, cy, 14f, if (foc) white else 0xCCFFFFFF.toInt(), true)
-            p.logo(c, 98f, cy, 50f, 34f, 0f, 0)
-            p.text((if (c.url in d.favs) "★ " else "") + c.name, 134f, cy, 16f, white, true, max = 160f)
-            p.text(d.epg(c).first?.title ?: "", 424f, cy, 14f, soft, align = 1, max = 120f)
-            p.text(Style2.quality(c), 464f, cy, 11f, soft, true, 1)
+            p.logo(c, 92f, cy, 50f, 34f, 0f, 0)
+            p.text((if (c.url in d.favs) "★ " else "") + c.name, 124f, cy, 16f, white, true, max = 184f)
+            p.quality(Style2.quality(c), 354f, cy, 20f)
         }
-        p.box(483f, 60f, 486f, 478f, 1.5f, 0x29FFFFFF)
+        p.box(369f, 60f, 372f, 478f, 1.5f, 0x29FFFFFF)
         val part = minOf(1f, rows.toFloat() / d.list.size.coerceAtLeast(1))
         val top = 60f + 418f * (1 - part) * (if (d.list.size > rows) start.toFloat() / (d.list.size - 1) else 0f)
-        p.box(483f, top, 486f, top + 418f * part, 1.5f, 0xFFA26BFF.toInt(), 0xFFFFB35C.toInt())
-        keys(p, 462f, 504f, 15f, 20f)
+        p.box(369f, top, 372f, top + 418f * part, 1.5f, 0xFFA26BFF.toInt(), 0xFFFFB35C.toInt())
+        keys(p, 354f, 504f, 13f, 10f)
     }
 }
