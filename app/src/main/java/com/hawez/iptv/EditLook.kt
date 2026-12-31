@@ -30,7 +30,7 @@ class EditData {
     var typed = ""
 }
 
-// The Edit screen in the style of a satellite receiver's «TV Channels» (sample 1): a lilac window with the list at the left,
+// The Edit screen in the style of a satellite receiver's «TV Channels» (sample 2: the app's blue and yellow): a blue window with the list at the left,
 // the picture, its facts and S / Q at the right, what can be done to the channel along the foot, and the remote's keys
 // under the window. Drawn on 1600 × 900 (IcFrame, Icone.kt) with the pen of the skins (Skin.kt).
 object EditLook {
@@ -43,7 +43,10 @@ object EditLook {
     val hole = RectF(1041f, 199f, 1381f, 390f)
 
     private val white = 0xFFFFFFFF.toInt()
-    private val navy = 0xFF22318C.toInt()
+    private val navy = 0xFF060E26.toInt()
+    // The words and signs on yellow and on white.
+    private val dark = 0xFF0A1A44.toInt()
+    private val amber = 0xFFF5B800.toInt()
     private val lime = 0xFF35F23C.toInt()
     private val red = 0xFFE33333.toInt()
     private val green = 0xFF22BB22.toInt()
@@ -151,7 +154,7 @@ object EditLook {
 
     // The colours behind it all, over the whole screen ("w" × "h" of its own points).
     fun page(p: Paint, w: Float, h: Float) {
-        p.shader = LinearGradient(0f, 0f, w, h, intArrayOf(0xFF6B3F80.toInt(), 0xFF33407F.toInt(), 0xFF123F63.toInt()), floatArrayOf(0f, .55f, 1f), Shader.TileMode.CLAMP)
+        p.shader = LinearGradient(0f, 0f, w, h, intArrayOf(0xFF0B1A44.toInt(), 0xFF08132F.toInt(), 0xFF060E26.toInt()), floatArrayOf(0f, .55f, 1f), Shader.TileMode.CLAMP)
         p.color = white
     }
 
@@ -159,11 +162,11 @@ object EditLook {
         // The window.
         val f = RectF(151f, 47f, 1449f, 781f)
         p.p.style = Paint.Style.FILL
-        p.p.shader = LinearGradient(0f, f.top, 0f, f.bottom, intArrayOf(0xFFB599DE.toInt(), 0xFF7D76D3.toInt(), 0xFF5D6DC1.toInt()), floatArrayOf(0f, .22f, 1f), Shader.TileMode.CLAMP)
+        p.p.shader = LinearGradient(0f, f.top, 0f, f.bottom, intArrayOf(0xFF2A5BD7.toInt(), 0xFF173A9A.toInt(), 0xFF0E1E48.toInt()), floatArrayOf(0f, .16f, 1f), Shader.TileMode.CLAMP)
         p.p.color = white
         p.c.drawRoundRect(f, 38f, 38f, p.p)
         p.p.shader = null
-        p.box(f.left, f.top, f.right, f.bottom, 38f, 0, edge = 0xFFCDBCF5.toInt(), ew = 3f)
+        p.box(f.left, f.top, f.right, f.bottom, 38f, 0, edge = 0xFF4A74CC.toInt(), ew = 3f)
         val c = d.list.getOrNull(d.sel)
         p.text(when {
             d.typed.isNotEmpty() -> "کەناڵی ژمارە " + d.typed
@@ -190,34 +193,34 @@ object EditLook {
             val y = ROW0 + i * ROW + ROW / 2
             val on = n == d.sel
             val pale = c.url in d.hidden
-            if (on) p.box(229f, y - 33, 953f, y + 33, 12f, 0xFF8A1FE0.toInt(), 0xFFFF43E6.toInt(), across = true)
-            val back = if (on) 0xFFD737E4.toInt() else navy
+            if (on) p.box(229f, y - 33, 953f, y + 33, 12f, yellow, amber, across = true)
+            val back = if (on) 0xFFF8C200.toInt() else navy
             if (d.mode == 2) {
                 val t = c.url in d.ticked
-                p.box(249f, y - 17, 283f, y + 17, 8f, if (t) lime else 0, edge = white, ew = 3f)
-                if (t) tick(p, 266f, y, 1.6f, 0xFF0A1A44.toInt())
+                p.box(249f, y - 17, 283f, y + 17, 8f, if (t) lime else 0, edge = if (on) dark else white, ew = 3f)
+                if (t) tick(p, 266f, y, 1.6f, dark)
             }
-            val ink = (if (on) white else if (d.mode == 1 && c.url in d.ticked) yellow else lime).let { if (pale && !on) (it and 0xFFFFFF) or 0x73000000 else it }
+            val ink = (if (on) dark else if (d.mode == 1 && c.url in d.ticked) yellow else white).let { if (pale && !on) (it and 0xFFFFFF) or 0x73000000 else it }
             p.text((n + 1).toString(), 249f + shift, y, 32f, ink)
             // From the right: the quality, «$», and what was done to it.
             var x = 933f
             val q = Style2.quality(c)
-            if (q.isNotEmpty()) x = key(p, q, x, y, 36f, navy, 24f, 64f) - 10
+            if (q.isNotEmpty()) x = key(p, q, x, y, 36f, dark, 24f, 64f) - 10
             x = key(p, "$", x, y, 36f, 0xFFE0442A.toInt(), 24f, 42f) - 10
-            for ((k, col, has) in listOf(Triple("fav", yellow, c.url in d.favs), Triple("lock", white, c.url in d.locked), Triple("hide", white, pale)))
+            for ((k, col, has) in listOf(Triple("fav", if (on) dark else yellow, c.url in d.favs), Triple("lock", if (on) dark else white, c.url in d.locked), Triple("hide", if (on) dark else white, pale)))
                 if (has) { sign(p, k, x - 16, y, 1.2f, col, back); x -= 40 }
             if (c.pin) x -= p.text("📌", x, y, 24f, white, align = 1) + 8
             p.text(c.name, nx + shift, y, 32f, ink, max = x - nx - shift - 14)
             // Carried: it goes up and down.
             if (d.mode == 1 && on) {
-                p.box(961f, y - 33, 1005f, y + 33, 12f, 0xFF14143C.toInt(), edge = white, ew = 2f)
-                p.shape(floatArrayOf(983f, y - 25, 996f, y - 7, 970f, y - 7), white)
-                p.shape(floatArrayOf(983f, y + 25, 996f, y + 7, 970f, y + 7), white)
+                p.box(961f, y - 33, 1005f, y + 33, 12f, dark, edge = yellow, ew = 2f)
+                p.shape(floatArrayOf(983f, y - 25, 996f, y - 7, 970f, y - 7), yellow)
+                p.shape(floatArrayOf(983f, y + 25, 996f, y + 7, 970f, y + 7), yellow)
             }
         }
         // Where the list stands.
         if (d.mode == 1) return
-        p.box(991f, 183f, 1003f, 645f, 6f, 0xFF10184F.toInt())
+        p.box(991f, 183f, 1003f, 645f, 6f, 0xFF081230.toInt())
         val all = d.list.size
         val part = minOf(1f, ROWS.toFloat() / all.coerceAtLeast(1))
         val h = maxOf(40f, 458 * part)
@@ -231,7 +234,7 @@ object EditLook {
         p.box(hole.left - 1, hole.top - 1, hole.right + 1, hole.bottom + 1, 0f, 0, edge = white, ew = 3f)
         p.text(d.name, 1211f, 429f, 28f, white, true, 0, 350f)
         p.text(d.group, 1211f, 470f, 26f, white, false, 0, 350f)
-        p.text(d.facts, 1211f, 509f, 24f, 0xFFD5DAFF.toInt(), false, 0, 350f)
+        p.text(d.facts, 1211f, 509f, 24f, white, false, 0, 350f)
         for ((i, m) in listOf(Triple("S", d.s, 0xFFFF2D1F.toInt()), Triple("Q", d.q, 0xFF1FE32A.toInt())).withIndex()) {
             val y = 566f + i * 42
             p.text(m.first, 1041f, y, 27f, white)
@@ -252,13 +255,13 @@ object EditLook {
             val k = acts[from + i]
             val l = 250f + i * CELL
             val on = from + i == d.act && !dim
-            if (on) p.box(l + 2, y - 39, l + CELL - 2, y + 39, 26f, 0xFFA6AADF.toInt())
+            if (on) p.box(l + 2, y - 39, l + CELL - 2, y + 39, 26f, yellow, amber)
             val w = word(k, c, d)
             // The sign and the word together in the middle of their place.
             val tw = p.text(w, -4000f, 0f, 28f, 0, max = 152f)
             val x = l + (CELL - tw - 50) / 2
-            sign(p, k, x + 18, y, 1.55f, ink, if (on) 0xFFA6AADF.toInt() else 0xFF6370C4.toInt())
-            p.text(w, x + 50, y, 28f, ink, max = 152f)
+            sign(p, k, x + 18, y, 1.55f, if (on) dark else ink, if (on) 0xFFFAC600.toInt() else 0xFF10225A.toInt())
+            p.text(w, x + 50, y, 28f, if (on) dark else ink, max = 152f)
         }
     }
 
@@ -269,8 +272,8 @@ object EditLook {
             val tw = p.text(k.third, -4000f, 0f, 28f, 0)
             val x = 205f + i * 300 + (300 - tw - 100) / 2
             p.box(x, y - 16, x + 32, y + 16, 16f, k.second, edge = 0xCCFFFFFF.toInt(), ew = 3f)
-            if (!d.colors) p.text("2341"[i].toString(), x + 16, y, 22f, if (i == 2) 0xFF14143C.toInt() else white, true, 0)
-            sign(p, k.first, x + 66, y, 1.5f, white, 0xFF6370C4.toInt())
+            if (!d.colors) p.text("2341"[i].toString(), x + 16, y, 22f, if (i == 2) dark else white, true, 0)
+            sign(p, k.first, x + 66, y, 1.5f, white, 0xFF10225A.toInt())
             p.text(k.third, x + 100, y, 28f, white)
         }
     }
