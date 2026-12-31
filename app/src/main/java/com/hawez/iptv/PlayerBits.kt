@@ -28,16 +28,12 @@ fun showWatermark(image: ImageView, own: Int, dp: Float) {
     image.visibility = View.INVISIBLE
 }
 
-// A channel has begun to play: the Hawez mark comes softly, stays as long as the channel card does (Settings) and goes.
+// A channel has begun to play: the Hawez mark comes softly and stays on the screen, whether the info bar is up or not.
 fun flashMark(mark: View) {
-    (mark.tag as? Runnable)?.let { mark.removeCallbacks(it) }
-    val go = Runnable { mark.animate().alpha(0f).setDuration(600).withEndAction { mark.visibility = View.INVISIBLE }.start() }
-    mark.tag = go
-    mark.animate().cancel()
-    if (mark.visibility != View.VISIBLE) mark.alpha = 0f
+    if (mark.visibility == View.VISIBLE) return
+    mark.alpha = 0f
     mark.visibility = View.VISIBLE
-    mark.animate().alpha(0.85f).setDuration(400).withEndAction(null).start()
-    mark.postDelayed(go, SettingsScreen.infoMs(mark.context))
+    mark.animate().alpha(0.85f).setDuration(400).start()
 }
 
 // How far a channel's own logo stays from the top or the bottom of the screen (pixels); "gap" is the space
