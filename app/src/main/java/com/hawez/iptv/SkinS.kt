@@ -94,7 +94,18 @@ class SkinSplit : SkinLook() {
         p.text(d.span(on, p.twelve), right, y + 48, 21f, pale, align = 1)
         p.bar(x, y + 80, right, 8f, d.done(on), track, orange)
         if (next != null) p.text("Next  ·  " + next.title + "  " + d.hm(next.start, p.twelve), x, y + 116, 21f, pale, max = 460f)
-        p.chips(x, y + 160, d.facts() + listOf(d.rate).filter { it.isNotEmpty() }, orange, ink)
+        // The quality large, then the rest, as many as there is room for.
+        var at = x
+        if (d.label.isNotEmpty()) { p.quality(d.label, x + 72, y + 164, 37f); at += 82 }
+        for (t in listOf(d.coding, d.audio, d.rate).filter { it.isNotEmpty() }) {
+            p.p.typeface = android.graphics.Typeface.DEFAULT_BOLD
+            p.p.textSize = 20f
+            val w = p.p.measureText(t) + 20
+            if (at + w > right - 430) break
+            p.box(at, y + 147, at + w, y + 181, 7f, 0xFF2C180A.toInt(), edge = orange, ew = 2f)
+            p.text(t, at + w / 2, y + 164, 20f, WHITE, true, 0)
+            at += w + 8
+        }
         for ((i, m) in listOf("S" to d.s, "Q" to d.q).withIndex()) {
             val yy = y + 150 + i * 34
             p.text(m.first, right - 418, yy, 19f, orange, true)
@@ -104,10 +115,10 @@ class SkinSplit : SkinLook() {
     }
 
     override fun bar(p: Pen, d: SkinData) {
-        p.box(40f, 600f, 1560f, 868f, 20f, 0xF51E1006.toInt(), 0xFA080402.toInt(), edge = orange)
-        p.logo(d.ch, 175f, 700f, 190f, 120f, 12f)
-        facts(p, d, 320f, 640f, 1530f)
-        p.keys(80f, 836f, 17f)
+        p.box(40f, 584f, 1560f, 872f, 20f, 0xF51E1006.toInt(), 0xFA080402.toInt(), edge = orange)
+        p.logo(d.ch, 175f, 690f, 190f, 120f, 12f)
+        facts(p, d, 320f, 622f, 1530f)
+        p.keys(80f, 842f, 17f)
     }
 
     override fun list(p: Pen, d: SkinData) {
@@ -132,9 +143,9 @@ class SkinSplit : SkinLook() {
             val on = d.epg(c).first
             p.text((k + 1).toString(), 56f, y + 38, 26f, if (foc) ink else orange, true)
             p.logo(c, 170f, y + 38, 84f, 56f, 8f)
-            p.text((if (c.url in d.favs) "★ " else "") + payText(c), 232f, y + 26, 24f, if (foc) ink else WHITE, true, max = 360f)
-            p.text(on?.title ?: "", 232f, y + 54, 17f, if (foc) 0xFF461E00.toInt() else pale, max = 360f)
-            if (foc) p.text("▶", 620f, y + 38, 20f, ink, align = 1)
+            p.text((if (c.url in d.favs) "★ " else "") + payText(c), 232f, y + 26, 24f, if (foc) ink else WHITE, true, max = 308f)
+            p.text(on?.title ?: "", 232f, y + 54, 17f, if (foc) 0xFF461E00.toInt() else pale, max = 308f)
+            p.quality(Style2.quality(c), 624f, y + 38, 36f, foc)
         }
         facts(p, d, 680f, 620f, 1568f)
         p.keys(680f, 856f, 18f)
