@@ -27,11 +27,11 @@ import java.util.Locale
 // when zapping (SkinBar, through infoFor in InfoLine.kt) and its channel list (SkinList.kt). Everything is drawn
 // on one canvas as on a drawing 1600 × 900 (IcFrame in Icone.kt keeps 2% free at every side): the shapes and the
 // words by Pen, the logos as they come. The looks: SkinR.kt (r1, r2), SkinS.kt (s4, s5), SkinU.kt (u1),
-// SkinC.kt (c1), SkinB.kt (b1), SkinW.kt (w1), SkinV.kt (v1).
+// SkinC.kt (c1), SkinB.kt (b1), SkinW.kt (w1), SkinV.kt (v1), SkinH.kt (h1).
 object Skins {
-    val ids = listOf("r1", "r2", "s4", "s5", "u1", "c1", "b1", "w1", "v1")
+    val ids = listOf("r1", "r2", "s4", "s5", "u1", "c1", "b1", "w1", "v1", "h1")
     val names = listOf("وەنەوشەیی و زێڕین", "سەوزی تێکەڵاو", "کەوانەیی", "شێوەی IPTV", "فول شاشە", "سەتەلایتی تاریک",
-        "شینی ڕیسیڤەر", "ڕۆلێکس", "مۆری شاهانە")
+        "شینی ڕیسیڤەر", "ڕۆلێکس", "مۆری شاهانە", "HDBox")
 
     fun of(c: Context): String? {
         if (PhoneLook.phone(c)) return null
@@ -50,6 +50,7 @@ object Skins {
         "b1" -> SkinBlue()
         "w1" -> SkinWatch()
         "v1" -> SkinViolet()
+        "h1" -> SkinH()
         else -> SkinGuide()
     }
 
