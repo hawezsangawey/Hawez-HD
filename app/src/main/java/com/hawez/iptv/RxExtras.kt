@@ -229,7 +229,7 @@ object RxExtras {
             val b = android.graphics.RectF(bounds)
             val w = b.width(); val h = b.height(); val x = b.left; val y = b.top
             val back = when (kind) { "r1" -> 0xFF3B0764.toInt(); "r2" -> 0xFF064E3B.toInt(); "rx" -> 0xFF0E1E48.toInt(); "b1" -> 0xFF041A5E.toInt()
-                "w1" -> 0xFF2B1C70.toInt(); "v1" -> 0xFF0D0A1C.toInt(); else -> 0xFF16285E.toInt() }
+                "w1" -> 0xFF2B1C70.toInt(); "v1" -> 0xFF0D0A1C.toInt(); "h1" -> 0xFF0B0A0D.toInt(); else -> 0xFF16285E.toInt() }
             box(c, x, y, x + w, y + h, back, 5 * dp)
             val line = when (kind) { "r1" -> 0x80FACC15.toInt(); "r2" -> 0x9934D399.toInt(); else -> 0x55FFFFFF }
             when (kind) {
@@ -247,7 +247,7 @@ object RxExtras {
                     c.drawLine(cx, cy, cx, cy - r * .6f, paint); c.drawLine(cx, cy, cx + r * .45f, cy + r * .2f, paint)
                     for (i in 0 until 3) box(c, x + w * .58f, y + h * (.26f + i * .2f), x + w * .92f, y + h * (.36f + i * .2f), if (i == 0) 0xFF9A6BFF.toInt() else line, 2 * dp) }
                 else -> { if (kind == "rx" || kind == "b1") box(c, x, y, x + w, y + h * .2f, 0xFF2A5BD7.toInt()) else if (kind == "v1") box(c, x, y, x + w * .7f, y + h * .2f, 0xFF8F2BFF.toInt())
-                    for (i in 0 until 4) box(c, x + w * .08f, y + h * (.3f + i * .16f), x + w * .62f, y + h * (.39f + i * .16f), if (i != 1) line else if (kind == "v1") 0xFF8F33FF.toInt() else 0xFFFFD400.toInt()) }
+                    for (i in 0 until 4) box(c, x + w * .08f, y + h * (.3f + i * .16f), x + w * .62f, y + h * (.39f + i * .16f), if (i != 1) line else if (kind == "v1") 0xFF8F33FF.toInt() else if (kind == "h1") 0xFFF0E8E4.toInt() else 0xFFFFD400.toInt()) }
             }
         }
         override fun setAlpha(alpha: Int) {}
