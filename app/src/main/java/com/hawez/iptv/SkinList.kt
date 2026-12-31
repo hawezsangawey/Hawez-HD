@@ -16,7 +16,7 @@ import kotlin.math.roundToInt
 
 // The channel list of a receiver skin (Skin.kt), over the picture. It is opened and given the keys by the iCone
 // list (IconeList.kt), which hands everything to it while a skin is chosen. Up and Down one channel, CH+ and CH-
-// a page; Left and Right the category; OK plays it, and OK again on the one playing, or Back, closes the list.
+// a page; Left and Right the category; OK plays it: the list goes and the info bar comes (never the two together); Back closes.
 // Red: the categories; green: a favourite or not; yellow (editing) and blue (Settings) close it for the screen.
 // S5 puts the picture in its window while the list is up, and back over the whole screen after.
 class SkinList(
@@ -221,10 +221,10 @@ class SkinList(
 
     private fun enter() {
         val c = list().getOrNull(sel) ?: return
-        if (isPlaying(c)) { close(); return }
-        play(c)
-        hideZap()
-        render()
+        val same = isPlaying(c)
+        close()
+        // The one on air already: only its bar.
+        if (same) (a as? MainActivity)?.peek(c) else play(c)
     }
 
     fun key(e: KeyEvent): Boolean {
