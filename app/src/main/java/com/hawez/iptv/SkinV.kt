@@ -62,11 +62,11 @@ class SkinViolet : SkinLook() {
     private fun tag(p: Pen, x: Float, y: Float, t: String, has: Boolean): Float {
         if (t.isEmpty()) return x
         p.p.typeface = android.graphics.Typeface.DEFAULT_BOLD
-        p.p.textSize = 11f
-        val w = p.p.measureText(t) + 11
-        p.box(x, y - 9, x + w, y + 9, 5f, 0, edge = if (has) 0xB3FFFFFF.toInt() else 0x47FFFFFF, ew = 1.3f)
-        p.text(t, x + w / 2, y, 11f, if (has) white else 0x59FFFFFF, true, 0)
-        return x + w + 5
+        p.p.textSize = 12.5f
+        val w = p.p.measureText(t) + 9
+        p.box(x, y - 10, x + w, y + 10, 5f, if (has) 0xFF5A21C4.toInt() else 0, edge = if (has) white else 0x66FFFFFF, ew = 1.3f)
+        p.text(t, x + w / 2, y, 12.5f, if (has) white else 0x8CFFFFFF.toInt(), true, 0)
+        return x + w + 4
     }
 
     override fun bar(p: Pen, d: SkinData) = p.at960 {
@@ -100,9 +100,8 @@ class SkinViolet : SkinLook() {
         meter(p, "Q", 436f, d.q, 0xFF1267E8.toInt(), 0xFF54C0FF.toInt())
         var x = 776f
         if (d.label.isNotEmpty()) {
-            p.box(x, 457f, x + 34, 475f, 5f, 0xFFFFE14D.toInt(), 0xFFF2AE00.toInt())
-            p.text(d.label, x + 17, 466f, 12f, 0xFF221500.toInt(), true, 0)
-            x += 39
+            p.quality(d.label, x + 39, 466f, 20f)
+            x += 43
         }
         x = tag(p, x, 466f, d.shape, true)
         x = tag(p, x, 466f, "EPG", on != null)
@@ -141,12 +140,8 @@ class SkinViolet : SkinLook() {
             } else if (k + 1 != d.sel) p.line(20f, y + 46, 406f, y + 46, 0x26A082FF, 1f)
             p.text(String.format(java.util.Locale.US, "%03d", k + 1), 34f, cy, 18f, if (foc) gold else 0xFFCFC8E8.toInt(), foc)
             p.logo(c, 107f, cy, 60f, 36f, 0f, 0)
-            p.text((if (c.url in d.favs) "★ " else "") + c.name, 146f, cy, 18f, white, foc, max = 205f)
-            val t = Style2.quality(c)
-            if (t.isNotEmpty()) {
-                p.box(362f, cy - 9, 396f, cy + 9, 5f, white, 0xFFD9CCFF.toInt())
-                p.text(t, 379f, cy, 11.5f, 0xFF3A158F.toInt(), true, 0)
-            }
+            p.text((if (c.url in d.favs) "★ " else "") + c.name, 146f, cy, 18f, white, foc, max = 203f)
+            p.quality(Style2.quality(c), 399f, cy, 21f)
         }
         p.box(411f, 66f, 416f, 480f, 2.5f, 0x1FFFFFFF)
         val part = minOf(1f, rows.toFloat() / d.list.size.coerceAtLeast(1))
