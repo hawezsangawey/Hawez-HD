@@ -25,6 +25,8 @@ import java.net.URL
 // (youtube.com/@name/live, /channel/UC…/live), whose live of now is looked up each time.
 // A playlist (youtube.com/playlist?list=PL…) is a channel that never ends: its videos one after another, and from the
 // first again. A video that may not be shown here is passed over. On each device it goes on from where it was left.
+// Several playlists in one channel (the others written as its backup links): a video of the first, one of the second, one
+// of the third and so on, then the next of each. Every list keeps its own order, and goes round by itself when it is over.
 // Only what its owner lets be shown elsewhere (Embed) plays; for the rest the viewer is told why.
 object YouTube {
     private val main = Handler(Looper.getMainLooper())
@@ -64,10 +66,19 @@ object YouTube {
 
     fun of(link: String) = id(link) != null || list(link) != null || live.matches(link.trim()) || ("youtube" in link && ofChannel(link) != null)
 
+    // The playlists of a channel, when it has more than one and "link" is its own first link (a backup link plays alone).
+    private fun mix(a: Activity, link: String): List<String> {
+        val c = (a as? PlayerScreen)?.onAir() ?: return emptyList()
+        if (c.url != link || list(link) == null) return emptyList()
+        return (listOf(link) + c.alts).mapNotNull { list(it) }.distinct().takeIf { it.size > 1 } ?: emptyList()
+    }
+
     // Plays it in "over", under "below" (the channel's card). "done" is told null when it plays, or why it did not.
     fun play(a: Activity, over: ViewGroup, below: View, link: String, done: (String?) -> Unit) {
         stop()
         val mine = turn
+        val all = mix(a, link)
+        if (all.isNotEmpty()) { open(a, over, below, "m" + all.joinToString(",").hashCode(), mine, done, true, all); return }
         val known = id(link) ?: list(link)
         if (known != null) { open(a, over, below, known, mine, done, id(link) == null); return }
         Thread {
@@ -98,7 +109,7 @@ object YouTube {
         Regex("<link rel=\"canonical\" href=\"https://www\\.youtube\\.com/watch\\?v=([A-Za-z0-9_-]{11})\"").find(page)?.groupValues?.get(1)
 
     @SuppressLint("SetJavaScriptEnabled")
-    private fun open(a: Activity, over: ViewGroup, below: View, id: String, mine: Int, done: (String?) -> Unit, many: Boolean = false) {
+    private fun open(a: Activity, over: ViewGroup, below: View, id: String, mine: Int, done: (String?) -> Unit, many: Boolean = false, all: List<String> = emptyList()) {
         var told = false
         fun tell(bad: String?) { if (!told && mine == turn) { told = true; done(bad) } }
         // A television with no web view cannot play it.
@@ -111,11 +122,17 @@ object YouTube {
         w.isFocusable = false
         w.keepScreenOn = true
         val p = a.applicationContext.getSharedPreferences("kurdtv", Context.MODE_PRIVATE)
+        // What videos the mixed playlists hold, kept for half a day, so that the channel opens at once.
+        val kept = a.applicationContext.getSharedPreferences("yt_mix", Context.MODE_PRIVATE)
         w.addJavascriptInterface(object {
             @JavascriptInterface fun on() { main.post { tell(null) } }
             @JavascriptInterface fun err(code: Int) { main.post { told = false; tell(why(code)) } }
             // Where a playlist is: its video, and the second of it.
             @JavascriptInterface fun at(i: Int, s: Int) { p.edit().putString("yt_at_$id", "$i,$s").apply() }
+            // The videos of a mix; "full" when every list answered (else it is asked again sooner).
+            @JavascriptInterface fun keep(v: String, full: Boolean) {
+                kept.edit().putString(id, v).putLong("$id.t", System.currentTimeMillis() + (if (full) 12 else 1) * 3_600_000L).apply()
+            }
         }, "H")
         // The remote stays the app's, and so does a touch (it opens the list).
         val b = object : FrameLayout(a) {
@@ -131,7 +148,7 @@ object YouTube {
         val html = "<html><head>$HEAD<meta name=viewport content='width=device-width,initial-scale=1'><style>html,body,#p{margin:0;width:100%;height:100%;background:#000;overflow:hidden}</style></head><body><div id=p></div>" +
             // YouTube's own subtitles, which it puts on by itself for some viewers, are taken off.
             "<script>var pl;function quiet(){try{if((pl.getOptions()||[]).indexOf('captions')>=0){pl.setOption('captions','track',{});pl.unloadModule('captions')}}catch(e){}}" +
-            (if (many) listed(id, left.getOrElse(0) { 0 }, left.getOrElse(1) { 0 }) else "function first(){pl.playVideo()}function over(){pl.seekTo(0,true);pl.playVideo()}function good(){}function bad(c){H.err(c)}") +
+            (if (all.isNotEmpty()) mixed(all, known(kept, id), left.getOrElse(0) { 0 }, left.getOrElse(1) { 0 }) else if (many) listed(id, left.getOrElse(0) { 0 }, left.getOrElse(1) { 0 }) else "function first(){pl.playVideo()}function over(){pl.seekTo(0,true);pl.playVideo()}function good(){}function bad(c){H.err(c)}") +
             "function onYouTubeIframeAPIReady(){pl=new YT.Player('p',{width:'100%',height:'100%'${if (many) "" else ",videoId:'$id'"}," +
             "playerVars:{autoplay:1,controls:0,disablekb:1,rel:0,playsinline:1,${who(a)}},events:{onReady:function(){first()}," +
             "onStateChange:function(e){if(e.data===1||e.data===3)H.on();if(e.data===1){good();quiet();setTimeout(quiet,1500)}if(e.data===0)over()},onApiChange:quiet,onError:function(e){bad(e.data)}}})}</script>" +
@@ -140,6 +157,30 @@ object YouTube {
         // Nothing at all after a while (no line, or YouTube is not reached).
         main.postDelayed({ tell("YouTube وەڵامی نەدایەوە") }, 45_000)
     }
+
+    // The kept videos of a mix, or "[]" when there are none or they are old.
+    private fun known(p: android.content.SharedPreferences, id: String): String {
+        val far = p.getLong("$id.t", 0L) - System.currentTimeMillis()
+        val v = p.getString(id, "") ?: ""
+        return if (far in 1..12 * 3_600_000L && Regex("[\\[\\]\",A-Za-z0-9_-]+").matches(v)) v else "[]"
+    }
+
+    // What the page does for several playlists: asks YouTube for the videos of each ("V"), then plays them in turn. "n"
+    // counts the videos played: it says whose turn it is, and which video of that list.
+    private fun mixed(all: List<String>, known: String, n: Int, s: Int) =
+        "var L=[${all.joinToString(",") { "'$it'" }}],V=$known,n=$n,bads=0,was='',busy=0,on=0;" +
+            "function first(){if(V.length)go($s);else ask(0)}" +
+            "function ask(k){if(k>=L.length){busy=0;if(!V.length){H.err(2);return}H.keep(JSON.stringify(V),V.length===L.length);go($s);return}" +
+            "busy=1;var t=0;pl.cuePlaylist({listType:'playlist',list:L[k]});" +
+            "var w=setInterval(function(){var g=null;try{g=pl.getPlaylist()}catch(e){}" +
+            // Until the new list is in, the player still names the one before it.
+            "if(g&&g.length&&g.join()!==was){was=g.join();V.push(g.slice())}else if(++t<24)return;clearInterval(w);ask(k+1)},250)}" +
+            "function go(s){var a=V[n%V.length];on=0;pl.loadVideoById({videoId:a[Math.floor(n/V.length)%a.length],startSeconds:s||0})}" +
+            "function good(){on=1;bads=0}" +
+            // Once for each video, and only for one that has played.
+            "function over(){if(busy||!on)return;n++;go(0)}" +
+            "function bad(c){if(busy)return;if(++bads>12){H.err(c);return}n++;setTimeout(function(){go(0)},600)}" +
+            "setInterval(function(){if(!busy&&pl&&pl.getPlayerState&&pl.getPlayerState()===1)H.at(n,Math.floor(pl.getCurrentTime()))},10000);"
 
     // What the page does for a playlist: begins at its video "i", second "s"; goes round when it is over; passes over a
     // video that does not play, and gives up only when many one after another do not; and tells where it is.
