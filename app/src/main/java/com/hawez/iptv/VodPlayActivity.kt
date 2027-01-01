@@ -8,6 +8,7 @@ import android.graphics.Color
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.WindowManager
@@ -15,6 +16,7 @@ import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.media3.common.C
@@ -54,6 +56,8 @@ class VodPlayActivity : AppCompatActivity() {
     // The picture, and the bar over it.
     private lateinit var stage: FrameLayout
     private lateinit var bar: VodBar
+    // The Hawez mark, top right, as on the channels.
+    private lateinit var mark: ImageView
     private var trailer = false
     private var speed = 1f
     // Episodes begun by themselves since a key was last pressed.
@@ -123,6 +127,12 @@ class VodPlayActivity : AppCompatActivity() {
             }
         }
         root.addView(stage, FrameLayout.LayoutParams(-1, -1))
+        mark = ImageView(this)
+        mark.adjustViewBounds = true
+        mark.maxWidth = (120 * resources.displayMetrics.density).toInt()
+        mark.maxHeight = mark.maxWidth / 2
+        root.addView(mark, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.RIGHT))
+        showWatermark(mark, resources.getIdentifier("my_logo", "drawable", packageName), resources.displayMetrics.density)
         bar = VodBar(this, root, stage) { p -> if (all() > 0) { jump(all() * p); show() } }
         // The subtitle stands over the bar while it is shown.
         bar.onOpen = { o -> lift(o) }
@@ -160,7 +170,7 @@ class VodPlayActivity : AppCompatActivity() {
     }
 
     // The picture has come: the cover goes, and the bar is shown once.
-    private fun ready() { bar.ready(); keys(); show() }
+    private fun ready() { bar.ready(); flashMark(mark); keys(); show() }
 
     private fun nextUp(): Boolean { val it = item ?: return false; return !trailer && it.series && ep + 1 < it.eps.size && !it.locked(ep + 1) }
 
@@ -267,7 +277,7 @@ class VodPlayActivity : AppCompatActivity() {
             @JavascriptInterface fun none() { h.post { if (web === w && cc) { cc = false; keys(); Toastish.say(this@VodPlayActivity, "ئەم ڤیدیۆیە ژێرنووسی نییە") } } }
             @JavascriptInterface fun err(code: Int) { h.post { bar.ready(); Toastish.say(this@VodPlayActivity, YouTube.why(code)) } }
             @JavascriptInterface fun end() { h.post { ended() } }
-            // YouTube's player is on the page: it is uncovered at once.
+            // The film of YouTube runs: it is uncovered (YouTube.veil).
             @JavascriptInterface fun up() { h.post { if (web != null) ready() } }
             @JavascriptInterface fun st(n: Int) { h.post { if (web != null) { val o = ytOn; ytOn = n == 1 || n == 3; if ((n == 2 && o) || (n == 1 && !o && bar.open)) show() } } }
             @JavascriptInterface fun at(p: Double, d: Double) { if (aim < 0) ytAt = p; ytAll = d }
