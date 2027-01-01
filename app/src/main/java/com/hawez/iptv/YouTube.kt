@@ -23,6 +23,8 @@ import java.net.URL
 // VodLiveActivity.kt) take their address and words from here too.
 // Links: youtube.com/watch?v=ID, /live/ID, /embed/ID, /shorts/ID, youtu.be/ID, and a channel's live page
 // (youtube.com/@name/live, /channel/UC…/live), whose live of now is looked up each time.
+// A playlist (youtube.com/playlist?list=PL…) is a channel that never ends: its videos one after another, and from the
+// first again. A video that may not be shown here is passed over. On each device it goes on from where it was left.
 // Only what its owner lets be shown elsewhere (Embed) plays; for the rest the viewer is told why.
 object YouTube {
     private val main = Handler(Looper.getMainLooper())
@@ -31,6 +33,7 @@ object YouTube {
         Regex("^https?://(?:www\\.|m\\.)?youtube\\.com/watch\\?(?:.*&)?v=([A-Za-z0-9_-]{11})", RegexOption.IGNORE_CASE),
         Regex("^https?://youtu\\.be/([A-Za-z0-9_-]{11})", RegexOption.IGNORE_CASE))
     private val live = Regex("^https?://(?:www\\.|m\\.)?youtube\\.com/(?:@[^/?#]+|channel/[^/?#]+|c/[^/?#]+|user/[^/?#]+)(?:/live)?/?(?:[?#].*)?$", RegexOption.IGNORE_CASE)
+    private val lists = Regex("^https?://(?:www\\.|m\\.)?youtube\\.com/playlist\\?(?:.*&)?list=((?:PL|UU|OL|FL|EC)[A-Za-z0-9_-]{8,})", RegexOption.IGNORE_CASE)
     private var box: FrameLayout? = null
     private var web: WebView? = null
     // Which playing this is: an answer that comes late, for a channel left meanwhile, is let go.
@@ -57,14 +60,16 @@ object YouTube {
     // A channel's live as YouTube's own embed address names it: /embed/live_stream?channel=UC…
     private fun ofChannel(link: String) = Regex("/live_stream\\?(?:.*&)?channel=([A-Za-z0-9_-]+)").find(link)?.groupValues?.get(1)
 
-    fun of(link: String) = id(link) != null || live.matches(link.trim()) || ("youtube" in link && ofChannel(link) != null)
+    private fun list(link: String): String? = lists.find(link.trim())?.groupValues?.get(1)
+
+    fun of(link: String) = id(link) != null || list(link) != null || live.matches(link.trim()) || ("youtube" in link && ofChannel(link) != null)
 
     // Plays it in "over", under "below" (the channel's card). "done" is told null when it plays, or why it did not.
     fun play(a: Activity, over: ViewGroup, below: View, link: String, done: (String?) -> Unit) {
         stop()
         val mine = turn
-        val known = id(link)
-        if (known != null) { open(a, over, below, known, mine, done); return }
+        val known = id(link) ?: list(link)
+        if (known != null) { open(a, over, below, known, mine, done, id(link) == null); return }
         Thread {
             val found = try { now(link.trim()) } catch (_: Exception) { null }
             main.post {
@@ -93,7 +98,7 @@ object YouTube {
         Regex("<link rel=\"canonical\" href=\"https://www\\.youtube\\.com/watch\\?v=([A-Za-z0-9_-]{11})\"").find(page)?.groupValues?.get(1)
 
     @SuppressLint("SetJavaScriptEnabled")
-    private fun open(a: Activity, over: ViewGroup, below: View, id: String, mine: Int, done: (String?) -> Unit) {
+    private fun open(a: Activity, over: ViewGroup, below: View, id: String, mine: Int, done: (String?) -> Unit, many: Boolean = false) {
         var told = false
         fun tell(bad: String?) { if (!told && mine == turn) { told = true; done(bad) } }
         // A television with no web view cannot play it.
@@ -105,9 +110,12 @@ object YouTube {
         w.webChromeClient = WebChromeClient()
         w.isFocusable = false
         w.keepScreenOn = true
+        val p = a.applicationContext.getSharedPreferences("kurdtv", Context.MODE_PRIVATE)
         w.addJavascriptInterface(object {
             @JavascriptInterface fun on() { main.post { tell(null) } }
             @JavascriptInterface fun err(code: Int) { main.post { told = false; tell(why(code)) } }
+            // Where a playlist is: its video, and the second of it.
+            @JavascriptInterface fun at(i: Int, s: Int) { p.edit().putString("yt_at_$id", "$i,$s").apply() }
         }, "H")
         // The remote stays the app's, and so does a touch (it opens the list).
         val b = object : FrameLayout(a) {
@@ -119,15 +127,33 @@ object YouTube {
         over.addView(b, if (at >= 0) at else over.childCount, ViewGroup.LayoutParams(-1, -1))
         box = b
         web = w
+        val left = (p.getString("yt_at_$id", "") ?: "").split(',').mapNotNull { it.toIntOrNull() }
         val html = "<html><head>$HEAD<meta name=viewport content='width=device-width,initial-scale=1'><style>html,body,#p{margin:0;width:100%;height:100%;background:#000;overflow:hidden}</style></head><body><div id=p></div>" +
-            "<script>var pl;function onYouTubeIframeAPIReady(){pl=new YT.Player('p',{width:'100%',height:'100%',videoId:'$id'," +
-            "playerVars:{autoplay:1,controls:0,disablekb:1,rel:0,playsinline:1,${who(a)}},events:{onReady:function(e){e.target.playVideo()}," +
-            "onStateChange:function(e){if(e.data===1||e.data===3)H.on();if(e.data===0){pl.seekTo(0,true);pl.playVideo()}},onError:function(e){H.err(e.data)}}})}</script>" +
+            // YouTube's own subtitles, which it puts on by itself for some viewers, are taken off.
+            "<script>var pl;function quiet(){try{if((pl.getOptions()||[]).indexOf('captions')>=0){pl.setOption('captions','track',{});pl.unloadModule('captions')}}catch(e){}}" +
+            (if (many) listed(id, left.getOrElse(0) { 0 }, left.getOrElse(1) { 0 }) else "function first(){pl.playVideo()}function over(){pl.seekTo(0,true);pl.playVideo()}function good(){}function bad(c){H.err(c)}") +
+            "function onYouTubeIframeAPIReady(){pl=new YT.Player('p',{width:'100%',height:'100%'${if (many) "" else ",videoId:'$id'"}," +
+            "playerVars:{autoplay:1,controls:0,disablekb:1,rel:0,playsinline:1,${who(a)}},events:{onReady:function(){first()}," +
+            "onStateChange:function(e){if(e.data===1||e.data===3)H.on();if(e.data===1){good();quiet();setTimeout(quiet,1500)}if(e.data===0)over()},onApiChange:quiet,onError:function(e){bad(e.data)}}})}</script>" +
             "<script src='https://www.youtube.com/iframe_api'></script></body></html>"
         w.loadDataWithBaseURL(site(a), html, "text/html", "utf-8", null)
         // Nothing at all after a while (no line, or YouTube is not reached).
         main.postDelayed({ tell("YouTube وەڵامی نەدایەوە") }, 45_000)
     }
+
+    // What the page does for a playlist: begins at its video "i", second "s"; goes round when it is over; passes over a
+    // video that does not play, and gives up only when many one after another do not; and tells where it is.
+    private fun listed(id: String, i: Int, s: Int) =
+        "var bads=0,ok=0;function size(){try{return (pl.getPlaylist()||[]).length}catch(e){return 0}}" +
+            "function start(i,s){pl.loadPlaylist({listType:'playlist',list:'$id',index:i,startSeconds:s})}" +
+            // The list may have grown shorter since: then from its first.
+            "function first(){start($i,$s);if($i>0)setTimeout(function(){if(!ok)start(0,0)},12000)}" +
+            "function next(){var n=size(),k=pl.getPlaylistIndex();if(n&&k>=n-1)pl.playVideoAt(0);else pl.nextVideo()}" +
+            "function good(){ok=1;bads=0;try{pl.setLoop(true)}catch(e){}}" +
+            // YouTube goes on by itself; only when it has stood still at the end is it moved.
+            "function over(){setTimeout(function(){if(pl.getPlayerState()===0)next()},2500)}" +
+            "function bad(c){bads++;var n=size();if(c===2&&!n||bads>(n?Math.min(n,8):0)){H.err(c);return}setTimeout(next,600)}" +
+            "setInterval(function(){if(pl&&pl.getPlayerState&&pl.getPlayerState()===1)H.at(pl.getPlaylistIndex(),Math.floor(pl.getCurrentTime()))},10000);"
 
     // Stops the picture for a while, or lets it go (PlayerScreen.hold).
     fun hold(on: Boolean) { web?.evaluateJavascript(if (on) "if(pl&&pl.pauseVideo)pl.pauseVideo()" else "if(pl&&pl.playVideo)pl.playVideo()", null) }
